@@ -12,3 +12,4 @@ O que **não** vira ADR: regra de negócio (vive no [`CLAUDE.md`](../../CLAUDE.m
 | [0002](0002-go-lambda-serverless-v3.md) | Go numa Lambda única, deploy com Serverless Framework v3 |
 | [0003](0003-sessao-cookie-mesma-origem.md) | sessão por cookie httpOnly e API na mesma origem do site |
 | [0004](0004-regra-derivada-no-backend.md) | regra derivada no Go; o front só soma, agrupa e filtra |
+| [0005](0005-tabela-unica-por-tipo.md) | tabela única com partição por tipo |
