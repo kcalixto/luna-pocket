@@ -2,7 +2,7 @@
 
 Go numa única Lambda (`provided.al2023`, arm64), router Gin via `aws-lambda-go-api-proxy/gin` (`ginadapter.NewV2`), DynamoDB, `sa-east-1`, deploy com Serverless Framework v3 ([ADR 0002](../docs/decisions/0002-go-lambda-serverless-v3.md)). As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: fundação (feature 00) — `GET /api/health` em `internal/httpapi`, entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
+> Estado: fundação (00) e domínio (01). `GET /api/health` em `internal/httpapi`, regras puras em `internal/domain` (mapa em `docs/dominio.md`), entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
 
 ## Layout
 
@@ -11,6 +11,7 @@ backend/
   cmd/api/main.go        entrada: monta o engine Gin; Lambda quando em Lambda, HTTP local fora dela
   internal/
     httpapi/             engine Gin e registro das rotas (tudo sob /api)
+    seed/                converte o seed.json do handoff para o modelo do domínio
     domain/              regras puras, sem IO (porta do dominio.mjs) — o coração
     <modulo>/            handler.go (HTTP) + service.go (regra) + store.go (DynamoDB)
   Makefile               test, lint, build (bootstrap arm64), run

@@ -2,13 +2,15 @@
 
 > Regra: TDD estrito, testes e lint verdes antes de commit — ver [`CLAUDE.md`](../CLAUDE.md). Aqui: como os testes deste repo funcionam e o que já fez teste passar ou falhar pelo motivo errado.
 
-Estado atual: backend 5 casos (2 arquivos), frontend 5 casos (1 arquivo).
+Estado atual: backend 49 funções de teste (67 casos com subtestes), frontend 5 casos.
 
 ## Backend — Go
 
 - `testing` + testify; table-driven quando há mais de um cenário ([`router_test.go`](../backend/internal/httpapi/router_test.go)).
 - Handler testado com `httptest` sobre o engine Gin. A configuração (stage, e depois relógio e store) é **injetada** em `httpapi.Config`: nada de ler variável de ambiente dentro do pacote.
 - A ligação com a Lambda é testada sem AWS: um `events.APIGatewayV2HTTPRequest` passa pelo adaptador ([`cmd/api/main_test.go`](../backend/cmd/api/main_test.go)). Se esse teste quebrar, o deploy sobe mas toda rota responde errado.
+- Domínio: os testes carregam o seed do handoff (`internal/domain/helpers_test.go`) e montam a lista limpa como o store fará. O `oracle_test.go` confere os números de `07-aceite.md`.
+- Ações recebem um gerador de IDs; nos testes ele é sequencial (`novo-1`, `novo-2`...), então a transação inteira pode ser comparada com `assert.Equal`.
 - Store (a partir da feature 02): mock da interface do cliente DynamoDB, afirmando sobre a entrada do comando. Ver `backend/CLAUDE.md`.
 
 ## Frontend — vitest + Testing Library
