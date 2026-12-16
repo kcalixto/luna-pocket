@@ -30,7 +30,7 @@ Um doc por escopo, criado pela feature que o inaugura. Os que ainda não existem
 
 | Doc | Cobre | Núcleo do código | Nasce na feature |
 |---|---|---|---|
-| `dominio.md` | regras derivadas, recorrência, saldo | `backend/internal/domain/` | 01 |
+| [dominio.md](dominio.md) | regras derivadas, recorrência, saldo | `backend/internal/domain/` | 01 |
 | `dados.md` | tabelas, transações, saldo materializado | `backend/internal/*/store.go` | 02 |
 | `auth.md` | login, sessão, limite de tentativas | `backend/internal/auth/` | 03 |
 | `ui.md` | componentes, tokens, armadilhas de layout | `frontend/src/components/` | 04 |
