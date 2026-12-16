@@ -11,9 +11,13 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	ginadapter "github.com/awslabs/aws-lambda-go-api-proxy/gin"
 	"github.com/gin-gonic/gin"
 
+	"github.com/kcalixto/luna-pocket/backend/internal/auth"
 	"github.com/kcalixto/luna-pocket/backend/internal/httpapi"
 )
 
@@ -21,6 +25,20 @@ type lambdaHandler func(context.Context, events.APIGatewayV2HTTPRequest) (events
 
 func newLambdaHandler(engine *gin.Engine) lambdaHandler {
 	return ginadapter.NewV2(engine).ProxyWithContext
+}
+
+// newAuth monta o login sobre a tabela e os hashes de senha do SSM do stage.
+func newAuth(ctx context.Context, stage, table string) (*auth.Handler, error) {
+	awsCfg, err := config.LoadDefaultConfig(ctx, config.WithRegion("sa-east-1"))
+	if err != nil {
+		return nil, err
+	}
+	svc := auth.NewService(
+		auth.NewStore(dynamodb.NewFromConfig(awsCfg), table),
+		auth.NewSSMHashes(ssm.NewFromConfig(awsCfg), stage, time.Now),
+		auth.Options{},
+	)
+	return auth.NewHandler(svc), nil
 }
 
 func main() {
@@ -31,7 +49,18 @@ func main() {
 	if stage == "" {
 		stage = "local"
 	}
-	engine := httpapi.NewRouter(httpapi.Config{Stage: stage})
+	cfg := httpapi.Config{Stage: stage}
+	if table := os.Getenv("TABLE_NAME"); table != "" {
+		h, err := newAuth(context.Background(), stage, table)
+		if err != nil {
+			slog.Error("configuração AWS", "err", err)
+			os.Exit(1)
+		}
+		cfg.Auth = h
+	} else {
+		slog.Warn("sem TABLE_NAME: só /api/health responde")
+	}
+	engine := httpapi.NewRouter(cfg)
 
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
 		lambda.Start(newLambdaHandler(engine))

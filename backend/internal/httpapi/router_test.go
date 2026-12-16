@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -71,4 +72,63 @@ func TestRouter(t *testing.T) {
 			assert.Equal(t, tt.wantBody, body)
 		})
 	}
+}
+
+// stubAuth faz o papel do auth.Handler: sessão válida = header X-Test-Session.
+type stubAuth struct{}
+
+func (stubAuth) Login(c *gin.Context)  { c.JSON(http.StatusOK, gin.H{"route": "login"}) }
+func (stubAuth) Logout(c *gin.Context) { c.Status(http.StatusNoContent) }
+func (stubAuth) Me(c *gin.Context)     { c.JSON(http.StatusOK, gin.H{"route": "me"}) }
+func (stubAuth) RequireSession(c *gin.Context) {
+	if c.GetHeader("X-Test-Session") == "" {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	c.Next()
+}
+
+func TestRouterWithAuth(t *testing.T) {
+	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}})
+	tests := []struct {
+		name       string
+		method     string
+		path       string
+		session    bool
+		wantStatus int
+	}{
+		{"health aberto", http.MethodGet, "/api/health", false, http.StatusOK},
+		{"login aberto", http.MethodPost, "/api/login", false, http.StatusOK},
+		{"me exige sessão", http.MethodGet, "/api/me", false, http.StatusUnauthorized},
+		{"me com sessão", http.MethodGet, "/api/me", true, http.StatusOK},
+		{"logout exige sessão", http.MethodPost, "/api/logout", false, http.StatusUnauthorized},
+		{"rota desconhecida sem sessão é 401", http.MethodGet, "/api/nao-existe", false, http.StatusUnauthorized},
+		{"rota desconhecida com sessão é 404", http.MethodGet, "/api/nao-existe", true, http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(tt.method, tt.path, nil)
+			if tt.session {
+				req.Header.Set("X-Test-Session", "1")
+			}
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			assert.Equal(t, tt.wantStatus, w.Code, w.Body.String())
+			if w.Code != http.StatusNoContent {
+				assert.Equal(t, "application/json; charset=utf-8", w.Header().Get("Content-Type"))
+			}
+		})
+	}
+}
+
+// O Gin não confia em X-Forwarded-For (o IP vem do CloudFront-Viewer-Address).
+func TestRouterTrustsNoProxy(t *testing.T) {
+	r := httpapi.NewRouter(httpapi.Config{Stage: "dev"})
+	var ip string
+	r.GET("/api/ip", func(c *gin.Context) { ip = c.ClientIP() })
+	req := httptest.NewRequest(http.MethodGet, "/api/ip", nil)
+	req.RemoteAddr = "10.0.0.1:1234"
+	req.Header.Set("X-Forwarded-For", "6.6.6.6")
+	r.ServeHTTP(httptest.NewRecorder(), req)
+	assert.Equal(t, "10.0.0.1", ip)
 }

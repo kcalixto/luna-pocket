@@ -19,6 +19,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/google/uuid"
 
+	"github.com/kcalixto/luna-pocket/backend/internal/auth"
 	"github.com/kcalixto/luna-pocket/backend/internal/ledger"
 	"github.com/kcalixto/luna-pocket/backend/internal/seed"
 	"github.com/kcalixto/luna-pocket/backend/internal/store"
@@ -58,13 +59,21 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("configuração AWS: %w", err)
 	}
-	s := store.New(dynamodb.NewFromConfig(cfg), table)
+	db := dynamodb.NewFromConfig(cfg)
+	s := store.New(db, table)
 
 	if err := s.Reset(ctx); err != nil {
 		return err
 	}
 	if err := s.LoadSeed(ctx, data); err != nil {
 		return err
+	}
+	// usuários ficam fora do Reset: aqui só nome e cor (a senha é do cmd/user)
+	users := auth.NewStore(db, table)
+	for _, u := range data.Users {
+		if err := users.PutUser(ctx, u); err != nil {
+			return err
+		}
 	}
 	slog.Info("seed carregado", "table", table)
 	if !*check {
