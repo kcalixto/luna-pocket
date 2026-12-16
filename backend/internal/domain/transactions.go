@@ -25,3 +25,35 @@ type Transaction struct {
 	WithdrawalID string
 	ReversesID   string // só no estorno
 }
+
+// Ledger indexa as transações para responder o que está ativo.
+type Ledger struct {
+	txs      []Transaction
+	reversed map[string]bool
+}
+
+// NewLedger monta o índice. A ordem das transações é preservada.
+func NewLedger(txs []Transaction) Ledger {
+	reversed := make(map[string]bool)
+	for _, tx := range txs {
+		if tx.Kind == KindReversal {
+			reversed[tx.ReversesID] = true
+		}
+	}
+	return Ledger{txs: txs, reversed: reversed}
+}
+
+// Active diz se a transação conta: não é estorno e não foi estornada.
+func (l Ledger) Active(tx Transaction) bool {
+	return tx.Kind != KindReversal && !l.reversed[tx.ID]
+}
+
+func (l Ledger) activeWhere(match func(Transaction) bool) []Transaction {
+	var out []Transaction
+	for _, tx := range l.txs {
+		if match(tx) && l.Active(tx) {
+			out = append(out, tx)
+		}
+	}
+	return out
+}

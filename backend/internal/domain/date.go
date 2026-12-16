@@ -104,6 +104,9 @@ func (m Month) Next() Month { return Month{m.t.AddDate(0, 1, 0)} }
 // Before diz se m vem antes de o.
 func (m Month) Before(o Month) bool { return m.t.Before(o.t) }
 
+// After diz se m vem depois de o.
+func (m Month) After(o Month) bool { return m.t.After(o.t) }
+
 // Equal diz se é o mesmo mês.
 func (m Month) Equal(o Month) bool { return m.t.Equal(o.t) }
 
