@@ -1,6 +1,6 @@
 # 00 · Fundação
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Deixar o caminho de ponta a ponta funcionando antes de qualquer regra de negócio: um backend Go e um frontend React, ambos testados no CI e publicados em dev atrás de um único CloudFront. Ao final, abrir a URL de dev mostra a marca Luna e confirma que a API responde pela mesma origem.
@@ -55,11 +55,11 @@ Deixar o caminho de ponta a ponta funcionando antes de qualquer regra de negóci
 Nenhum.
 
 ## Critérios de aceite
-- [ ] `make -C backend test lint build` verde; `bin/bootstrap.zip` contém um `bootstrap` ELF arm64.
-- [ ] `npm --prefix frontend run check`, `test`, `lint` e `build` verdes; o `dist/index.html` tem a meta CSP e o `manifest.webmanifest` tem nome "Luna" e `theme_color` `#0B1020`.
-- [ ] Localmente, `make -C backend run` + `npm --prefix frontend run dev` mostram a marca e "API ok" em `localhost:5173`.
-- [ ] O CI roda os testes num PR e faz o deploy dev num push na `development`.
-- [ ] Em dev, pela URL do CloudFront:
+- [x] `make -C backend test lint build` verde; `bin/bootstrap.zip` contém um `bootstrap` ELF arm64.
+- [x] `npm --prefix frontend run check`, `test`, `lint` e `build` verdes; o `dist/index.html` tem a meta CSP e o `manifest.webmanifest` tem nome "Luna" e `theme_color` `#0B1020`.
+- [x] Localmente, `make -C backend run` + `npm --prefix frontend run dev` mostram a marca e "API ok" em `localhost:5173`.
+- [x] O CI roda os testes num PR e faz o deploy dev num push na `development`.
+- [x] Em dev, pela URL do CloudFront:
   - `/` serve o app;
   - `/qualquer/rota` também serve o app (fallback de SPA);
   - `/api/health` responde 200 com `stage: dev`;
@@ -76,6 +76,8 @@ Nenhum.
 6. Infra (sem teste automático): os itens de dev dos critérios de aceite, verificados por `curl`.
 
 ## Verificação em dev
+Feita em 2026-12-16 contra `d2b6kp2r1vdm9m.cloudfront.net` (stack `luna-dev`), depois do run 49835176931 do CI: todos os itens responderam como esperado.
+
 ```sh
 CDN=$(aws cloudformation describe-stacks --stack-name luna-dev --region sa-east-1 \
   --query "Stacks[0].Outputs[?OutputKey=='SiteCdnDomain'].OutputValue" --output text)

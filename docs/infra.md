@@ -2,6 +2,13 @@
 
 > Regras no [`CLAUDE.md`](../CLAUDE.md); decisões em [ADR 0002](decisions/0002-go-lambda-serverless-v3.md) e [ADR 0003](decisions/0003-sessao-cookie-mesma-origem.md). Aqui: onde cada peça mora, por que é assim e o que já custou tempo.
 
+## Ambientes
+
+| | dev | prd |
+|---|---|---|
+| Stack | `luna-dev` | `luna-prd` (ainda não criado) |
+| Site e API | `https://d2b6kp2r1vdm9m.cloudfront.net` (API em `/api`) | — |
+
 ## Mapa
 
 | Peça | Onde | Nota |
