@@ -31,15 +31,21 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 
 ## Contrato com o store (feature 02)
 
+- **Fantasma nunca recebe transação.** Na primeira ação sobre uma fantasma (separar, editar "só esta"), o store grava `Materialize(e, uuid)`, que é uma registrada com ID próprio e o mesmo `recurring_id` + `occurrence_date`, e só então age sobre ela. `Reserve` numa fantasma devolve `ErrGhostNotMaterialized`. `Ghost` nunca é gravado.
+- **Carga das registradas de um intervalo:** pela `Date` **ou** pela `OccurrenceDate` no intervalo, **incluindo as excluídas**. Uma ocorrência movida para outro mês, ou excluída, só suprime a fantasma original se for passada ao `OccurrencesBetween`. Isso pesa no desenho das chaves e índices.
 - `Composition` e `ReservedByUser` precisam de **todas** as despesas registradas, não só as do mês.
 - `BillsToPay` precisa das despesas dos meses anteriores ao mês atual, para as atrasadas (D3). Isso inclui as fantasmas desde o início de cada modelo: `OccurrencesBetween(início, mês atual)`.
 - Despesas excluídas ficam fora das views. Os estornos delas já anulam o saldo.
-- `Reserve` numa fantasma usa o ID da fantasma em `ExpenseID`. O store materializa a ocorrência antes de gravar a transação.
+- **Escrita condicional contra corrida:** as ações validam sobre uma view lida antes. A `TransactWriteItems` precisa de condição para que duas separações ou dois "desfazer" simultâneos não gravem em dobro. Por exemplo: a chave do estorno determinística a partir do `reverses_id`, e uma versão ou condição de estado no item da despesa.
+- **Espaço de chaves:** `Recurring.ID` e `Entry.ID` podem coincidir (no seed, `internet`, `aluguel` e `condominio` são os dois). Use prefixos ou tabelas distintas.
+- **Dono do saque:** `Repay` não confere quem restitui. A API (features 02 e 11) recusa a restituição e a edição por quem não é o `ResponsibleUserID`.
 
 ## Armadilhas
 
 - **Nunca leia o "hoje" com `time.Now()` aqui.** Os testes fixam 16/12/2026, a data do seed. O relógio é injetado pela camada de cima, em `America/Sao_Paulo`.
 - **As somas da Home, da Gestão e dos Gráficos não moram aqui** (ADR 0004). O [`oracle_test.go`](../backend/internal/domain/oracle_test.go) as reproduz só para provar que a lista limpa basta. Não promova esse helper para código de produção.
+- **`SplitRecurring` a partir de um dia ajustado perde a âncora** ([`scope.go:16`](../backend/internal/domain/scope.go)). Um modelo do dia 31 editado em "esta e as próximas" a partir de 28/02 criaria o modelo novo no dia 28. Isso deve ser resolvido na feature 09, guardando o dia de âncora no modelo novo.
+- **"Esta e as próximas" nas parcelas segue o número da parcela**, não a data, porque a data pode ter sido editada.
 - **Os testes leem o seed no lugar**: `../../../docs/handoff/mock/seed.json`. Mover o handoff quebra os testes de `domain` e `seed`.
 
 ## Verificação

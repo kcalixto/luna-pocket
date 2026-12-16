@@ -67,6 +67,10 @@ func (d Date) MarshalText() ([]byte, error) { return []byte(d.String()), nil }
 
 // UnmarshalText lê AAAA-MM-DD.
 func (d *Date) UnmarshalText(b []byte) error {
+	if len(b) == 0 { // data zero (ex.: modelo sem fim)
+		*d = Date{}
+		return nil
+	}
 	p, err := ParseDate(string(b))
 	if err != nil {
 		return err

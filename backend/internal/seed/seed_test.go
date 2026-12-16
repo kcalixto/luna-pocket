@@ -123,3 +123,13 @@ func findEntry(t *testing.T, es []domain.Entry, id string) domain.Entry {
 	t.Fatalf("lançamento %q não encontrado", id)
 	return domain.Entry{}
 }
+
+func TestSeedOrderIsDeterministic(t *testing.T) {
+	data, err := seed.LoadFile(seedPath)
+	require.NoError(t, err)
+	for i := 1; i < len(data.Expenses); i++ {
+		prev, cur := data.Expenses[i-1], data.Expenses[i]
+		ok := prev.Date.Before(cur.Date) || (prev.Date.Compare(cur.Date) == 0 && prev.ID < cur.ID)
+		assert.True(t, ok, "%s antes de %s", prev.ID, cur.ID)
+	}
+}

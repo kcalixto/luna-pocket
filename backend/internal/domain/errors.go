@@ -10,4 +10,9 @@ var (
 	ErrNotReserved         = errors.New("separe antes de pagar")
 	ErrNothingToUndo       = errors.New("nada a desfazer")
 	ErrExceedsRemaining    = errors.New("valor maior que o que falta restituir")
+	// ErrGhostNotMaterialized: a ocorrência fantasma precisa ser gravada
+	// (Materialize) antes de receber uma transação.
+	ErrGhostNotMaterialized = errors.New("ocorrência ainda não registrada")
+	// ErrMissingRecurring: "esta e as próximas" numa fixa exige o modelo.
+	ErrMissingRecurring = errors.New("modelo da recorrência não informado")
 )

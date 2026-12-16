@@ -57,6 +57,10 @@ type Entry struct {
 	// Deleted marca a ocorrência excluída: some da lista e impede que a
 	// fantasma de mesma data volte a aparecer.
 	Deleted bool
+
+	// Ghost marca a ocorrência gerada por um Recurring e ainda não gravada.
+	// Nunca é gravado como true: Materialize grava com ID próprio.
+	Ghost bool
 }
 
 // Recurring é o modelo de um lançamento fixo: repete todo mês, no dia de

@@ -112,6 +112,8 @@ func convert(raw rawSeed) (data Data, err error) {
 
 	data.ExpenseRecurring, data.Expenses = convertEntries(raw.Despesas, true)
 	data.IncomeRecurring, data.Incomes = convertEntries(raw.Receitas, false)
+	sortEntries(data.Expenses)
+	sortEntries(data.Incomes)
 
 	for _, e := range raw.Despesas {
 		if e.Separacao != nil {
@@ -182,6 +184,16 @@ func convertEntries(raws []rawEntry, isExpense bool) ([]domain.Recurring, []doma
 	}
 	sort.Slice(recurring, func(i, j int) bool { return recurring[i].ID < recurring[j].ID })
 	return recurring, entries
+}
+
+// sortEntries ordena por data e ID: a carga sai igual a cada execução.
+func sortEntries(es []domain.Entry) {
+	sort.SliceStable(es, func(i, j int) bool {
+		if c := es[i].Date.Compare(es[j].Date); c != 0 {
+			return c < 0
+		}
+		return es[i].ID < es[j].ID
+	})
 }
 
 func entryFrom(e rawEntry) domain.Entry {

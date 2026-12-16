@@ -9,8 +9,15 @@ func GhostID(recurringID string, occurrence Date) string {
 }
 
 // IsGhost diz se o lançamento é uma ocorrência fantasma (não gravada).
-func (e Entry) IsGhost() bool {
-	return e.RecurringID != "" && e.ID == GhostID(e.RecurringID, e.OccurrenceDate)
+func (e Entry) IsGhost() bool { return e.Ghost }
+
+// Materialize transforma uma fantasma em ocorrência registrada, com ID
+// próprio e o mesmo RecurringID + OccurrenceDate (que suprimem a fantasma).
+// O store grava a registrada ANTES de qualquer ação sobre ela.
+func Materialize(e Entry, newID IDFunc) Entry {
+	e.ID = newID()
+	e.Ghost = false
+	return e
 }
 
 // OccurrencesInMonth é OccurrencesBetween de um mês só.
@@ -70,7 +77,7 @@ func ghost(tpl Recurring, date Date) Entry {
 	return Entry{
 		ID: GhostID(tpl.ID, date), Date: date, Name: tpl.Name, Description: tpl.Description,
 		Frequency: FrequencyFixed, CategoryID: tpl.CategoryID, Amount: tpl.Amount,
-		ResponsibleUserID: tpl.ResponsibleUserID, RecurringID: tpl.ID, OccurrenceDate: date,
+		ResponsibleUserID: tpl.ResponsibleUserID, RecurringID: tpl.ID, OccurrenceDate: date, Ghost: true,
 	}
 }
 

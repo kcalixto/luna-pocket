@@ -10,6 +10,9 @@ type IDFunc func() string
 // Reserve separa o dinheiro de uma despesa pendente. O valor sugerido é o da
 // despesa, mas é editável. A despesa passa a contar para quem separou.
 func Reserve(v ExpenseView, userID string, amount int64, date Date, newID IDFunc) (Transaction, error) {
+	if v.IsGhost() {
+		return Transaction{}, ErrGhostNotMaterialized
+	}
 	if v.Status != StatusPending {
 		return Transaction{}, ErrNotPending
 	}

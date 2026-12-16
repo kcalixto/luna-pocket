@@ -63,4 +63,26 @@ func TestOracleNumbersFromCleanList(t *testing.T) {
 	assert.Equal(t, map[string]int64{
 		"moradia": 308000, "mercado": 90000, "contas": 55500, "moveis": 45000, "pets": 8900, "lazer": 5590,
 	}, byCat)
+
+	// saques do mês na Gestão e no gráfico (pendente soma o que falta;
+	// restituído soma o que voltou)
+	var sacado, restituido, falta int64
+	pendente, devolvido := map[string]int64{}, map[string]int64{}
+	for _, w := range withdrawalViews(data, data.Transactions) {
+		if !dec.Contains(w.Date) {
+			continue
+		}
+		sacado += w.Amount
+		restituido += w.Repaid
+		falta += w.Remaining
+		if w.Remaining > 0 {
+			pendente[w.CategoryID] += w.Remaining
+		}
+		if w.Repaid > 0 {
+			devolvido[w.CategoryID] += w.Repaid
+		}
+	}
+	assert.Equal(t, []int64{50000, 15000, 35000}, []int64{sacado, restituido, falta})
+	assert.Equal(t, map[string]int64{"presentes": 30000, "saude": 5000}, pendente)
+	assert.Equal(t, map[string]int64{"saude": 15000}, devolvido)
 }

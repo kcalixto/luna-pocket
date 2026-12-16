@@ -27,48 +27,62 @@ type DeletePlan struct {
 }
 
 // PlanDeleteExpense decide o que excluir. tpl é o modelo da fixa (nil nas
-// demais); registered são as despesas registradas que podem ser afetadas
-// (as da mesma série ou modelo; outras são ignoradas).
-func PlanDeleteExpense(target ExpenseView, scope Scope, tpl *Recurring, registered []ExpenseView) DeletePlan {
+// demais); registered são as despesas que podem ser afetadas (fantasmas e as
+// de outra série ou modelo são ignoradas). O alvo registrado sempre sai.
+func PlanDeleteExpense(target ExpenseView, scope Scope, tpl *Recurring, registered []ExpenseView, newID IDFunc) (DeletePlan, error) {
 	var plan DeletePlan
+	following := scope == ScopeThisAndFollowing
+	if following && target.RecurringID != "" && tpl == nil {
+		return DeletePlan{}, ErrMissingRecurring
+	}
 	if !target.IsGhost() {
 		plan.DeleteIDs = append(plan.DeleteIDs, target.ID)
 	}
 
 	switch {
-	case scope == ScopeThisAndFollowing && target.RecurringID != "" && tpl != nil:
+	case following && target.RecurringID != "":
 		closed := SplitRecurring(*tpl, target.OccurrenceDate)
 		plan.Close = &closed
 		for _, v := range registered {
-			if v.ID != target.ID && v.RecurringID == target.RecurringID && !v.Deleted &&
+			if v.ID != target.ID && !v.IsGhost() && !v.Deleted && v.RecurringID == target.RecurringID &&
 				v.OccurrenceDate.After(target.OccurrenceDate) && v.Status == StatusPending {
 				plan.DeleteIDs = append(plan.DeleteIDs, v.ID)
 			}
 		}
-	case scope == ScopeThisAndFollowing && target.SeriesID != "":
+	case following && target.SeriesID != "":
 		for _, v := range registered {
-			if v.ID != target.ID && v.SeriesID == target.SeriesID && !v.Deleted &&
-				v.Date.After(target.Date) && v.Status == StatusPending {
+			if v.ID != target.ID && !v.IsGhost() && !v.Deleted && v.SeriesID == target.SeriesID &&
+				installmentAfter(v, target) && v.Status == StatusPending {
 				plan.DeleteIDs = append(plan.DeleteIDs, v.ID)
 			}
 		}
 	case target.IsGhost():
-		ex := target.Entry
+		ex := Materialize(target.Entry, newID)
 		ex.Deleted = true
 		plan.Exception = &ex
 	}
-	return plan
+	return plan, nil
 }
 
 // FollowingInstallments devolve os IDs da parcela escolhida e das seguintes
-// registradas da mesma compra, por data. "Esta e as próximas" numa parcelada
-// atualiza ou exclui em lote a partir delas.
+// registradas da mesma compra. "Esta e as próximas" numa parcelada atualiza
+// ou exclui em lote a partir delas.
 func FollowingInstallments(target ExpenseView, registered []ExpenseView) []string {
 	out := []string{target.ID}
 	for _, v := range registered {
-		if v.ID != target.ID && v.SeriesID != "" && v.SeriesID == target.SeriesID && !v.Deleted && v.Date.After(target.Date) {
+		if v.ID != target.ID && !v.IsGhost() && !v.Deleted && v.SeriesID != "" && v.SeriesID == target.SeriesID &&
+			installmentAfter(v, target) {
 			out = append(out, v.ID)
 		}
 	}
 	return out
+}
+
+// installmentAfter compara pelo número da parcela (a data pode ter sido
+// editada); sem número, pela data.
+func installmentAfter(v, target ExpenseView) bool {
+	if v.Installment != nil && target.Installment != nil {
+		return v.Installment.N > target.Installment.N
+	}
+	return v.Date.After(target.Date)
 }
