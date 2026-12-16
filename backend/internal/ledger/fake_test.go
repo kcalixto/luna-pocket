@@ -1,0 +1,123 @@
+package ledger_test
+
+import (
+	"context"
+	"fmt"
+	"sync"
+
+	"github.com/kcalixto/luna-pocket/backend/internal/domain"
+	"github.com/kcalixto/luna-pocket/backend/internal/seed"
+	"github.com/kcalixto/luna-pocket/backend/internal/store"
+)
+
+// fakeStore guarda tudo em memória e aplica as mesmas condições do Commit
+// real (item novo não pode existir, item lido confere a versão, transação
+// nunca sobrescreve). As condições em si estão testadas em internal/store.
+type fakeStore struct {
+	mu        sync.Mutex
+	entries   map[string]store.Versioned[domain.Entry] // kind|id
+	recurring map[store.Kind][]domain.Recurring
+	wds       []domain.Withdrawal
+	txs       map[string]domain.Transaction
+	order     []string
+	balance   int64
+	commits   []store.Change
+	// gate, se definido, segura cada Commit até todos chegarem: prova que as
+	// escritas partiram de leituras feitas antes de qualquer gravação
+	gate *sync.WaitGroup
+}
+
+func newFake(d seed.Data) *fakeStore {
+	f := &fakeStore{
+		entries:   map[string]store.Versioned[domain.Entry]{},
+		recurring: map[store.Kind][]domain.Recurring{store.KindExpense: d.ExpenseRecurring, store.KindIncome: d.IncomeRecurring},
+		wds:       d.Withdrawals,
+		txs:       map[string]domain.Transaction{},
+	}
+	for _, e := range d.Expenses {
+		f.entries[string(store.KindExpense)+"|"+e.ID] = store.Versioned[domain.Entry]{Value: e, Version: 1}
+	}
+	for _, e := range d.Incomes {
+		f.entries[string(store.KindIncome)+"|"+e.ID] = store.Versioned[domain.Entry]{Value: e, Version: 1}
+	}
+	for _, t := range d.Transactions {
+		f.txs[t.ID] = t
+		f.order = append(f.order, t.ID)
+	}
+	f.balance = domain.Balance(domain.NewLedger(d.Transactions))
+	return f
+}
+
+func (f *fakeStore) Entries(_ context.Context, k store.Kind) ([]store.Versioned[domain.Entry], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []store.Versioned[domain.Entry]
+	for key, v := range f.entries {
+		if key[:len(k)] == string(k) && key[len(k)] == '|' {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) Recurring(_ context.Context, k store.Kind) ([]store.Versioned[domain.Recurring], error) {
+	var out []store.Versioned[domain.Recurring]
+	for _, r := range f.recurring[k] {
+		out = append(out, store.Versioned[domain.Recurring]{Value: r, Version: 1})
+	}
+	return out, nil
+}
+
+func (f *fakeStore) Withdrawals(context.Context) ([]store.Versioned[domain.Withdrawal], error) {
+	var out []store.Versioned[domain.Withdrawal]
+	for _, w := range f.wds {
+		out = append(out, store.Versioned[domain.Withdrawal]{Value: w, Version: 1})
+	}
+	return out, nil
+}
+
+func (f *fakeStore) Transactions(context.Context) ([]domain.Transaction, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]domain.Transaction, 0, len(f.order))
+	for _, id := range f.order {
+		out = append(out, f.txs[id])
+	}
+	return out, nil
+}
+
+func (f *fakeStore) Balance(context.Context) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.balance, nil
+}
+
+func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
+	if f.gate != nil {
+		f.gate.Done()
+		f.gate.Wait()
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, w := range c.Entries {
+		cur, ok := f.entries[string(w.Kind)+"|"+w.Entry.ID]
+		if (w.Version == 0 && ok) || (w.Version > 0 && cur.Version != w.Version) {
+			return fmt.Errorf("%w: %s", store.ErrConflict, w.Entry.ID)
+		}
+	}
+	for _, t := range c.Transactions {
+		if _, ok := f.txs[t.ID]; ok {
+			return fmt.Errorf("%w: %s", store.ErrConflict, t.ID)
+		}
+	}
+	for _, w := range c.Entries {
+		f.entries[string(w.Kind)+"|"+w.Entry.ID] = store.Versioned[domain.Entry]{Value: w.Entry, Version: w.Version + 1}
+	}
+	for _, t := range c.Transactions {
+		f.txs[t.ID] = t
+		f.order = append(f.order, t.ID)
+		f.balance += t.Delta
+	}
+	f.commits = append(f.commits, c)
+	return nil
+}

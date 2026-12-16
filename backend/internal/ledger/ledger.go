@@ -1,0 +1,270 @@
+// Package ledger junta o store e o domínio: lê o estado, monta a lista limpa
+// e grava as ações como uma Change só (transações imutáveis + saldo). É a
+// camada que os handlers HTTP vão chamar a partir da feature 03.
+package ledger
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/kcalixto/luna-pocket/backend/internal/clock"
+	"github.com/kcalixto/luna-pocket/backend/internal/domain"
+	"github.com/kcalixto/luna-pocket/backend/internal/store"
+)
+
+// ErrNotFound indica que a despesa não existe, foi excluída, ou a fantasma não cai
+// na regra do modelo (ou já foi materializada com outro ID).
+var ErrNotFound = errors.New("despesa não encontrada")
+
+// Store é o que o serviço precisa do store (internal/store.Store cumpre).
+type Store interface {
+	Entries(ctx context.Context, k store.Kind) ([]store.Versioned[domain.Entry], error)
+	Recurring(ctx context.Context, k store.Kind) ([]store.Versioned[domain.Recurring], error)
+	Withdrawals(ctx context.Context) ([]store.Versioned[domain.Withdrawal], error)
+	Transactions(ctx context.Context) ([]domain.Transaction, error)
+	Balance(ctx context.Context) (int64, error)
+	Commit(ctx context.Context, c store.Change) error
+}
+
+// Options configura o serviço.
+type Options struct {
+	Users []string         // user_ids, para o separado por pessoa
+	Now   func() time.Time // relógio (o "hoje" é calculado em São Paulo)
+	NewID domain.IDFunc    // IDs das transações novas
+}
+
+// Service é o serviço de leitura e escrita do livro.
+type Service struct {
+	store Store
+	opt   Options
+}
+
+// New cria o serviço.
+func New(s Store, opt Options) *Service { return &Service{store: s, opt: opt} }
+
+// MonthView é o que as telas de um mês precisam: a lista limpa e o saldo.
+type MonthView struct {
+	Month          domain.Month
+	Today          domain.Date
+	Expenses       []domain.ExpenseView    // despesas do mês (fantasmas incluídas)
+	Incomes        []domain.Entry          // ocorrências de receita do mês
+	Withdrawals    []domain.WithdrawalView // saques com data no mês
+	Balance        int64                   // saldo materializado (D1: acumulado)
+	Composition    domain.BalanceComposition
+	ReservedByUser map[string]int64
+}
+
+// Month monta a visão do mês.
+func (s *Service) Month(ctx context.Context, m domain.Month) (MonthView, error) {
+	st, err := s.load(ctx)
+	if err != nil {
+		return MonthView{}, err
+	}
+	balance, err := s.store.Balance(ctx)
+	if err != nil {
+		return MonthView{}, err
+	}
+	v := MonthView{Month: m, Today: st.today, Balance: balance}
+	for _, e := range domain.OccurrencesInMonth(st.expRec, st.expenses, m) {
+		v.Expenses = append(v.Expenses, domain.ViewExpense(e, st.ledger, st.today))
+	}
+	v.Incomes = domain.OccurrencesInMonth(st.incRec, st.incomes, m)
+	all := st.withdrawalViews()
+	for _, w := range all {
+		if m.Contains(w.Date) {
+			v.Withdrawals = append(v.Withdrawals, w)
+		}
+	}
+	registered := st.registeredViews()
+	v.Composition = domain.Composition(registered, all)
+	v.ReservedByUser = domain.ReservedByUser(s.opt.Users, registered)
+	return v, nil
+}
+
+// Bills devolve as contas a pagar da pessoa no mês (com as atrasadas e os
+// saques pendentes de meses anteriores quando o mês é o atual, D3).
+func (s *Service) Bills(ctx context.Context, userID string, m domain.Month) ([]domain.Bill, error) {
+	st, err := s.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var views []domain.ExpenseView
+	for _, e := range domain.OccurrencesBetween(st.expRec, st.expenses, st.firstMonth(m), m) {
+		views = append(views, domain.ViewExpense(e, st.ledger, st.today))
+	}
+	return domain.BillsToPay(userID, m, st.today, views, st.withdrawalViews()), nil
+}
+
+// Reserve separa a despesa. Uma fantasma é materializada na mesma escrita
+// com ID determinístico, então duas separações simultâneas conflitam.
+func (s *Service) Reserve(ctx context.Context, expenseID, userID string, amount int64) (domain.ExpenseView, error) {
+	return s.act(ctx, expenseID, func(v domain.ExpenseView, today domain.Date) (domain.Transaction, error) {
+		return domain.Reserve(v, userID, amount, today, s.opt.NewID)
+	})
+}
+
+// Pay paga a despesa separada.
+func (s *Service) Pay(ctx context.Context, expenseID string, amount int64) (domain.ExpenseView, error) {
+	return s.act(ctx, expenseID, func(v domain.ExpenseView, today domain.Date) (domain.Transaction, error) {
+		return domain.Pay(v, amount, today, s.opt.NewID)
+	})
+}
+
+// Undo desfaz o passo mais avançado. O estorno tem ID "rev#<original>":
+// desfazer a mesma transação duas vezes esbarra na condição de escrita.
+func (s *Service) Undo(ctx context.Context, expenseID string) (domain.ExpenseView, error) {
+	return s.act(ctx, expenseID, func(v domain.ExpenseView, today domain.Date) (domain.Transaction, error) {
+		tx, err := domain.Undo(v, today, s.opt.NewID)
+		tx.ID = "rev#" + tx.ReversesID
+		return tx, err
+	})
+}
+
+// act acha a despesa, aplica a ação do domínio e grava a despesa (trava de
+// versão, ou criação se for a materialização) junto com a transação.
+func (s *Service) act(ctx context.Context, expenseID string, do func(domain.ExpenseView, domain.Date) (domain.Transaction, error)) (domain.ExpenseView, error) {
+	st, err := s.load(ctx)
+	if err != nil {
+		return domain.ExpenseView{}, err
+	}
+	entry, version, err := st.find(expenseID)
+	if err != nil {
+		return domain.ExpenseView{}, err
+	}
+	if entry.IsGhost() {
+		ghostID := entry.ID
+		entry = domain.Materialize(entry, func() string { return "occ#" + ghostID })
+	}
+	tx, err := do(domain.ViewExpense(entry, st.ledger, st.today), st.today)
+	if err != nil {
+		return domain.ExpenseView{}, err
+	}
+	err = s.store.Commit(ctx, store.Change{
+		Entries:      []store.EntryWrite{{Kind: store.KindExpense, Entry: entry, Version: version}},
+		Transactions: []domain.Transaction{tx},
+	})
+	if err != nil {
+		return domain.ExpenseView{}, err
+	}
+	return domain.ViewExpense(entry, domain.NewLedger(append(st.txs, tx)), st.today), nil
+}
+
+// state é tudo o que foi lido para uma operação.
+type state struct {
+	today          domain.Date
+	expenses       []domain.Entry
+	versions       map[string]int
+	incomes        []domain.Entry
+	expRec, incRec []domain.Recurring
+	withdrawals    []domain.Withdrawal
+	txs            []domain.Transaction
+	ledger         domain.Ledger
+}
+
+func (s *Service) load(ctx context.Context) (*state, error) {
+	st := &state{today: clock.Today(s.opt.Now()), versions: map[string]int{}}
+	exp, err := s.store.Entries(ctx, store.KindExpense)
+	if err != nil {
+		return nil, fmt.Errorf("carregando despesas: %w", err)
+	}
+	for _, v := range exp {
+		st.expenses = append(st.expenses, v.Value)
+		st.versions[v.Value.ID] = v.Version
+	}
+	inc, err := s.store.Entries(ctx, store.KindIncome)
+	if err != nil {
+		return nil, fmt.Errorf("carregando receitas: %w", err)
+	}
+	for _, v := range inc {
+		st.incomes = append(st.incomes, v.Value)
+	}
+	for _, k := range []store.Kind{store.KindExpense, store.KindIncome} {
+		rec, err := s.store.Recurring(ctx, k)
+		if err != nil {
+			return nil, fmt.Errorf("carregando modelos: %w", err)
+		}
+		for _, v := range rec {
+			if k == store.KindExpense {
+				st.expRec = append(st.expRec, v.Value)
+			} else {
+				st.incRec = append(st.incRec, v.Value)
+			}
+		}
+	}
+	wds, err := s.store.Withdrawals(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("carregando saques: %w", err)
+	}
+	for _, v := range wds {
+		st.withdrawals = append(st.withdrawals, v.Value)
+	}
+	if st.txs, err = s.store.Transactions(ctx); err != nil {
+		return nil, fmt.Errorf("carregando transações: %w", err)
+	}
+	st.ledger = domain.NewLedger(st.txs)
+	return st, nil
+}
+
+// find acha uma despesa registrada (não excluída) ou uma fantasma pelo ID
+// "<recurring_id>@<data>". Devolve a versão lida (0 para fantasma).
+func (st *state) find(id string) (domain.Entry, int, error) {
+	for _, e := range st.expenses {
+		if e.ID == id && !e.Deleted {
+			return e, st.versions[id], nil
+		}
+	}
+	at := strings.LastIndex(id, "@")
+	if at < 0 {
+		return domain.Entry{}, 0, ErrNotFound
+	}
+	date, err := domain.ParseDate(id[at+1:])
+	if err != nil {
+		return domain.Entry{}, 0, ErrNotFound
+	}
+	for _, e := range domain.OccurrencesInMonth(st.expRec, st.expenses, date.Month()) {
+		if e.IsGhost() && e.ID == id {
+			return e, 0, nil
+		}
+	}
+	return domain.Entry{}, 0, ErrNotFound
+}
+
+func (st *state) withdrawalViews() []domain.WithdrawalView {
+	out := make([]domain.WithdrawalView, 0, len(st.withdrawals))
+	for _, w := range st.withdrawals {
+		out = append(out, domain.ViewWithdrawal(w, st.ledger))
+	}
+	return out
+}
+
+// registeredViews: todas as despesas registradas não excluídas (as fantasmas
+// não têm transação, então não mudam composição nem separado por pessoa).
+func (st *state) registeredViews() []domain.ExpenseView {
+	var out []domain.ExpenseView
+	for _, e := range st.expenses {
+		if !e.Deleted {
+			out = append(out, domain.ViewExpense(e, st.ledger, st.today))
+		}
+	}
+	return out
+}
+
+// firstMonth é o mês mais antigo com despesa (registrada ou modelo), para
+// as atrasadas de meses anteriores; nunca depois de m.
+func (st *state) firstMonth(m domain.Month) domain.Month {
+	first := m
+	for _, e := range st.expenses {
+		if e.Date.Month().Before(first) {
+			first = e.Date.Month()
+		}
+	}
+	for _, r := range st.expRec {
+		if r.StartDate.Month().Before(first) {
+			first = r.StartDate.Month()
+		}
+	}
+	return first
+}

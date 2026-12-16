@@ -1,0 +1,198 @@
+package ledger_test
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/kcalixto/luna-pocket/backend/internal/domain"
+	"github.com/kcalixto/luna-pocket/backend/internal/ledger"
+	"github.com/kcalixto/luna-pocket/backend/internal/seed"
+	"github.com/kcalixto/luna-pocket/backend/internal/store"
+)
+
+var dec = domain.MustMonth("2026-12")
+
+func setup(t *testing.T) (*ledger.Service, *fakeStore) {
+	t.Helper()
+	data, err := seed.LoadFile("../../../docs/handoff/mock/seed.json")
+	require.NoError(t, err)
+	f := newFake(data)
+	var n atomic.Int64
+	svc := ledger.New(f, ledger.Options{
+		Users: []string{"userA", "userB"},
+		// 16/12 às 23h em São Paulo (já 17/12 em UTC)
+		Now:   func() time.Time { return time.Date(2026, 12, 17, 2, 0, 0, 0, time.UTC) },
+		NewID: func() string { return fmt.Sprintf("novo-%d", n.Add(1)) },
+	})
+	return svc, f
+}
+
+func key(v domain.ExpenseView) string {
+	if v.IsGhost() {
+		return v.RecurringID
+	}
+	return v.ID
+}
+
+func TestMonthOnSeed(t *testing.T) {
+	svc, _ := setup(t)
+	m, err := svc.Month(context.Background(), dec)
+	require.NoError(t, err)
+
+	assert.Equal(t, "2026-12-16", m.Today.String())
+	assert.Equal(t, int64(83740), m.Balance)
+	assert.Equal(t, domain.BalanceComposition{ReservedAwaiting: 115000, WithdrawalsToRepay: 35000, PaidLeftovers: 3740}, m.Composition)
+	assert.Equal(t, map[string]int64{"userA": 25000, "userB": 90000}, m.ReservedByUser)
+
+	var keys []string
+	var total int64
+	for _, v := range m.Expenses {
+		keys = append(keys, key(v))
+		total += v.EffectiveAmount
+	}
+	assert.Len(t, m.Expenses, 10, keys)
+	assert.Equal(t, int64(512990), total) // total de despesas da Gestão
+
+	var incomes int64
+	for _, e := range m.Incomes {
+		incomes += e.Amount
+	}
+	assert.Equal(t, int64(1250000), incomes)
+
+	var sacado int64
+	for _, w := range m.Withdrawals {
+		sacado += w.Amount
+	}
+	assert.Equal(t, int64(50000), sacado)
+}
+
+func TestBillsOnSeed(t *testing.T) {
+	svc, _ := setup(t)
+	bills, err := svc.Bills(context.Background(), "userA", dec)
+	require.NoError(t, err)
+	var keys []string
+	for _, b := range bills {
+		if b.Expense != nil {
+			keys = append(keys, key(*b.Expense))
+		} else {
+			keys = append(keys, b.Withdrawal.ID)
+		}
+	}
+	assert.Equal(t, []string{"luz", "gas", "sofa", "streaming", "internet", "farmacia"}, keys)
+}
+
+func TestReserveGhostMaterializesInSameCommit(t *testing.T) {
+	svc, f := setup(t)
+	v, err := svc.Reserve(context.Background(), "streaming@2026-12-18", "userA", 5590)
+	require.NoError(t, err)
+
+	assert.Equal(t, "occ#streaming@2026-12-18", v.ID)
+	assert.Equal(t, domain.StatusReserved, v.Status)
+	require.Len(t, f.commits, 1)
+	c := f.commits[0]
+	require.Len(t, c.Entries, 1)
+	assert.Equal(t, 0, c.Entries[0].Version) // materialização: item novo
+	assert.Equal(t, "occ#streaming@2026-12-18", c.Entries[0].Entry.ID)
+	assert.False(t, c.Entries[0].Entry.IsGhost())
+	require.Len(t, c.Transactions, 1)
+	assert.Equal(t, domain.Transaction{
+		ID: "novo-1", Kind: domain.KindReservation, Delta: 5590, Date: domain.MustDate("2026-12-16"),
+		UserID: "userA", ExpenseID: "occ#streaming@2026-12-18",
+	}, c.Transactions[0])
+
+	m, err := svc.Month(context.Background(), dec)
+	require.NoError(t, err)
+	assert.Equal(t, int64(83740+5590), m.Balance)
+	assert.Equal(t, m.Balance, m.Composition.Total())
+	assert.Len(t, m.Expenses, 10) // a fantasma foi substituída, não duplicada
+}
+
+func TestReserveRegisteredLocksVersion(t *testing.T) {
+	svc, f := setup(t)
+	v, err := svc.Reserve(context.Background(), "luz", "userA", 21000)
+	require.NoError(t, err)
+	assert.Equal(t, domain.StatusReserved, v.Status)
+	assert.Equal(t, 1, f.commits[0].Entries[0].Version) // relida na versão 1
+}
+
+func TestPayAndUndo(t *testing.T) {
+	svc, f := setup(t)
+	ctx := context.Background()
+
+	v, err := svc.Pay(ctx, "internet", 11500)
+	require.NoError(t, err)
+	assert.Equal(t, domain.StatusPaid, v.Status)
+
+	v, err = svc.Undo(ctx, "internet")
+	require.NoError(t, err)
+	assert.Equal(t, domain.StatusReserved, v.Status)
+	rev := f.commits[1].Transactions[0]
+	assert.Equal(t, "rev#"+rev.ReversesID, rev.ID)
+	assert.Equal(t, int64(11500), rev.Delta)
+
+	m, err := svc.Month(ctx, dec)
+	require.NoError(t, err)
+	assert.Equal(t, int64(83740), m.Balance)
+}
+
+func TestUndoTwiceInParallelConflicts(t *testing.T) {
+	svc, f := setup(t)
+	ctx := context.Background()
+	f.gate = &sync.WaitGroup{}
+	f.gate.Add(2)
+
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	for i := range errs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, errs[i] = svc.Undo(ctx, "aluguel")
+		}()
+	}
+	wg.Wait()
+
+	failed := 0
+	for _, err := range errs {
+		if err != nil {
+			failed++
+			assert.ErrorIs(t, err, store.ErrConflict)
+		}
+	}
+	assert.Equal(t, 1, failed)
+	require.Len(t, f.commits, 1) // um estorno só
+	m, err := svc.Month(ctx, dec)
+	require.NoError(t, err)
+	assert.Equal(t, int64(83740+240000), m.Balance)
+}
+
+func TestUndoLocksVersionAndUsesDeterministicReversalID(t *testing.T) {
+	svc, f := setup(t)
+	_, err := svc.Undo(context.Background(), "aluguel")
+	require.NoError(t, err)
+	c := f.commits[0]
+	require.Len(t, c.Entries, 1)
+	assert.Equal(t, "aluguel", c.Entries[0].Entry.ID)
+	assert.Equal(t, 1, c.Entries[0].Version)
+	assert.Equal(t, "rev#tx-aluguel-payment", c.Transactions[0].ID)
+}
+
+func TestErrors(t *testing.T) {
+	svc, _ := setup(t)
+	ctx := context.Background()
+	_, err := svc.Reserve(ctx, "nao-existe", "userA", 100)
+	assert.ErrorIs(t, err, ledger.ErrNotFound)
+	_, err = svc.Reserve(ctx, "streaming@2026-12-19", "userA", 100) // data fora da regra
+	assert.ErrorIs(t, err, ledger.ErrNotFound)
+	_, err = svc.Pay(ctx, "luz", 100) // pendente
+	assert.ErrorIs(t, err, domain.ErrNotReserved)
+	_, err = svc.Undo(ctx, "streaming@2026-12-18") // fantasma é sempre pendente
+	assert.ErrorIs(t, err, domain.ErrNothingToUndo)
+}
