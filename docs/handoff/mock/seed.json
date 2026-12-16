@@ -1,0 +1,364 @@
+{
+  "_sobre": "Dados de exemplo das telas de referência. Valores em centavos. 'Hoje' nas telas = 2026-12-16.",
+  "hoje": "2026-12-16",
+  "usuarios": [
+    {
+      "id": "userA",
+      "nome": "UserA",
+      "cor": "#8E7CFF"
+    },
+    {
+      "id": "userB",
+      "nome": "UserB",
+      "cor": "#F28DB2"
+    }
+  ],
+  "categorias": [
+    {
+      "id": "moradia",
+      "nome": "Moradia",
+      "icone": "house",
+      "cor": "#7C9CFF"
+    },
+    {
+      "id": "contas",
+      "nome": "Contas da casa",
+      "icone": "lightbulb",
+      "cor": "#4FC3D9"
+    },
+    {
+      "id": "mercado",
+      "nome": "Mercado",
+      "icone": "shopping-cart",
+      "cor": "#F5C46B"
+    },
+    {
+      "id": "moveis",
+      "nome": "Móveis",
+      "icone": "sofa",
+      "cor": "#C79BFF"
+    },
+    {
+      "id": "lazer",
+      "nome": "Lazer",
+      "icone": "tv",
+      "cor": "#E58FD6"
+    },
+    {
+      "id": "pets",
+      "nome": "Pets",
+      "icone": "paw-print",
+      "cor": "#F59E8B"
+    },
+    {
+      "id": "saude",
+      "nome": "Saúde",
+      "icone": "heart-pulse",
+      "cor": "#F28B8B"
+    },
+    {
+      "id": "presentes",
+      "nome": "Presentes",
+      "icone": "gift",
+      "cor": "#9BD27A"
+    },
+    {
+      "id": "salario",
+      "nome": "Salário",
+      "icone": "briefcase",
+      "cor": "#8BE0A4"
+    },
+    {
+      "id": "freela",
+      "nome": "Freela",
+      "icone": "laptop",
+      "cor": "#8FD3FF"
+    }
+  ],
+  "despesas": [
+    {
+      "id": "luz",
+      "serieId": null,
+      "data": "2026-12-10",
+      "nome": "Luz",
+      "descricao": "Valor estimado; a conta ainda não chegou",
+      "frequencia": "unica",
+      "parcela": null,
+      "categoriaId": "contas",
+      "valor": 21000,
+      "responsavelId": "userA",
+      "separacao": null,
+      "pagamento": null
+    },
+    {
+      "id": "sofa",
+      "serieId": "sofa",
+      "data": "2026-12-15",
+      "nome": "Sofá",
+      "descricao": "Sofá retrátil da sala",
+      "frequencia": "parcelada",
+      "parcela": {
+        "n": 3,
+        "de": 10
+      },
+      "categoriaId": "moveis",
+      "valor": 45000,
+      "responsavelId": "userA",
+      "separacao": null,
+      "pagamento": null
+    },
+    {
+      "id": "gas",
+      "serieId": null,
+      "data": "2026-12-14",
+      "nome": "Gás",
+      "descricao": "",
+      "frequencia": "unica",
+      "parcela": null,
+      "categoriaId": "contas",
+      "valor": 13000,
+      "responsavelId": "userB",
+      "separacao": {
+        "porId": "userA",
+        "valor": 13000,
+        "em": "2026-12-13"
+      },
+      "pagamento": null
+    },
+    {
+      "id": "streaming",
+      "serieId": "streaming",
+      "data": "2026-12-18",
+      "nome": "Streaming",
+      "descricao": "",
+      "frequencia": "fixa",
+      "parcela": null,
+      "categoriaId": "lazer",
+      "valor": 5590,
+      "responsavelId": "userA",
+      "separacao": null,
+      "pagamento": null
+    },
+    {
+      "id": "internet",
+      "serieId": "internet",
+      "data": "2026-12-20",
+      "nome": "Internet",
+      "descricao": "",
+      "frequencia": "fixa",
+      "parcela": null,
+      "categoriaId": "contas",
+      "valor": 12000,
+      "responsavelId": "userA",
+      "separacao": {
+        "porId": "userA",
+        "valor": 12000,
+        "em": "2026-12-12"
+      },
+      "pagamento": null
+    },
+    {
+      "id": "agua",
+      "serieId": null,
+      "data": "2026-12-22",
+      "nome": "Água",
+      "descricao": "",
+      "frequencia": "unica",
+      "parcela": null,
+      "categoriaId": "contas",
+      "valor": 9500,
+      "responsavelId": "userB",
+      "separacao": null,
+      "pagamento": null
+    },
+    {
+      "id": "pet",
+      "serieId": null,
+      "data": "2026-12-25",
+      "nome": "Plano pet",
+      "descricao": "",
+      "frequencia": "unica",
+      "parcela": null,
+      "categoriaId": "pets",
+      "valor": 8900,
+      "responsavelId": "userB",
+      "separacao": null,
+      "pagamento": null
+    },
+    {
+      "id": "mercado",
+      "serieId": null,
+      "data": "2026-12-28",
+      "nome": "Mercado",
+      "descricao": "",
+      "frequencia": "unica",
+      "parcela": null,
+      "categoriaId": "mercado",
+      "valor": 90000,
+      "responsavelId": "userB",
+      "separacao": {
+        "porId": "userB",
+        "valor": 90000,
+        "em": "2026-12-10"
+      },
+      "pagamento": null
+    },
+    {
+      "id": "aluguel",
+      "serieId": "aluguel",
+      "data": "2026-12-05",
+      "nome": "Aluguel",
+      "descricao": "",
+      "frequencia": "fixa",
+      "parcela": null,
+      "categoriaId": "moradia",
+      "valor": 240000,
+      "responsavelId": "userA",
+      "separacao": {
+        "porId": "userA",
+        "valor": 240000,
+        "em": "2026-12-01"
+      },
+      "pagamento": {
+        "valor": 240000,
+        "em": "2026-12-05"
+      }
+    },
+    {
+      "id": "condominio",
+      "serieId": "condominio",
+      "data": "2026-12-08",
+      "nome": "Condomínio",
+      "descricao": "",
+      "frequencia": "fixa",
+      "parcela": null,
+      "categoriaId": "moradia",
+      "valor": 68000,
+      "responsavelId": "userB",
+      "separacao": {
+        "porId": "userB",
+        "valor": 68000,
+        "em": "2026-12-02"
+      },
+      "pagamento": {
+        "valor": 68000,
+        "em": "2026-12-08"
+      }
+    },
+    {
+      "id": "luz-nov",
+      "serieId": null,
+      "data": "2026-11-10",
+      "nome": "Luz",
+      "descricao": "Separou a mais; sobraram R$ 37,40",
+      "frequencia": "unica",
+      "parcela": null,
+      "categoriaId": "contas",
+      "valor": 20000,
+      "responsavelId": "userA",
+      "separacao": {
+        "porId": "userA",
+        "valor": 23740,
+        "em": "2026-11-05"
+      },
+      "pagamento": {
+        "valor": 20000,
+        "em": "2026-11-10"
+      }
+    },
+    {
+      "id": "streaming-jan",
+      "serieId": "streaming",
+      "data": "2027-01-18",
+      "nome": "Streaming",
+      "descricao": "",
+      "frequencia": "fixa",
+      "parcela": null,
+      "categoriaId": "lazer",
+      "valor": 5590,
+      "responsavelId": "userA",
+      "separacao": null,
+      "pagamento": null
+    },
+    {
+      "id": "sofa-4",
+      "serieId": "sofa",
+      "data": "2027-01-15",
+      "nome": "Sofá",
+      "descricao": "Sofá retrátil da sala",
+      "frequencia": "parcelada",
+      "parcela": {
+        "n": 4,
+        "de": 10
+      },
+      "categoriaId": "moveis",
+      "valor": 45000,
+      "responsavelId": "userA",
+      "separacao": null,
+      "pagamento": null
+    }
+  ],
+  "receitas": [
+    {
+      "id": "rec-0",
+      "serieId": "sal-A",
+      "data": "2026-12-05",
+      "nome": "Salário",
+      "descricao": "",
+      "frequencia": "fixa",
+      "parcela": null,
+      "categoriaId": "salario",
+      "valor": 650000,
+      "responsavelId": "userA"
+    },
+    {
+      "id": "rec-1",
+      "serieId": "sal-B",
+      "data": "2026-12-05",
+      "nome": "Salário",
+      "descricao": "",
+      "frequencia": "fixa",
+      "parcela": null,
+      "categoriaId": "salario",
+      "valor": 520000,
+      "responsavelId": "userB"
+    },
+    {
+      "id": "rec-2",
+      "serieId": null,
+      "data": "2026-12-12",
+      "nome": "Freela",
+      "descricao": "",
+      "frequencia": "unica",
+      "parcela": null,
+      "categoriaId": "freela",
+      "valor": 80000,
+      "responsavelId": "userB"
+    }
+  ],
+  "saques": [
+    {
+      "id": "farmacia",
+      "data": "2026-12-02",
+      "descricao": "Farmácia",
+      "categoriaId": "saude",
+      "valor": 20000,
+      "responsavelId": "userA",
+      "restituicoes": [
+        {
+          "valor": 15000,
+          "em": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "presente",
+      "data": "2026-12-06",
+      "descricao": "Presente da mãe",
+      "categoriaId": "presentes",
+      "valor": 30000,
+      "responsavelId": "userB",
+      "restituicoes": []
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# node
+node_modules/
+dist/
+coverage/
+*.log
+
+# go
+backend/bin/
+bootstrap
+*.test
+*.out
+
+# serverless
+.serverless/
+*.zip
+
+# env e segredos
+.env
+.env.*
+!.env.example
+
+# sistema
+.DS_Store
