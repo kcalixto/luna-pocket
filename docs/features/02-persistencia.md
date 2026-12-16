@@ -1,6 +1,6 @@
 # 02 · Persistência
 
-> Status: em andamento (o dono delegou a aprovação em 2026-12-16: seguir até precisar de validação ou de uma decisão dele) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita (aprovação delegada pelo dono em 2026-12-16; CI verde no run 49927622084; seed conferido em dev) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Gravar e ler o modelo do domínio no DynamoDB, cumprindo o contrato de `docs/dominio.md`:
@@ -57,27 +57,27 @@ Tabela `luna-tb-main-{stage}`, chave `pk` (S) + `sk` (S):
 | `BALANCE` | `current` | amount |
 
 ## Critérios de aceite
-- [ ] O codec faz ida e volta sem perda de todos os tipos do seed, incluindo datas zero e parcelas.
-- [ ] As leituras paginam (`LastEvaluatedKey`) e trazem as registradas excluídas.
-- [ ] O `Commit` monta uma única `TransactWriteItems` com:
+- [x] O codec faz ida e volta sem perda de todos os tipos do seed, incluindo datas zero e parcelas.
+- [x] As leituras paginam (`LastEvaluatedKey`) e trazem as registradas excluídas.
+- [x] O `Commit` monta uma única `TransactWriteItems` com:
   - as condições certas (`attribute_not_exists` para item novo e transação; `version = :v` para item lido);
   - o `ADD` do saldo igual à soma dos `Delta`.
   - Uma condição que falha vira `ErrConflict`.
-- [ ] `ledger.Month` sobre o seed (store falso) devolve:
+- [x] `ledger.Month` sobre o seed (store falso) devolve:
   - saldo `83740`;
   - composição `115000 / 35000 / 3740`;
   - separado por pessoa `25000 / 90000`;
   - 10 despesas em dezembro;
   - receitas `1250000`.
-- [ ] `ledger.Bills` de userA em dezembro: `luz, gas, sofa, streaming, internet, farmacia`.
-- [ ] `ledger.Reserve` numa fantasma (streaming de dezembro):
+- [x] `ledger.Bills` de userA em dezembro: `luz, gas, sofa, streaming, internet, farmacia`.
+- [x] `ledger.Reserve` numa fantasma (streaming de dezembro):
   - materializa `occ#streaming@2026-12-18` com condição de não existir;
   - grava a separação;
   - soma `+5590` no saldo, tudo numa transação só.
-- [ ] `ledger.Undo` grava `rev#<original>` com `attribute_not_exists`. Desfazer duas vezes em paralelo dá conflito, e não estorno em dobro.
-- [ ] O "hoje" é 16/12 em São Paulo até 23:59 local, mesmo quando já é 17/12 em UTC.
-- [ ] Em dev, `go run ./cmd/seed -stage dev -check` imprime saldo `83740`, composição `115000 / 35000 / 3740` e o A pagar de userA `336590`.
-- [ ] `make -C backend test lint` verde.
+- [x] `ledger.Undo` grava `rev#<original>` com `attribute_not_exists`. Desfazer duas vezes em paralelo dá conflito, e não estorno em dobro.
+- [x] O "hoje" é 16/12 em São Paulo até 23:59 local, mesmo quando já é 17/12 em UTC.
+- [x] Em dev, `go run ./cmd/seed -stage dev -check` imprime saldo `83740`, composição `115000 / 35000 / 3740` e o A pagar de userA `336590`.
+- [x] `make -C backend test lint` verde.
 
 ## Plano de testes (TDD)
 1. `clock_test.go`: fuso de São Paulo na virada do dia.
