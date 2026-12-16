@@ -43,7 +43,8 @@ export default defineConfig({
     cspOnBuild(),
     VitePWA({
       registerType: 'autoUpdate',
-      // offline e precache completos ficam para a feature 16
+      // o SW já faz precache do shell (index, JS, CSS, ícone, manifest). A API
+      // nunca é cacheada; offline de leitura e ícones completos: feature 16
       injectRegister: 'script',
       manifest: {
         name: 'Luna',

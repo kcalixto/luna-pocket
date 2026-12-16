@@ -44,5 +44,5 @@ npx serverless package --stage dev   # gera o template sem deploy (rode make bui
 
 ## Armadilhas deste pacote
 
-- Gin responde **405 em texto** para método sem rota; desligado em `internal/httpapi/router.go:25` para a API só falar JSON. Rota nova entra no grupo `/api`, senão o CloudFront nunca a encaminha.
+- **Não ligue `HandleMethodNotAllowed`** no engine: o default manda método sem rota para o `NoRoute` em JSON (`internal/httpapi/router.go`); ligado, o Gin responde 405 em texto. Rota nova entra no grupo `/api`, senão o CloudFront nunca a encaminha.
 - `make build` gera o zip que o `serverless.yml` empacota (`artifact`): deploy sem `make build` antes sobe o binário velho ou falha.

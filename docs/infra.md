@@ -28,7 +28,10 @@
 
 - **`CustomErrorResponses` valem para a distribuição inteira.** No Livraria, o fallback de SPA é um `404 → /index.html`. Aqui isso transformaria um 404 da API em HTML. O fallback é a `SiteRouter`, associada só ao comportamento default ([`serverless.yml:97`](../backend/serverless.yml)). Sem `s3:ListBucket` na policy, arquivo inexistente no bucket responde 403, e não 404.
 - **O service worker não pode capturar a API**: `navigateFallbackDenylist` em [`vite.config.ts:61`](../frontend/vite.config.ts).
-- **Gin responde 405 em texto por padrão** para método sem rota. Desligado em [`router.go:25`](../backend/internal/httpapi/router.go) para a API só falar JSON.
+- **Não ligue `HandleMethodNotAllowed` no Gin**: o default manda método sem rota para o `NoRoute` em JSON ([`router.go`](../backend/internal/httpapi/router.go)); ligado, o Gin responde 405 em texto.
+- **Cache dos objetos do site**: o `s3 sync` grava `assets/*` com `immutable` (um ano) e o resto com `no-cache`. Sem isso, o navegador guardava o `index.html` por heurística e, depois de um deploy com `--delete`, pedia um JS que não existe mais: tela em branco.
+- **IP do cliente atrás do CloudFront (feature 03)**: o `RemoteAddr` que chega na Lambda é o IP da borda, e o Gin confia em `X-Forwarded-For` por padrão, cuja entrada da esquerda é falsificável. O limite de tentativas por IP não pode usar `c.ClientIP()` cru: configure os proxies confiáveis ou repasse `CloudFront-Viewer-Address` numa origin request policy própria (a gerenciada não inclui).
+- **`/api` sem barra** não casa com `/api/*` e cai no site (devolve o `index.html`). Hoje é inofensivo.
 - **A API segue alcançável direto no `execute-api`.** O caminho oficial é o CloudFront; fechar o acesso direto é backlog.
 
 ## Verificação

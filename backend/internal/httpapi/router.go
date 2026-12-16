@@ -20,9 +20,8 @@ func NewRouter(cfg Config) *gin.Engine {
 
 	r := gin.New()
 	r.Use(gin.Recovery())
-	// Sem isso o Gin responde 405 em texto para método sem rota. A API só
-	// fala JSON, e 404 basta para dois usuários.
-	r.HandleMethodNotAllowed = false
+	// Não ligar HandleMethodNotAllowed: o default (false) manda método sem
+	// rota para o NoRoute abaixo, em JSON. Ligado, o Gin responde 405 em texto.
 
 	api := r.Group("/api")
 	api.GET("/health", func(c *gin.Context) {

@@ -5,6 +5,9 @@ on:
     branches: [main, development]
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   AWS_REGION: sa-east-1
 
@@ -83,7 +86,19 @@ jobs:
             echo "bucket do site nao encontrado no stack luna-$STAGE" >&2
             exit 1
           fi
-          aws s3 sync dist/ "s3://$BUCKET" --delete --exclude "*.DS_Store"
+          # assets/* têm hash no nome: cache de um ano no navegador. O resto
+          # (index.html, sw.js, manifest) revalida sempre; sem Cache-Control o
+          # navegador guarda o index.html por heurística e, depois do --delete,
+          # pede um JS que não existe mais (tela em branco)
+          # ordem: assets novos, depois o index que aponta para eles, e só então
+          # a limpeza dos assets velhos (quem ainda tem o index antigo aberto
+          # não perde o JS no meio do deploy)
+          aws s3 sync dist/assets "s3://$BUCKET/assets" \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync dist/ "s3://$BUCKET" --delete --exclude "assets/*" --exclude "*.DS_Store" \
+            --cache-control "no-cache"
+          aws s3 sync dist/assets "s3://$BUCKET/assets" --delete \
+            --cache-control "public,max-age=31536000,immutable"
 
       # o cache da borda já é curto (só assets/* com hash ficam guardados),
       # mas invalidar depois do sync garante que ninguém veja build velho

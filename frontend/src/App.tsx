@@ -16,8 +16,14 @@ export default function App() {
 
   useEffect(() => {
     let ativo = true
+    // confere o corpo, não só o status: se /api/health cair no comportamento
+    // do site, o CloudFront devolve o index.html com 200
     apiGet('/health')
-      .then((res) => ativo && setApi(res.ok ? 'ok' : 'indisponivel'))
+      .then(async (res) => {
+        const body: unknown = res.ok ? await res.json() : null
+        const ok = typeof body === 'object' && body !== null && (body as { status?: unknown }).status === 'ok'
+        if (ativo) setApi(ok ? 'ok' : 'indisponivel')
+      })
       .catch(() => ativo && setApi('indisponivel'))
     return () => {
       ativo = false
@@ -26,10 +32,8 @@ export default function App() {
 
   return (
     <main className="app-coluna">
-      <svg className="marca-lua" aria-hidden="true" width="140" height="140" viewBox="0 0 140 140">
-        <circle cx="70" cy="76" r="58" fill="var(--luna-lua)" />
-        <circle cx="98" cy="56" r="54" fill="var(--luna-noite)" />
-      </svg>
+      {/* ícone moon do Lucide preenchido com a cor lua (03-design-system.md) */}
+      <img className="marca-lua" src="/lua.svg" alt="" width="120" height="120" />
       <h1 className="marca-nome">Luna</h1>
       <p className="marca-frase">A conta conjunta da casa, em paz.</p>
       <output className="estado-api">{ROTULO[api]}</output>

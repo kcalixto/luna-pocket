@@ -30,6 +30,14 @@ describe('App (tela provisória da fundação)', () => {
     expect(await screen.findByText('API indisponível')).toBeInTheDocument()
   })
 
+  it('avisa quando /api/health devolve HTML (rota caiu no site, não na API)', async () => {
+    mockHealth(
+      Promise.resolve(new Response('<!doctype html><title>Luna</title>', { status: 200, headers: { 'content-type': 'text/html' } })),
+    )
+    render(<App />)
+    expect(await screen.findByText('API indisponível')).toBeInTheDocument()
+  })
+
   it('avisa quando a API responde erro', async () => {
     mockHealth(Promise.resolve(new Response('{}', { status: 502 })))
     render(<App />)

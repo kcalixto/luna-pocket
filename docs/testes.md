@@ -2,7 +2,7 @@
 
 > Regra: TDD estrito, testes e lint verdes antes de commit — ver [`CLAUDE.md`](../CLAUDE.md). Aqui: como os testes deste repo funcionam e o que já fez teste passar ou falhar pelo motivo errado.
 
-Estado atual: backend 5 casos (2 arquivos), frontend 4 casos (1 arquivo).
+Estado atual: backend 5 casos (2 arquivos), frontend 5 casos (1 arquivo).
 
 ## Backend — Go
 
