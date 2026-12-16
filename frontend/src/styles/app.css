@@ -31,10 +31,140 @@ html, body, #root { margin: 0; min-height: 100dvh; }
   color: var(--luna-texto-2);
 }
 
-.estado-api {
-  display: block;
-  margin-top: 48px;
+.marca-nome-menor { font-size: 40px; }
+
+/* ── Login (04-telas.md, reference/telas/Login.html) ── */
+.tela-login {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  justify-content: flex-start;
+  align-items: stretch;
+  text-align: left;
+}
+
+.estrelas {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 460px;
+  z-index: -1;
+}
+
+.estrela {
+  fill: var(--luna-texto);
+  opacity: 0.6;
+  animation: brilho 5s ease-in-out infinite;
+}
+
+@keyframes brilho {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 0.95; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .estrela { animation: none; }
+}
+
+.login-marca {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  flex: 1;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 32px;
+}
+
+.campo-rotulo {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--luna-texto-2);
+}
+
+.campo-senha { position: relative; }
+
+.campo-senha input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 56px 0 16px;
+  border-radius: var(--luna-raio-campo);
+  border: 1px solid color-mix(in srgb, var(--luna-luar) 50%, transparent);
+  background: var(--luna-superficie);
+  color: var(--luna-texto);
+  font: 700 18px var(--luna-fonte-app);
+  letter-spacing: 0.2em;
+}
+
+.campo-senha input:focus-visible {
+  outline: 2px solid var(--luna-luar);
+  outline-offset: 2px;
+}
+
+.campo-senha input[aria-invalid='true'] { border-color: var(--luna-perigo); }
+
+.campo-senha-olho {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--luna-texto-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.campo-senha-olho:focus-visible { outline: 2px solid var(--luna-luar); }
+
+.campo-erro {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--luna-perigo);
+}
+
+.campo-ajuda {
+  margin: 0 0 14px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--luna-texto-3);
 }
+
+.botao-primario,
+.botao-secundario {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: var(--luna-raio-campo);
+  font: 800 15px var(--luna-fonte-app);
+  cursor: pointer;
+}
+
+.botao-primario {
+  border: 0;
+  background: var(--luna-luar);
+  color: var(--luna-noite);
+}
+
+.botao-primario:disabled { opacity: 0.55; cursor: default; }
+
+.botao-secundario {
+  margin-top: 40px;
+  max-width: 320px;
+  border: 1px solid var(--luna-linha);
+  background: transparent;
+  color: var(--luna-texto);
+}
+
+.botao-primario:focus-visible,
+.botao-secundario:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }

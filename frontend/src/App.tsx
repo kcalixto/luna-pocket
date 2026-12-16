@@ -1,42 +1,45 @@
 import { useEffect, useState } from 'react'
-import { apiGet } from './api/client'
+import { type User, logout, me } from './api/auth'
+import Login from './telas/Login'
 
-type ApiState = 'verificando' | 'ok' | 'indisponivel'
+type Estado = { tipo: 'carregando' } | { tipo: 'anonimo' } | { tipo: 'dentro'; user: User }
 
-const ROTULO: Record<ApiState, string> = {
-  verificando: 'Verificando a API…',
-  ok: 'API ok',
-  indisponivel: 'API indisponível',
-}
-
-// Tela provisória da fundação (feature 00): marca e o estado da API.
-// A casca real do app chega na feature 04.
+// O app abre perguntando quem está dentro (/api/me). Depois do login, uma
+// casca provisória até a Home chegar (features 04 e 06).
 export default function App() {
-  const [api, setApi] = useState<ApiState>('verificando')
+  const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' })
 
   useEffect(() => {
     let ativo = true
-    // confere o corpo, não só o status: se /api/health cair no comportamento
-    // do site, o CloudFront devolve o index.html com 200
-    apiGet('/health')
-      .then(async (res) => {
-        const body: unknown = res.ok ? await res.json() : null
-        const ok = typeof body === 'object' && body !== null && (body as { status?: unknown }).status === 'ok'
-        if (ativo) setApi(ok ? 'ok' : 'indisponivel')
-      })
-      .catch(() => ativo && setApi('indisponivel'))
+    me().then((m) => {
+      if (ativo) setEstado(m ? { tipo: 'dentro', user: m.user } : { tipo: 'anonimo' })
+    })
     return () => {
       ativo = false
     }
   }, [])
 
+  if (estado.tipo === 'carregando') {
+    return <main className="app-coluna" aria-busy="true" />
+  }
+  if (estado.tipo === 'anonimo') {
+    return <Login onEntrar={(user) => setEstado({ tipo: 'dentro', user })} />
+  }
   return (
     <main className="app-coluna">
-      {/* ícone moon do Lucide preenchido com a cor lua (03-design-system.md) */}
-      <img className="marca-lua" src="/lua.svg" alt="" width="120" height="120" />
-      <h1 className="marca-nome">Luna</h1>
-      <p className="marca-frase">A conta conjunta da casa, em paz.</p>
-      <output className="estado-api">{ROTULO[api]}</output>
+      <img className="marca-lua" src="/lua.svg" alt="" width="96" height="96" />
+      <h1 className="marca-nome marca-nome-menor">Olá, {estado.user.name}</h1>
+      <p className="marca-frase">A Home chega nas próximas features.</p>
+      <button
+        type="button"
+        className="botao-secundario"
+        onClick={async () => {
+          await logout()
+          setEstado({ tipo: 'anonimo' })
+        }}
+      >
+        Sair
+      </button>
     </main>
   )
 }
