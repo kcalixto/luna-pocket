@@ -1,0 +1,48 @@
+:root {
+  /* Fundo */
+  --luna-noite: #0B1020;
+  --luna-superficie: #121A2F;
+  --luna-superficie-2: #1A2340;
+  --luna-barra-abas: #0E1426;
+  --luna-linha: #263052;
+  --luna-veu: #04060ECC;
+  /* Texto */
+  --luna-texto: #ECEFF8;
+  --luna-texto-2: #A9B2CC;
+  --luna-texto-3: #8790AD;
+  /* Marca */
+  --luna-luar: #C7CEFF;   /* ação principal, foco, aba ativa */
+  --luna-lua: #F3D58A;     /* só saldo e marca */
+  /* Estados (forma + cor; nunca só cor) */
+  --luna-pendente: #A9B2CC;
+  --luna-separada: #7FB2FF;
+  --luna-atrasada: #FF9F5A;
+  --luna-saque: #5FD4C4;
+  --luna-paga: #8BE0A4;
+  /* Tipos de lançamento */
+  --luna-receita: #8BE0A4;
+  --luna-despesa: #FF8FA3;
+  --luna-a-pagar: #FF6B6B;
+  --luna-perigo: #FF8A8A;
+  /* Raios */
+  --luna-raio-cartao: 20px;
+  --luna-raio-folha: 28px;
+  --luna-raio-campo: 16px;
+  --luna-raio-ladrilho: 14px;
+  /* Fontes */
+  --luna-fonte-marca: 'Fraunces', serif;
+  --luna-fonte-app: 'Manrope', system-ui, sans-serif;
+}
+
+body {
+  background: var(--luna-noite);
+  color: var(--luna-texto);
+  font-family: var(--luna-fonte-app);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Estrelas do fundo */
+@keyframes luna-piscar { 0%, 100% { opacity: .2 } 50% { opacity: .95 } }
+.luna-estrela-pisca { animation: luna-piscar 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .luna-estrela-pisca { animation: none; } }

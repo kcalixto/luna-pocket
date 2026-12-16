@@ -21,3 +21,4 @@ bootstrap
 
 # sistema
 .DS_Store
+dev-dist/

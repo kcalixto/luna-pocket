@@ -1,0 +1,79 @@
+/// <reference types="vitest/config" />
+import { defineConfig, type Plugin } from 'vite'
+import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+
+// CSP via <meta> só no build: o dev server precisa de HMR e inline que a
+// política bloquearia. Tudo é da mesma origem: a API vem pelo CloudFront em
+// /api (ADR 0003) e as fontes são servidas do próprio site.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "connect-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "img-src 'self' data:",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ')
+
+function cspOnBuild(): Plugin {
+  return {
+    name: 'csp-on-build',
+    apply: 'build',
+    transformIndexHtml(html) {
+      return html.replace(
+        '<meta charset="UTF-8" />',
+        `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`,
+      )
+    },
+  }
+}
+
+// O vite dev repassa /api para o backend local (make -C backend run). Para
+// apontar para dev, use LUNA_API_PROXY=https://<cloudfront-de-dev>.
+const apiProxy = process.env.LUNA_API_PROXY ?? 'http://localhost:8080'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    cspOnBuild(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      // offline e precache completos ficam para a feature 16
+      injectRegister: 'script',
+      manifest: {
+        name: 'Luna',
+        short_name: 'Luna',
+        description: 'A conta conjunta da casa, em paz.',
+        lang: 'pt-BR',
+        start_url: '/',
+        display: 'standalone',
+        background_color: '#0B1020',
+        theme_color: '#0B1020',
+        icons: [{ src: '/lua.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+      },
+      workbox: {
+        // a API nunca passa pelo service worker
+        navigateFallbackDenylist: [/^\/api\//],
+      },
+    }),
+  ],
+  server: {
+    proxy: {
+      '/api': { target: apiProxy, changeOrigin: true },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/test-setup.ts'],
+    env: {
+      // datas exibidas são locais: fixa o fuso pra suíte não depender da máquina
+      TZ: 'America/Sao_Paulo',
+    },
+  },
+})
