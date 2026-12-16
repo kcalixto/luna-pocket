@@ -29,7 +29,7 @@
 ## Por que é assim
 
 - **Uma distribuição para site e API**: o cookie de sessão (feature 03) precisa ser da mesma origem para funcionar no Safari/iOS. Por isso não há CORS nem `x-api-key`.
-- **`/api/*` com `AllViewerExceptHostHeader`**: o API Gateway recusa um `Host` que não seja o dele; todo o resto (cookie, query, headers) precisa chegar na Lambda.
+- **`/api/*` com origin request policy própria** (`ApiOriginRequestPolicy`): o API Gateway recusa um `Host` que não seja o dele, então o `Host` fica de fora; cookies, query e uma lista de headers (inclusive `CloudFront-Viewer-Address`) chegam na Lambda. Header novo que a Lambda precise ler entra nessa lista.
 - **Bucket privado com OAC** em vez de bucket público de website (como no Livraria): o site só sai pelo CloudFront, com HTTPS e headers de segurança.
 
 ## Armadilhas
@@ -38,7 +38,7 @@
 - **O service worker não pode capturar a API**: `navigateFallbackDenylist` em [`vite.config.ts:61`](../frontend/vite.config.ts).
 - **Não ligue `HandleMethodNotAllowed` no Gin**: o default manda método sem rota para o `NoRoute` em JSON ([`router.go`](../backend/internal/httpapi/router.go)); ligado, o Gin responde 405 em texto.
 - **Cache dos objetos do site**: o `s3 sync` grava `assets/*` com `immutable` (um ano) e o resto com `no-cache`. Sem isso, o navegador guardava o `index.html` por heurística e, depois de um deploy com `--delete`, pedia um JS que não existe mais: tela em branco.
-- **IP do cliente atrás do CloudFront (feature 03)**: o `RemoteAddr` que chega na Lambda é o IP da borda, e o Gin confia em `X-Forwarded-For` por padrão, cuja entrada da esquerda é falsificável. O limite de tentativas por IP não pode usar `c.ClientIP()` cru: configure os proxies confiáveis ou repasse `CloudFront-Viewer-Address` numa origin request policy própria (a gerenciada não inclui).
+- **IP do cliente atrás do CloudFront**: o `RemoteAddr` que chega na Lambda é o IP da borda, e o `X-Forwarded-For` é falsificável. Resolvido na feature 03: o `/api/*` usa a `ApiOriginRequestPolicy` própria, que repassa `CloudFront-Viewer-Address`, e o Gin não confia em proxy nenhum. Detalhe em [`auth.md`](auth.md).
 - **`/api` sem barra** não casa com `/api/*` e cai no site (devolve o `index.html`). Hoje é inofensivo.
 - **A API segue alcançável direto no `execute-api`.** O caminho oficial é o CloudFront; fechar o acesso direto é backlog.
 

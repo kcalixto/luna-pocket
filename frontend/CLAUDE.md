@@ -2,7 +2,7 @@
 
 React + TypeScript + Vite + vite-plugin-pwa, servido do S3 atrás do CloudFront, que também encaminha `/api/*` para o backend. As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: fundação (feature 00) — tela provisória em `src/App.tsx`, cliente em `src/api/client.ts`, tokens e fontes em `src/styles/`.
+> Estado: login (feature 03). `src/App.tsx` abre por `/api/me` e mostra o Login (`src/telas/Login.tsx`) ou a casca provisória; API em `src/api/` (`client.ts`, `auth.ts`); componentes em `src/componentes/`; tokens e fontes em `src/styles/`.
 
 ## Padrões
 
