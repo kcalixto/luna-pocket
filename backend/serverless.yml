@@ -29,6 +29,13 @@ provider:
             - dynamodb:UpdateItem
             - dynamodb:ConditionCheckItem
           Resource: !GetAtt MainTable.Arn
+        # hashes de senha do stage (SecureString com a chave aws/ssm)
+        - Effect: Allow
+          Action:
+            - ssm:GetParametersByPath
+          Resource:
+            - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/luna/${self:provider.stage}/password-hash
+            - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/luna/${self:provider.stage}/password-hash/*
 
 package:
   individually: true
@@ -67,6 +74,32 @@ resources:
           PointInTimeRecoveryEnabled: true
         SSESpecification:
           SSEEnabled: true
+        # sessões e contadores de tentativa expiram sozinhos
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true
+
+    # ── /api/*: repassa o que a Lambda usa, inclusive o IP real do cliente ──
+    # A gerenciada AllViewerExceptHostHeader não inclui CloudFront-Viewer-Address
+    # (feature 03). Host continua de fora: o API Gateway recusa outro Host.
+    ApiOriginRequestPolicy:
+      Type: AWS::CloudFront::OriginRequestPolicy
+      Properties:
+        OriginRequestPolicyConfig:
+          Name: luna-api-${self:provider.stage}
+          CookiesConfig:
+            CookieBehavior: all
+          QueryStringsConfig:
+            QueryStringBehavior: all
+          HeadersConfig:
+            HeaderBehavior: whitelist
+            Headers:
+              - Accept
+              - Content-Type
+              - Origin
+              - Referer
+              - User-Agent
+              - CloudFront-Viewer-Address
 
     # ── Site: bucket privado, lido só pelo CloudFront (OAC) ──
     SiteBucket:
@@ -194,7 +227,7 @@ resources:
               AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
               CachedMethods: [GET, HEAD]
               CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
-              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+              OriginRequestPolicyId: !Ref ApiOriginRequestPolicy
               ResponseHeadersPolicyId: !Ref SiteSecurityHeaders
               Compress: true
             # bundles têm hash no nome: cache agressivo é seguro
