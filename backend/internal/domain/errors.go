@@ -1,0 +1,13 @@
+package domain
+
+import "errors"
+
+// Erros de regra. Os handlers da API traduzem cada um para uma resposta 4xx.
+var (
+	ErrInvalidAmount       = errors.New("valor deve ser maior que zero")
+	ErrInvalidInstallments = errors.New("número de parcelas deve ser pelo menos 1")
+	ErrNotPending          = errors.New("só despesa pendente pode ser separada")
+	ErrNotReserved         = errors.New("separe antes de pagar")
+	ErrNothingToUndo       = errors.New("nada a desfazer")
+	ErrExceedsRemaining    = errors.New("valor maior que o que falta restituir")
+)
