@@ -63,7 +63,7 @@ Tabela `luna-tb-main-{stage}`, chave `pk` (S) + `sk` (S):
   - as condições certas (`attribute_not_exists` para item novo e transação; `version = :v` para item lido);
   - o `ADD` do saldo igual à soma dos `Delta`.
   - Uma condição que falha vira `ErrConflict`.
-- [ ] `ledger.Month` sobre o seed (store com mock) devolve:
+- [ ] `ledger.Month` sobre o seed (store falso) devolve:
   - saldo `83740`;
   - composição `115000 / 35000 / 3740`;
   - separado por pessoa `25000 / 90000`;
@@ -84,8 +84,8 @@ Tabela `luna-tb-main-{stage}`, chave `pk` (S) + `sk` (S):
 2. `store/codec_test.go`: ida e volta de cada tipo.
 3. `store/read_test.go`: `Query` por partição, paginação e itens excluídos.
 4. `store/commit_test.go`: a entrada da `TransactWriteItems` (condições e `ADD`) e o `ErrConflict`.
-5. `ledger/month_test.go`: números do seed sobre o store com mock.
-6. `ledger/actions_test.go`: `Reserve` em fantasma e em registrada, `Pay`, `Undo` e conflito.
+5. `ledger`: números do seed sobre um store falso em memória que aplica as mesmas condições do `Commit`.
+6. `ledger`: `Reserve` em fantasma e em registrada, `Pay`, `Undo` e conflito.
 7. `cmd/seed`: recusa stage diferente de dev (teste da função de validação).
 
 ## Verificação em dev

@@ -2,17 +2,21 @@
 
 Go numa única Lambda (`provided.al2023`, arm64), router Gin via `aws-lambda-go-api-proxy/gin` (`ginadapter.NewV2`), DynamoDB, `sa-east-1`, deploy com Serverless Framework v3 ([ADR 0002](../docs/decisions/0002-go-lambda-serverless-v3.md)). As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: fundação (00) e domínio (01). `GET /api/health` em `internal/httpapi`, regras puras em `internal/domain` (mapa em `docs/dominio.md`), entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
+> Estado: fundação (00), domínio (01) e persistência (02). `GET /api/health` em `internal/httpapi`, regras puras em `internal/domain` (`docs/dominio.md`), DynamoDB em `internal/store` e serviço em `internal/ledger` (`docs/dados.md`), entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
 
 ## Layout
 
 ```
 backend/
   cmd/api/main.go        entrada: monta o engine Gin; Lambda quando em Lambda, HTTP local fora dela
+  cmd/seed/main.go       carrega o seed do handoff na tabela de dev (-reset, -check)
   internal/
     httpapi/             engine Gin e registro das rotas (tudo sob /api)
     seed/                converte o seed.json do handoff para o modelo do domínio
     domain/              regras puras, sem IO (porta do dominio.mjs) — o coração
+    clock/               o "hoje" em America/Sao_Paulo
+    store/               DynamoDB: codec, leituras por partição, Commit (TransactWriteItems)
+    ledger/              serviço: store + domínio (lista limpa do mês, ações)
     <modulo>/            handler.go (HTTP) + service.go (regra) + store.go (DynamoDB)
   Makefile               test, lint, build (bootstrap arm64), run
   serverless.yml         Lambda + DynamoDB + S3/CloudFront do site
@@ -36,7 +40,7 @@ backend/
 ## Comandos
 
 ```sh
-make test     # go test ./...
+make test     # go test -race ./...
 make lint     # golangci-lint v2.15.0 (compilado com o Go local; a 1ª vez demora)
 make build    # bin/bootstrap.zip linux/arm64 para a Lambda
 make run      # servidor HTTP local em :8080 (PORT muda a porta)

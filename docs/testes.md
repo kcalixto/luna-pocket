@@ -2,7 +2,7 @@
 
 > Regra: TDD estrito, testes e lint verdes antes de commit — ver [`CLAUDE.md`](../CLAUDE.md). Aqui: como os testes deste repo funcionam e o que já fez teste passar ou falhar pelo motivo errado.
 
-Estado atual: backend 58 funções de teste (78 casos com subtestes), frontend 5 casos.
+Estado atual: backend 78 funções de teste (105 casos com subtestes), frontend 5 casos.
 
 ## Backend — Go
 
@@ -11,7 +11,9 @@ Estado atual: backend 58 funções de teste (78 casos com subtestes), frontend 5
 - A ligação com a Lambda é testada sem AWS: um `events.APIGatewayV2HTTPRequest` passa pelo adaptador ([`cmd/api/main_test.go`](../backend/cmd/api/main_test.go)). Se esse teste quebrar, o deploy sobe mas toda rota responde errado.
 - Domínio: os testes carregam o seed do handoff (`internal/domain/helpers_test.go`) e montam a lista limpa como o store fará. O `oracle_test.go` confere os números de `07-aceite.md`.
 - Ações recebem um gerador de IDs; nos testes ele é sequencial (`novo-1`, `novo-2`...), então a transação inteira pode ser comparada com `assert.Equal`.
-- Store (a partir da feature 02): mock da interface do cliente DynamoDB, afirmando sobre a entrada do comando. Ver `backend/CLAUDE.md`.
+- Store: mock (testify/mock) da interface do cliente DynamoDB, afirmando sobre a entrada do comando (`internal/store/store_test.go`). A ida e volta do codec usa os itens que o próprio `Commit` montou como resposta do `Query`.
+- Serviço (`internal/ledger`): store **falso em memória** que aplica as mesmas condições do `Commit` (`fake_test.go`), para provar conflitos de ponta a ponta. Corrida se testa com o `gate` (barreira no `Commit`), nunca contando com a ordem das goroutines.
+- `make test` roda com `-race`.
 
 ## Frontend — vitest + Testing Library
 
