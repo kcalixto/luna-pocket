@@ -67,6 +67,11 @@ describe('Login', () => {
     ['muitas tentativas', () => json(429, { error: 'too_many_attempts' }), 'Muitas tentativas. Espere alguns minutos e tente de novo.'],
     ['sem conexão', () => Promise.reject(new TypeError('Failed to fetch')), 'Sem conexão. Tente de novo quando a internet voltar.'],
     ['erro do servidor', () => json(500, { error: 'internal' }), 'Não deu para entrar agora. Tente de novo.'],
+    [
+      'resposta que não é JSON',
+      () => Promise.resolve(new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })),
+      'Não deu para entrar agora. Tente de novo.',
+    ],
   ])('%s mostra o erro abaixo do campo e mantém a senha', async (_, resposta, texto) => {
     mockFetch(resposta)
     const onEntrar = vi.fn<(user: { id: string; name: string; color: string }) => void>()
@@ -79,6 +84,7 @@ describe('Login', () => {
     expect(campo).toHaveAttribute('aria-describedby', expect.stringContaining(erro.id))
     expect(campo).toHaveValue('lua-nova')
     expect(onEntrar).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
   })
 
   it('não manda duas vezes enquanto espera a resposta', async () => {

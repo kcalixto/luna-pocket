@@ -16,8 +16,13 @@ export async function login(password: string): Promise<LoginResult> {
     return { ok: false, reason: 'offline' }
   }
   if (res.ok) {
-    const body = (await res.json()) as { user: User }
-    return { ok: true, user: body.user }
+    try {
+      const body = (await res.json()) as { user?: User }
+      if (body.user) return { ok: true, user: body.user }
+    } catch {
+      // 200 sem JSON (página de erro de um proxy): cai no erro genérico
+    }
+    return { ok: false, reason: 'server' }
   }
   if (res.status === 401) return { ok: false, reason: 'wrong_password' }
   if (res.status === 429) return { ok: false, reason: 'too_many_attempts' }
@@ -25,6 +30,8 @@ export async function login(password: string): Promise<LoginResult> {
 }
 
 // Quem está dentro; null sem sessão (ou sem conexão: o login avisa).
+// A feature 16 (cache de leitura) vai precisar separar "sem conexão" de
+// "sem sessão" para abrir o último estado offline.
 export async function me(): Promise<Me | null> {
   try {
     const res = await apiGet('/me')
@@ -35,10 +42,13 @@ export async function me(): Promise<Me | null> {
   }
 }
 
-export async function logout(): Promise<void> {
+// true quando a sessão foi encerrada no servidor. O servidor apaga o cookie
+// mesmo se falhar ao encerrar, mas aí a tela avisa em vez de fingir que saiu.
+export async function logout(): Promise<boolean> {
   try {
-    await apiPost('/logout')
+    const res = await apiPost('/logout')
+    return res.ok || res.status === 401
   } catch {
-    // sem conexão: a tela volta ao login do mesmo jeito; o cookie vence sozinho
+    return false
   }
 }

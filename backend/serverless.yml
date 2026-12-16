@@ -17,6 +17,8 @@ provider:
   environment:
     STAGE: ${self:provider.stage}
     TABLE_NAME: !Ref MainTable
+    # o mesmo valor vai no header X-Luna-Origin do CloudFront (OriginCustomHeaders)
+    ORIGIN_SECRET: ${ssm:/luna/${self:provider.stage}/origin-secret}
   iam:
     role:
       statements:
@@ -207,6 +209,11 @@ resources:
               CustomOriginConfig:
                 OriginProtocolPolicy: https-only
                 OriginSSLProtocols: [TLSv1.2]
+              # só o CloudFront conhece este header: a Lambda recusa a URL
+              # execute-api direta (e o CloudFront-Viewer-Address fica confiável)
+              OriginCustomHeaders:
+                - HeaderName: X-Luna-Origin
+                  HeaderValue: ${ssm:/luna/${self:provider.stage}/origin-secret}
           DefaultCacheBehavior:
             # index.html, sw.js e manifest sem cache na edge: deploy novo
             # aparece na hora

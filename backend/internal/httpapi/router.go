@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"crypto/subtle"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -21,6 +22,9 @@ type Auth interface {
 type Config struct {
 	Stage string
 	Auth  Auth // nil só nos testes do health
+	// OriginSecret é o valor do header X-Luna-Origin que só o CloudFront
+	// manda. Vazio (local) desliga a conferência.
+	OriginSecret string
 }
 
 // NewRouter devolve o engine com as rotas registradas. Só /api/health e
@@ -33,6 +37,9 @@ func NewRouter(cfg Config) *gin.Engine {
 	// Não confiar em X-Forwarded-For: o cliente falsifica a entrada da
 	// esquerda. O IP de quem chama vem do CloudFront-Viewer-Address (auth).
 	_ = r.SetTrustedProxies(nil)
+	if cfg.OriginSecret != "" {
+		r.Use(requireOrigin(cfg.OriginSecret))
+	}
 	// Não ligar HandleMethodNotAllowed: o default (false) manda método sem
 	// rota para o NoRoute abaixo, em JSON. Ligado, o Gin responde 405 em texto.
 
@@ -57,4 +64,17 @@ func NewRouter(cfg Config) *gin.Engine {
 	// sem sessão, nem a existência de uma rota é revelada: 401 antes do 404
 	r.NoRoute(cfg.Auth.RequireSession, notFound)
 	return r
+}
+
+// requireOrigin recusa quem não veio pelo CloudFront (a URL execute-api é
+// pública). Também é o que torna o CloudFront-Viewer-Address confiável.
+func requireOrigin(secret string) gin.HandlerFunc {
+	want := []byte(secret)
+	return func(c *gin.Context) {
+		if subtle.ConstantTimeCompare([]byte(c.GetHeader("X-Luna-Origin")), want) != 1 {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+			return
+		}
+		c.Next()
+	}
 }

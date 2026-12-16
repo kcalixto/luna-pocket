@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 
@@ -86,12 +87,13 @@ func (h *Handler) Me(c *gin.Context) {
 
 // Logout atende POST /api/logout: encerra a sessão e apaga o cookie.
 func (h *Handler) Logout(c *gin.Context) {
+	// o cookie sai mesmo se revogar falhar: o navegador não fica com a sessão
+	setCookie(c, "", -1)
 	if err := h.svc.Logout(c.Request.Context(), c.GetString(ctxToken)); err != nil {
 		slog.ErrorContext(c.Request.Context(), "logout falhou", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal"})
 		return
 	}
-	setCookie(c, "", -1)
 	c.Status(http.StatusNoContent)
 }
 
@@ -119,21 +121,32 @@ func CurrentUser(c *gin.Context) domain.User {
 	return user
 }
 
-// ClientIP é o IP de quem chamou: o CloudFront-Viewer-Address que o próprio
-// CloudFront escreve ("ip:porta", IPv6 sem colchetes). Fora do CloudFront
-// (local), o RemoteAddr. Nunca o X-Forwarded-For, que o cliente falsifica.
+// ClientIP é a chave do limite de tentativas: o IP de quem chamou, tirado
+// do CloudFront-Viewer-Address que o próprio CloudFront escreve ("ip:porta",
+// IPv6 sem colchetes). IPv6 conta pela faixa /64 (quem tem uma /64 troca de
+// endereço à vontade). Fora do CloudFront (local), o RemoteAddr. Nunca o
+// X-Forwarded-For, que o cliente falsifica. Valor que não é IP vira "invalid".
 func ClientIP(c *gin.Context) string {
-	if v := c.GetHeader(viewerAddress); v != "" {
-		if i := strings.LastIndex(v, ":"); i > 0 {
-			return strings.Trim(v[:i], "[]")
+	raw := c.GetHeader(viewerAddress)
+	if raw != "" {
+		if i := strings.LastIndex(raw, ":"); i > 0 {
+			raw = raw[:i]
 		}
-		return v
+	} else if host, _, err := net.SplitHostPort(c.Request.RemoteAddr); err == nil {
+		raw = host
+	} else {
+		raw = c.Request.RemoteAddr
 	}
-	host, _, err := net.SplitHostPort(c.Request.RemoteAddr)
+	addr, err := netip.ParseAddr(strings.Trim(raw, "[]"))
 	if err != nil {
-		return c.Request.RemoteAddr
+		return "invalid"
 	}
-	return host
+	addr = addr.Unmap()
+	if addr.Is6() {
+		p, _ := addr.Prefix(64)
+		return p.String()
+	}
+	return addr.String()
 }
 
 func setCookie(c *gin.Context, value string, maxAge int) {

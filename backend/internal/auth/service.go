@@ -39,8 +39,8 @@ type SessionStore interface {
 	CreateSession(ctx context.Context, s Session) error
 	GetSession(ctx context.Context, tokenHash string) (Session, bool, error)
 	RevokeSession(ctx context.Context, tokenHash string) error
-	Failures(ctx context.Context, keys ...string) (map[string]int, error)
-	AddFailures(ctx context.Context, expires time.Time, keys ...string) error
+	ReserveAttempt(ctx context.Context, expires time.Time, limits ...Limit) (bool, error)
+	ReleaseAttempt(ctx context.Context, keys ...string) error
 }
 
 // HashSource devolve user_id → hash da senha (SSMHashes cumpre).
@@ -81,23 +81,27 @@ func NewService(store SessionStore, hashes HashSource, opt Options) *Service {
 func (s *Service) Login(ctx context.Context, password, ip string) (domain.User, string, error) {
 	window := s.opt.Now().Unix() / int64(failWindow.Seconds())
 	ipKey, allKey := fmt.Sprintf("ip#%s#%d", ip, window), fmt.Sprintf("all#%d", window)
-	fails, err := s.store.Failures(ctx, ipKey, allKey)
+	// a vaga é reservada antes de conferir a senha: sem corrida entre ler e
+	// somar, e a tentativa bloqueada nem gasta o argon2id
+	ok, err := s.store.ReserveAttempt(ctx, s.windowEnd(),
+		Limit{Key: allKey, Max: maxFailsTotal}, Limit{Key: ipKey, Max: maxFailsPerIP})
 	if err != nil {
 		return domain.User{}, "", fmt.Errorf("login: %w", err)
 	}
-	if fails[ipKey] >= maxFailsPerIP || fails[allKey] >= maxFailsTotal {
+	if !ok {
 		return domain.User{}, "", ErrTooManyAttempts
 	}
 	hashes, err := s.hashes.Hashes(ctx)
 	if err != nil {
 		return domain.User{}, "", fmt.Errorf("login: %w", err)
 	}
-	userID, ok := MatchUser(hashes, password, s.opt.Verify)
-	if !ok {
-		if err := s.store.AddFailures(ctx, s.windowEnd(), ipKey, allKey); err != nil {
-			return domain.User{}, "", fmt.Errorf("login: %w", err)
-		}
-		return domain.User{}, "", ErrWrongPassword
+	userID, matched := MatchUser(hashes, password, s.opt.Verify)
+	if !matched {
+		return domain.User{}, "", ErrWrongPassword // a vaga fica gasta
+	}
+	// senha certa devolve a vaga: o limite conta só as erradas
+	if err := s.store.ReleaseAttempt(ctx, allKey, ipKey); err != nil {
+		return domain.User{}, "", fmt.Errorf("login: %w", err)
 	}
 	user, err := s.user(ctx, userID)
 	if err != nil {

@@ -8,6 +8,7 @@
 |---|---|---|
 | Stack | `luna-dev` | `luna-prd` (ainda não criado) |
 | Site e API | `https://d2b6kp2r1vdm9m.cloudfront.net` (API em `/api`) | — |
+| Segredos SSM | `/luna/dev/origin-secret`, `/luna/dev/password-hash/*` | `/luna/prd/origin-secret` (criar antes do 1º deploy), `/luna/prd/password-hash/*` |
 | Tabela | `luna-tb-main-dev` (seed via `go run ./cmd/seed -stage dev -check`) | — |
 
 ## Mapa

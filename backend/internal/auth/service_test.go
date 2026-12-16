@@ -1,10 +1,10 @@
 package auth_test
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -20,16 +20,20 @@ import (
 // fakeStore guarda sessões e falhas em memória (o store real está testado
 // com mock do DynamoDB em store_test.go).
 type fakeStore struct {
-	mu       sync.Mutex
-	users    []domain.User
-	sessions map[string]auth.Session
-	fails    map[string]int
+	mu        sync.Mutex
+	users     []domain.User
+	sessions  map[string]auth.Session
+	fails     map[string]int
+	revokeErr error
 }
 
 func (f *fakeStore) Users(context.Context) ([]domain.User, error) { return f.users, nil }
 func (f *fakeStore) CreateSession(_ context.Context, s auth.Session) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if _, ok := f.sessions[s.TokenHash]; ok {
+		return errors.New("sessão já existe") // como o attribute_not_exists real
+	}
 	f.sessions[s.TokenHash] = s
 	return nil
 }
@@ -42,26 +46,33 @@ func (f *fakeStore) GetSession(_ context.Context, h string) (auth.Session, bool,
 func (f *fakeStore) RevokeSession(_ context.Context, h string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.revokeErr != nil {
+		return f.revokeErr
+	}
 	if s, ok := f.sessions[h]; ok {
 		s.Revoked = true
 		f.sessions[h] = s
 	}
 	return nil
 }
-func (f *fakeStore) Failures(_ context.Context, keys ...string) (map[string]int, error) {
+func (f *fakeStore) ReserveAttempt(_ context.Context, _ time.Time, limits ...auth.Limit) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := map[string]int{}
-	for _, k := range keys {
-		out[k] = f.fails[k]
+	for _, l := range limits {
+		if f.fails[l.Key] >= l.Max {
+			return false, nil
+		}
 	}
-	return out, nil
+	for _, l := range limits {
+		f.fails[l.Key]++
+	}
+	return true, nil
 }
-func (f *fakeStore) AddFailures(_ context.Context, _ time.Time, keys ...string) error {
+func (f *fakeStore) ReleaseAttempt(_ context.Context, keys ...string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, k := range keys {
-		f.fails[k]++
+		f.fails[k]--
 	}
 	return nil
 }
@@ -86,9 +97,10 @@ func hashes(t *testing.T) fakeHashes {
 }
 
 type fixture struct {
-	svc   *auth.Service
-	store *fakeStore
-	now   *time.Time
+	svc    *auth.Service
+	store  *fakeStore
+	now    *time.Time
+	verify *int // quantas vezes a senha foi conferida
 }
 
 func newFixture(t *testing.T) fixture {
@@ -99,11 +111,18 @@ func newFixture(t *testing.T) fixture {
 		sessions: map[string]auth.Session{},
 		fails:    map[string]int{},
 	}
+	var mu sync.Mutex
+	calls := 0
 	svc := auth.NewService(st, hashes(t), auth.Options{
-		Now:    func() time.Time { return now },
-		Random: bytes.NewReader(bytes.Repeat([]byte{7}, 1024)),
+		Now: func() time.Time { return now },
+		Verify: func(h, p string) (bool, error) {
+			mu.Lock()
+			calls++
+			mu.Unlock()
+			return auth.VerifyPassword(h, p)
+		},
 	})
-	return fixture{svc: svc, store: st, now: &now}
+	return fixture{svc: svc, store: st, now: &now, verify: &calls}
 }
 
 func sha(token string) string {
@@ -141,15 +160,17 @@ func TestWrongPasswordCountsFailures(t *testing.T) {
 func ipKey(ip string, w int64) string { return fmt.Sprintf("ip#%s#%d", ip, w) }
 func allKey(w int64) string           { return fmt.Sprintf("all#%d", w) }
 
-func TestRateLimitPerIPBlocksEvenTheRightPassword(t *testing.T) {
+func TestRateLimitPerIPBlocksBeforeCheckingThePassword(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	for range 5 {
 		_, _, err := f.svc.Login(ctx, "errada", "1.2.3.4")
 		require.ErrorIs(t, err, auth.ErrWrongPassword)
 	}
+	before := *f.verify
 	_, _, err := f.svc.Login(ctx, "senha-da-a", "1.2.3.4")
 	assert.ErrorIs(t, err, auth.ErrTooManyAttempts)
+	assert.Equal(t, before, *f.verify, "a senha nem foi conferida")
 	assert.Equal(t, 15*time.Minute, f.svc.RetryAfter()) // t0 abre a janela (15:00)
 
 	// outro IP segue entrando
@@ -162,11 +183,68 @@ func TestRateLimitPerIPBlocksEvenTheRightPassword(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+// Rajada paralela: a vaga é reservada antes da senha, então passam 5 e não 20.
+func TestRateLimitHoldsUnderParallelBurst(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	var wg sync.WaitGroup
+	results := make([]error, 20)
+	for i := range results {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _, results[i] = f.svc.Login(ctx, "errada", "1.2.3.4")
+		}()
+	}
+	wg.Wait()
+	wrong, blocked := 0, 0
+	for _, err := range results {
+		switch {
+		case errors.Is(err, auth.ErrWrongPassword):
+			wrong++
+		case errors.Is(err, auth.ErrTooManyAttempts):
+			blocked++
+		}
+	}
+	assert.Equal(t, 5, wrong)
+	assert.Equal(t, 15, blocked)
+}
+
+// Login certo devolve a vaga: o limite conta só as erradas.
+func TestSuccessfulLoginReleasesTheAttempt(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	for range 4 {
+		_, _, _ = f.svc.Login(ctx, "errada", "1.2.3.4")
+	}
+	_, _, err := f.svc.Login(ctx, "senha-da-a", "1.2.3.4")
+	require.NoError(t, err)
+	w := t0.Unix() / 900
+	assert.Equal(t, 4, f.store.fails[ipKey("1.2.3.4", w)])
+	assert.Equal(t, 4, f.store.fails[allKey(w)])
+
+	_, _, err = f.svc.Login(ctx, "errada", "1.2.3.4") // a 5ª errada ainda cabe
+	assert.ErrorIs(t, err, auth.ErrWrongPassword)
+	_, _, err = f.svc.Login(ctx, "senha-da-a", "1.2.3.4")
+	assert.ErrorIs(t, err, auth.ErrTooManyAttempts)
+}
+
 func TestRateLimitGlobal(t *testing.T) {
 	f := newFixture(t)
-	f.store.fails[allKey(t0.Unix()/900)] = 50
+	f.store.fails[allKey(t0.Unix()/900)] = 100
 	_, _, err := f.svc.Login(context.Background(), "senha-da-a", "9.9.9.9")
 	assert.ErrorIs(t, err, auth.ErrTooManyAttempts)
+}
+
+func TestEachLoginGetsANewToken(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	_, t1, err := f.svc.Login(ctx, "senha-da-a", "1.2.3.4")
+	require.NoError(t, err)
+	_, t2, err := f.svc.Login(ctx, "senha-da-a", "1.2.3.4")
+	require.NoError(t, err)
+	assert.NotEqual(t, t1, t2)
+	assert.Len(t, f.store.sessions, 2)
 }
 
 func TestSession(t *testing.T) {

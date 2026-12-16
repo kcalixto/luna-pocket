@@ -21,7 +21,6 @@ import (
 const table = "luna-tb-main-test"
 
 func s(v string) *types.AttributeValueMemberS { return &types.AttributeValueMemberS{Value: v} }
-func n(v string) *types.AttributeValueMemberN { return &types.AttributeValueMemberN{Value: v} }
 
 var t0 = time.Date(2026, 12, 16, 15, 0, 0, 0, time.UTC)
 
@@ -83,29 +82,77 @@ func TestStoreSessions(t *testing.T) {
 	rev.AssertExpectations(t)
 }
 
-func TestStoreFailures(t *testing.T) {
+func TestStoreReserveAttempt(t *testing.T) {
 	db := &mockDB{}
-	db.On("GetItem", mock.MatchedBy(func(in *dynamodb.GetItemInput) bool {
-		return in.Key["sk"].(*types.AttributeValueMemberS).Value == "ip#1.2.3.4#7"
-	})).Return(&dynamodb.GetItemOutput{Item: map[string]types.AttributeValue{"count": n("3")}}, nil)
-	db.On("GetItem", mock.MatchedBy(func(in *dynamodb.GetItemInput) bool {
-		return in.Key["sk"].(*types.AttributeValueMemberS).Value == "all#7"
-	})).Return(&dynamodb.GetItemOutput{}, nil)
-	got, err := auth.NewStore(db, table).Failures(context.Background(), "ip#1.2.3.4#7", "all#7")
-	require.NoError(t, err)
-	assert.Equal(t, map[string]int{"ip#1.2.3.4#7": 3, "all#7": 0}, got)
-
-	add := &mockDB{}
 	var keys []string
-	add.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
+	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
 		return in.Key["pk"].(*types.AttributeValueMemberS).Value == "LOGINFAIL" &&
 			aws.ToString(in.UpdateExpression) == "ADD #c :one SET #ttl = if_not_exists(#ttl, :ttl)" &&
+			aws.ToString(in.ConditionExpression) == "attribute_not_exists(#c) OR #c < :max" &&
 			in.ExpressionAttributeValues[":ttl"].(*types.AttributeValueMemberN).Value == "1797433200"
 	})).Run(func(a mock.Arguments) {
-		keys = append(keys, a.Get(0).(*dynamodb.UpdateItemInput).Key["sk"].(*types.AttributeValueMemberS).Value)
+		in := a.Get(0).(*dynamodb.UpdateItemInput)
+		keys = append(keys, in.Key["sk"].(*types.AttributeValueMemberS).Value+"<"+in.ExpressionAttributeValues[":max"].(*types.AttributeValueMemberN).Value)
 	}).Return(&dynamodb.UpdateItemOutput{}, nil)
-	require.NoError(t, auth.NewStore(add, table).AddFailures(context.Background(), t0, "ip#1.2.3.4#7", "all#7"))
-	assert.Equal(t, []string{"ip#1.2.3.4#7", "all#7"}, keys)
+	ok, err := auth.NewStore(db, table).ReserveAttempt(context.Background(), t0,
+		auth.Limit{Key: "all#7", Max: 100}, auth.Limit{Key: "ip#1.2.3.4#7", Max: 5})
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, []string{"all#7<100", "ip#1.2.3.4#7<5"}, keys)
+}
+
+// O global passou e o do IP estourou: devolve a vaga do global e recusa.
+func TestStoreReserveAttemptRefundsWhenALaterLimitFails(t *testing.T) {
+	db := &mockDB{}
+	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
+		return in.Key["sk"].(*types.AttributeValueMemberS).Value == "all#7" && in.ConditionExpression != nil
+	})).Return(&dynamodb.UpdateItemOutput{}, nil).Once()
+	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
+		return in.Key["sk"].(*types.AttributeValueMemberS).Value == "ip#1.2.3.4#7"
+	})).Return(nil, &types.ConditionalCheckFailedException{}).Once()
+	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
+		return in.Key["sk"].(*types.AttributeValueMemberS).Value == "all#7" && in.ConditionExpression == nil &&
+			aws.ToString(in.UpdateExpression) == "ADD #c :minus" &&
+			in.ExpressionAttributeValues[":minus"].(*types.AttributeValueMemberN).Value == "-1"
+	})).Return(&dynamodb.UpdateItemOutput{}, nil).Once()
+
+	ok, err := auth.NewStore(db, table).ReserveAttempt(context.Background(), t0,
+		auth.Limit{Key: "all#7", Max: 100}, auth.Limit{Key: "ip#1.2.3.4#7", Max: 5})
+	require.NoError(t, err)
+	assert.False(t, ok)
+	db.AssertExpectations(t)
+}
+
+func TestStoreReleaseAttempt(t *testing.T) {
+	db := &mockDB{}
+	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
+		return aws.ToString(in.UpdateExpression) == "ADD #c :minus"
+	})).Return(&dynamodb.UpdateItemOutput{}, nil).Twice()
+	require.NoError(t, auth.NewStore(db, table).ReleaseAttempt(context.Background(), "all#7", "ip#1.2.3.4#7"))
+	db.AssertExpectations(t)
+}
+
+// Trocar a senha derruba as sessões abertas daquele usuário.
+func TestStoreRevokeUserSessions(t *testing.T) {
+	db := &mockDB{}
+	db.On("Query", mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
+		return in.ExpressionAttributeValues[":pk"].(*types.AttributeValueMemberS).Value == "SESSION" &&
+			aws.ToString(in.FilterExpression) == "user_id = :u" &&
+			in.ExpressionAttributeValues[":u"].(*types.AttributeValueMemberS).Value == "userA"
+	})).Return(&dynamodb.QueryOutput{Items: []map[string]types.AttributeValue{
+		{"pk": s("SESSION"), "sk": s("h1")}, {"pk": s("SESSION"), "sk": s("h2")},
+	}}, nil)
+	var revoked []string
+	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
+		return aws.ToString(in.UpdateExpression) == "SET revoked = :t"
+	})).Run(func(a mock.Arguments) {
+		revoked = append(revoked, a.Get(0).(*dynamodb.UpdateItemInput).Key["sk"].(*types.AttributeValueMemberS).Value)
+	}).Return(&dynamodb.UpdateItemOutput{}, nil)
+
+	n, err := auth.NewStore(db, table).RevokeUserSessions(context.Background(), "userA")
+	require.NoError(t, err)
+	assert.Equal(t, 2, n)
+	assert.Equal(t, []string{"h1", "h2"}, revoked)
 }
 
 func TestSSMHashesCachesAndPaginates(t *testing.T) {

@@ -8,6 +8,7 @@ type Estado = { tipo: 'carregando' } | { tipo: 'anonimo' } | { tipo: 'dentro'; u
 // casca provisória até a Home chegar (features 04 e 06).
 export default function App() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' })
+  const [erroSair, setErroSair] = useState(false)
 
   useEffect(() => {
     let ativo = true
@@ -34,12 +35,18 @@ export default function App() {
         type="button"
         className="botao-secundario"
         onClick={async () => {
-          await logout()
-          setEstado({ tipo: 'anonimo' })
+          setErroSair(false)
+          if (await logout()) setEstado({ tipo: 'anonimo' })
+          else setErroSair(true)
         }}
       >
         Sair
       </button>
+      {erroSair && (
+        <p className="campo-erro" role="alert">
+          Não deu para sair. Tente de novo.
+        </p>
+      )}
     </main>
   )
 }

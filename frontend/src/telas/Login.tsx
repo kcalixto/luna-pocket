@@ -27,10 +27,15 @@ export default function Login({ onEntrar }: Props) {
     if (!senha || enviando) return
     setEnviando(true)
     setErro(null)
-    const r = await login(senha)
-    setEnviando(false)
-    if (r.ok) onEntrar(r.user)
-    else setErro(r.reason)
+    try {
+      const r = await login(senha)
+      if (r.ok) onEntrar(r.user)
+      else setErro(r.reason)
+    } catch {
+      setErro('server')
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (

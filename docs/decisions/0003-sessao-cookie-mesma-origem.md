@@ -8,7 +8,7 @@ O Livraria usa `x-api-key` embarcada no bundle + JWT por perfil, com a API expos
 ## Decisão
 - O CloudFront do site encaminha `/api/*` para o API Gateway. Site e API ficam na **mesma origem**.
 - Login por senha que identifica o `user_id`. Hash argon2id ou bcrypt guardado no servidor (SSM), nunca texto puro.
-- Sessão em **cookie httpOnly, `Secure`, `SameSite=Strict`**, de longa duração, assinado com segredo do SSM.
+- Sessão em **cookie httpOnly, `Secure`, `SameSite=Strict`**, de longa duração. *(Emendado em 2026-12-16, feature 03: em vez de cookie assinado, token opaco aleatório com o sha256 guardado na tabela; ver emenda abaixo.)*
 - Limite de tentativas de login no backend.
 
 ## Consequências
@@ -18,3 +18,9 @@ O Livraria usa `x-api-key` embarcada no bundle + JWT por perfil, com a API expos
 
 ## Alternativas descartadas
 - **JWT em localStorage como no Livraria**: mais simples de portar, mas exposto a XSS e com a API fora do CloudFront.
+
+## Emenda (2026-12-16, feature 03)
+- **Token opaco no lugar de cookie assinado**: 32 bytes aleatórios no cookie, só o sha256 na tabela. Logout e troca de senha encerram a sessão de verdade (um cookie assinado continuaria válido até vencer), e não há segredo de assinatura para guardar ou girar.
+- **Senhas**: hash argon2id no SSM (`/luna/{stage}/password-hash/{user_id}`), definido pelo dono com `cmd/user`.
+- **`execute-api` fechado**: o CloudFront manda o header `X-Luna-Origin` com um segredo do SSM (`/luna/{stage}/origin-secret`), e a Lambda recusa quem não o traz. Isso também torna confiável o `CloudFront-Viewer-Address` usado no limite de tentativas.
+

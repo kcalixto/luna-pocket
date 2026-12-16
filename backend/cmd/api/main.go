@@ -49,7 +49,8 @@ func main() {
 	if stage == "" {
 		stage = "local"
 	}
-	cfg := httpapi.Config{Stage: stage}
+	// header que só o CloudFront manda; vazio fora da Lambda
+	cfg := httpapi.Config{Stage: stage, OriginSecret: os.Getenv("ORIGIN_SECRET")}
 	if table := os.Getenv("TABLE_NAME"); table != "" {
 		h, err := newAuth(context.Background(), stage, table)
 		if err != nil {

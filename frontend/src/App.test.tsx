@@ -56,4 +56,16 @@ describe('App', () => {
     expect(await screen.findByLabelText('Sua senha')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/logout', expect.objectContaining({ method: 'POST' }))
   })
+
+  it('avisa quando não deu para sair e continua dentro', async () => {
+    mockApi({
+      'GET /api/me': () => json(200, { user: userA, users: [userA, userB] }),
+      'POST /api/logout': () => json(500, { error: 'internal' }),
+    })
+    render(<App />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Sair' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para sair. Tente de novo.')
+    expect(screen.getByRole('heading', { name: 'Olá, UserA' })).toBeInTheDocument()
+  })
 })

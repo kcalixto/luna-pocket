@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -100,10 +101,17 @@ func TestLoginRateLimitUsesCloudFrontViewerAddress(t *testing.T) {
 	assert.Equal(t, "900", w.Header().Get("Retry-After"))
 	assert.Equal(t, 5, f.store.fails[ipKey("203.0.113.9", t0.Unix()/900)])
 
-	// IPv6 vem sem colchetes, com a porta depois do último ':'
-	w = login(t, r, "errada", map[string]string{"CloudFront-Viewer-Address": "2001:db8::1:443"})
-	assert.Equal(t, http.StatusUnauthorized, w.Code)
-	assert.Equal(t, 1, f.store.fails[ipKey("2001:db8::1", t0.Unix()/900)])
+	// IPv6 vem sem colchetes, com a porta depois do último ':'; conta pela
+	// faixa /64 (quem tem uma /64 troca de endereço à vontade)
+	for _, addr := range []string{"2001:db8::1:443", "2001:db8::ffff:443"} {
+		w = login(t, r, "errada", map[string]string{"CloudFront-Viewer-Address": addr})
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+	}
+	assert.Equal(t, 2, f.store.fails[ipKey("2001:db8::/64", t0.Unix()/900)])
+
+	// valor que não é IP não vira chave livre
+	login(t, r, "errada", map[string]string{"CloudFront-Viewer-Address": "qualquer-coisa"})
+	assert.Equal(t, 1, f.store.fails[ipKey("invalid", t0.Unix()/900)])
 }
 
 func TestMeAndLogout(t *testing.T) {
@@ -124,6 +132,19 @@ func TestMeAndLogout(t *testing.T) {
 
 	w = do(r, http.MethodGet, "/api/me", "", map[string]string{"Cookie": cookie})
 	assert.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+// Mesmo se revogar falhar, o cookie sai: a tela não pode dizer que saiu e a
+// sessão continuar no navegador.
+func TestLogoutClearsCookieEvenOnError(t *testing.T) {
+	f := newFixture(t)
+	r := engine(auth.NewHandler(f.svc))
+	cookie := strings.Split(login(t, r, "senha-da-a", nil).Header().Get("Set-Cookie"), ";")[0]
+	f.store.revokeErr = errors.New("dynamo fora")
+
+	w := do(r, http.MethodPost, "/api/logout", "", map[string]string{"Cookie": cookie})
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Contains(t, w.Header().Get("Set-Cookie"), "Max-Age=0")
 }
 
 func TestRequireSession(t *testing.T) {

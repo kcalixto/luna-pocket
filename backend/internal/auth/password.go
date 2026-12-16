@@ -53,6 +53,11 @@ func VerifyPassword(hash, password string) (bool, error) {
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &m, &t, &p); err != nil {
 		return false, errMalformedHash
 	}
+	// t=0 ou p=0 fazem o argon2 entrar em pânico; memória acima de 64 MiB
+	// estoura a Lambda de 256 MB
+	if t < 1 || t > 10 || p < 1 || m < 8 || m > 64*1024 {
+		return false, errMalformedHash
+	}
 	salt, err := b64.DecodeString(parts[4])
 	if err != nil {
 		return false, errMalformedHash

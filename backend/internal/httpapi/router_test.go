@@ -132,3 +132,33 @@ func TestRouterTrustsNoProxy(t *testing.T) {
 	r.ServeHTTP(httptest.NewRecorder(), req)
 	assert.Equal(t, "10.0.0.1", ip)
 }
+
+// Só o CloudFront conhece o header de origem: a URL execute-api direta é
+// recusada antes de qualquer rota (inclusive o health).
+func TestRouterRequiresOriginSecret(t *testing.T) {
+	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, OriginSecret: "segredo-de-teste"}) // #nosec G101 -- valor de teste
+	tests := []struct {
+		name   string
+		header string
+		want   int
+	}{
+		{"sem o header", "", http.StatusForbidden},
+		{"header errado", "outro", http.StatusForbidden},
+		{"header certo", "segredo-de-teste", http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+			if tt.header != "" {
+				req.Header.Set("X-Luna-Origin", tt.header)
+			}
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			assert.Equal(t, tt.want, w.Code)
+		})
+	}
+	// rota inexistente também é 403 sem o header (nada é revelado)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/nao-existe", nil))
+	assert.Equal(t, http.StatusForbidden, w.Code)
+}

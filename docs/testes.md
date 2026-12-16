@@ -2,7 +2,7 @@
 
 > Regra: TDD estrito, testes e lint verdes antes de commit — ver [`CLAUDE.md`](../CLAUDE.md). Aqui: como os testes deste repo funcionam e o que já fez teste passar ou falhar pelo motivo errado.
 
-Estado atual: backend 105 funções de teste (148 casos com subtestes), frontend 13 casos.
+Estado atual: backend 113 funções de teste (159 casos com subtestes), frontend 15 casos.
 
 ## Backend — Go
 

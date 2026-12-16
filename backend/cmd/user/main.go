@@ -68,10 +68,11 @@ func run() error {
 	users := auth.NewStore(dynamodb.NewFromConfig(cfg), table)
 	hashes := auth.NewSSMHashes(ssm.NewFromConfig(cfg), *stage, time.Now)
 
-	if err := upsertUser(ctx, users, *id, *name, *color); err != nil {
+	// tudo é validado antes de gravar qualquer coisa: senha recusada não
+	// deixa nome trocado nem usuário sem senha para trás
+	if err := checkUser(ctx, users, *id, *name, *color); err != nil {
 		return err
 	}
-
 	password, err := prompt("Nova senha: ")
 	if err != nil {
 		return err
@@ -91,10 +92,35 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if err := upsertUser(ctx, users, *id, *name, *color); err != nil {
+		return err
+	}
 	if err := hashes.Put(ctx, *id, hash); err != nil {
 		return err
 	}
-	fmt.Printf("senha de %s definida em %s (vale no app em até 5 minutos)\n", *id, *stage)
+	// senha nova derruba as sessões abertas (se a antiga vazou, o invasor sai)
+	n, err := users.RevokeUserSessions(ctx, *id)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("senha de %s definida em %s (vale no app em até 5 minutos); %d sessões encerradas\n", *id, *stage, n)
+	return nil
+}
+
+// checkUser confere, sem gravar, que o usuário existe ou que vieram nome e cor.
+func checkUser(ctx context.Context, s *auth.Store, id, name, color string) error {
+	list, err := s.Users(ctx)
+	if err != nil {
+		return err
+	}
+	for _, u := range list {
+		if u.ID == id {
+			return nil
+		}
+	}
+	if name == "" || color == "" {
+		return errors.New("usuário novo: informe -name e -color")
+	}
 	return nil
 }
 

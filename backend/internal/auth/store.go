@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -160,46 +161,96 @@ func (s *Store) RevokeSession(ctx context.Context, tokenHash string) error {
 	return nil
 }
 
-// Failures lê os contadores de senha errada (0 quando não existe).
-func (s *Store) Failures(ctx context.Context, keys ...string) (map[string]int, error) {
-	out := make(map[string]int, len(keys))
-	for _, k := range keys {
-		res, err := s.db.GetItem(ctx, &dynamodb.GetItemInput{
-			TableName: aws.String(s.table), Key: key(pkLoginFail, k), ConsistentRead: aws.Bool(true),
-		})
-		if err != nil {
-			return nil, fmt.Errorf("lendo tentativas: %w", err)
-		}
-		out[k] = 0
-		if v, ok := res.Item["count"].(*types.AttributeValueMemberN); ok {
-			c, err := strconv.Atoi(v.Value)
-			if err != nil {
-				return nil, fmt.Errorf("contador inválido: %w", err)
-			}
-			out[k] = c
-		}
-	}
-	return out, nil
+// Limit é um contador de tentativas e o máximo da janela.
+type Limit struct {
+	Key string
+	Max int
 }
 
-// AddFailures soma uma falha em cada contador; o TTL limpa depois de expires.
-func (s *Store) AddFailures(ctx context.Context, expires time.Time, keys ...string) error {
-	for _, k := range keys {
+// ReserveAttempt soma uma tentativa em cada contador, de forma atômica e só
+// se ele estiver abaixo do máximo. Se algum estourar, devolve as vagas já
+// somadas e responde false. É chamado ANTES de conferir a senha: rajadas
+// paralelas não passam do limite.
+func (s *Store) ReserveAttempt(ctx context.Context, expires time.Time, limits ...Limit) (bool, error) {
+	for i, l := range limits {
 		_, err := s.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 			TableName:                aws.String(s.table),
-			Key:                      key(pkLoginFail, k),
+			Key:                      key(pkLoginFail, l.Key),
 			UpdateExpression:         aws.String("ADD #c :one SET #ttl = if_not_exists(#ttl, :ttl)"),
+			ConditionExpression:      aws.String("attribute_not_exists(#c) OR #c < :max"),
 			ExpressionAttributeNames: map[string]string{"#c": "count", "#ttl": "ttl"},
 			ExpressionAttributeValues: map[string]types.AttributeValue{
 				":one": &types.AttributeValueMemberN{Value: "1"},
+				":max": &types.AttributeValueMemberN{Value: strconv.Itoa(l.Max)},
 				":ttl": &types.AttributeValueMemberN{Value: strconv.FormatInt(expires.Unix(), 10)},
 			},
 		})
+		var full *types.ConditionalCheckFailedException
+		if errors.As(err, &full) {
+			keys := make([]string, 0, i)
+			for _, prev := range limits[:i] {
+				keys = append(keys, prev.Key)
+			}
+			return false, s.ReleaseAttempt(ctx, keys...)
+		}
 		if err != nil {
-			return fmt.Errorf("contando tentativa: %w", err)
+			return false, fmt.Errorf("contando tentativa: %w", err)
+		}
+	}
+	return true, nil
+}
+
+// ReleaseAttempt devolve uma vaga em cada contador (login certo).
+func (s *Store) ReleaseAttempt(ctx context.Context, keys ...string) error {
+	for _, k := range keys {
+		_, err := s.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+			TableName:                 aws.String(s.table),
+			Key:                       key(pkLoginFail, k),
+			UpdateExpression:          aws.String("ADD #c :minus"),
+			ExpressionAttributeNames:  map[string]string{"#c": "count"},
+			ExpressionAttributeValues: map[string]types.AttributeValue{":minus": &types.AttributeValueMemberN{Value: "-1"}},
+		})
+		if err != nil {
+			return fmt.Errorf("devolvendo tentativa: %w", err)
 		}
 	}
 	return nil
+}
+
+// RevokeUserSessions encerra todas as sessões do usuário (troca de senha).
+// São poucas: a partição SESSION inteira cabe numa leitura.
+func (s *Store) RevokeUserSessions(ctx context.Context, userID string) (int, error) {
+	in := &dynamodb.QueryInput{
+		TableName:              aws.String(s.table),
+		KeyConditionExpression: aws.String("pk = :pk"),
+		FilterExpression:       aws.String("user_id = :u"),
+		ProjectionExpression:   aws.String("sk"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk": &types.AttributeValueMemberS{Value: pkSession},
+			":u":  &types.AttributeValueMemberS{Value: userID},
+		},
+	}
+	n := 0
+	for {
+		page, err := s.db.Query(ctx, in)
+		if err != nil {
+			return n, fmt.Errorf("listando sessões: %w", err)
+		}
+		for _, it := range page.Items {
+			sk, ok := it["sk"].(*types.AttributeValueMemberS)
+			if !ok {
+				continue
+			}
+			if err := s.RevokeSession(ctx, sk.Value); err != nil {
+				return n, err
+			}
+			n++
+		}
+		if len(page.LastEvaluatedKey) == 0 {
+			return n, nil
+		}
+		in.ExclusiveStartKey = page.LastEvaluatedKey
+	}
 }
 
 func key(pk, sk string) map[string]types.AttributeValue {
