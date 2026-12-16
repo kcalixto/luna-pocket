@@ -1,0 +1,12 @@
+{
+  "name": "luna-backend-deploy",
+  "private": true,
+  "description": "Só o Serverless Framework v3, para o deploy. O backend é Go (ver Makefile).",
+  "scripts": {
+    "deploy:dev": "make build && serverless deploy --stage dev",
+    "deploy:prd": "make build && serverless deploy --stage prd"
+  },
+  "devDependencies": {
+    "serverless": "^3.40.0"
+  }
+}

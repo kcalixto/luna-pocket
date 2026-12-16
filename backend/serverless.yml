@@ -1,0 +1,181 @@
+# Stack luna-<stage>: a Lambda da API, o bucket privado do site e o CloudFront
+# que serve os dois na mesma origem (ADR 0002 e ADR 0003).
+service: luna
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: provided.al2023
+  architecture: arm64
+  region: sa-east-1
+  stage: ${opt:stage, 'dev'}
+  memorySize: 256
+  timeout: 10
+  logRetentionInDays: 30
+  deploymentBucket:
+    name: kcalixto-serverless-framework
+  environment:
+    STAGE: ${self:provider.stage}
+
+package:
+  individually: true
+
+functions:
+  api:
+    # o binário bootstrap é gerado por `make build` (linux/arm64)
+    handler: bootstrap
+    package:
+      artifact: bin/bootstrap.zip
+    events:
+      # HTTP API com payload 2.0, o formato do ginadapter.NewV2
+      - httpApi: '*'
+
+resources:
+  Resources:
+    # ── Site: bucket privado, lido só pelo CloudFront (OAC) ──
+    SiteBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+        OwnershipControls:
+          Rules:
+            - ObjectOwnership: BucketOwnerEnforced
+        BucketEncryption:
+          ServerSideEncryptionConfiguration:
+            - ServerSideEncryptionByDefault:
+                SSEAlgorithm: AES256
+    SiteOac:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name: luna-site-oac-${self:provider.stage}
+          OriginAccessControlOriginType: s3
+          SigningBehavior: always
+          SigningProtocol: sigv4
+    SiteBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref SiteBucket
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Sub '${SiteBucket.Arn}/*'
+              Condition:
+                StringEquals:
+                  AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteCdn}'
+
+    SiteSecurityHeaders:
+      Type: AWS::CloudFront::ResponseHeadersPolicy
+      Properties:
+        ResponseHeadersPolicyConfig:
+          Name: luna-security-headers-${self:provider.stage}
+          SecurityHeadersConfig:
+            StrictTransportSecurity:
+              AccessControlMaxAgeSec: 31536000
+              IncludeSubdomains: true
+              Override: true
+            ContentTypeOptions:
+              Override: true
+            FrameOptions:
+              FrameOption: DENY
+              Override: true
+            ReferrerPolicy:
+              ReferrerPolicy: strict-origin-when-cross-origin
+              Override: true
+
+    # Fallback de SPA só no comportamento do site: caminho sem extensão vira
+    # /index.html. NÃO usar CustomErrorResponses: elas valem para a
+    # distribuição inteira e transformariam um 404 da API em index.html.
+    SiteRouter:
+      Type: AWS::CloudFront::Function
+      Properties:
+        Name: luna-site-router-${self:provider.stage}
+        AutoPublish: true
+        FunctionConfig:
+          Comment: rotas do app sem extensao servem o index.html
+          Runtime: cloudfront-js-2.0
+        FunctionCode: |
+          function handler(event) {
+            var request = event.request;
+            var uri = request.uri;
+            var last = uri.substring(uri.lastIndexOf('/') + 1);
+            if (last.indexOf('.') === -1) {
+              request.uri = '/index.html';
+            }
+            return request;
+          }
+
+    SiteCdn:
+      Type: AWS::CloudFront::Distribution
+      Properties:
+        DistributionConfig:
+          Enabled: true
+          Comment: luna ${self:provider.stage}
+          HttpVersion: http2and3
+          IPV6Enabled: true
+          # inclui as edges da América do Sul
+          PriceClass: PriceClass_All
+          DefaultRootObject: index.html
+          ViewerCertificate:
+            # domínio próprio é backlog: por enquanto, o *.cloudfront.net
+            CloudFrontDefaultCertificate: true
+          Origins:
+            - Id: site-s3
+              DomainName: !GetAtt SiteBucket.RegionalDomainName
+              OriginAccessControlId: !GetAtt SiteOac.Id
+              S3OriginConfig:
+                OriginAccessIdentity: ''
+            - Id: api
+              DomainName: !Sub '${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+              CustomOriginConfig:
+                OriginProtocolPolicy: https-only
+                OriginSSLProtocols: [TLSv1.2]
+          DefaultCacheBehavior:
+            # index.html, sw.js e manifest sem cache na edge: deploy novo
+            # aparece na hora
+            TargetOriginId: site-s3
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+            ResponseHeadersPolicyId: !Ref SiteSecurityHeaders
+            Compress: true
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt SiteRouter.FunctionARN
+          CacheBehaviors:
+            # a API: sem cache, todos os métodos, repassa cookies, query e
+            # headers (menos o Host, que o API Gateway exige que seja o dele)
+            - PathPattern: /api/*
+              TargetOriginId: api
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+              CachedMethods: [GET, HEAD]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+              ResponseHeadersPolicyId: !Ref SiteSecurityHeaders
+              Compress: true
+            # bundles têm hash no nome: cache agressivo é seguro
+            - PathPattern: assets/*
+              TargetOriginId: site-s3
+              ViewerProtocolPolicy: redirect-to-https
+              CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+              ResponseHeadersPolicyId: !Ref SiteSecurityHeaders
+              Compress: true
+
+  Outputs:
+    SiteCdnDomain:
+      Description: Dominio da distribuicao CloudFront (site e API em /api)
+      Value: !GetAtt SiteCdn.DomainName
+    SiteCdnId:
+      Description: Id da distribuicao (o CI usa pra invalidar o cache)
+      Value: !Ref SiteCdn
+    SiteBucketName:
+      Description: Bucket privado do site (o CI faz o sync do dist/ nele)
+      Value: !Ref SiteBucket

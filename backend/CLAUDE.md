@@ -2,7 +2,7 @@
 
 Go numa única Lambda (`provided.al2023`, arm64), router Gin via `aws-lambda-go-api-proxy/gin` (`ginadapter.NewV2`), DynamoDB, `sa-east-1`, deploy com Serverless Framework v3 ([ADR 0002](../docs/decisions/0002-go-lambda-serverless-v3.md)). As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: ainda vazio. A feature 00 cria o esqueleto e completa os comandos abaixo.
+> Estado: fundação (feature 00) — `GET /api/health` em `internal/httpapi`, entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
 
 ## Layout
 
@@ -10,6 +10,7 @@ Go numa única Lambda (`provided.al2023`, arm64), router Gin via `aws-lambda-go-
 backend/
   cmd/api/main.go        entrada: monta o engine Gin; Lambda quando em Lambda, HTTP local fora dela
   internal/
+    httpapi/             engine Gin e registro das rotas (tudo sob /api)
     domain/              regras puras, sem IO (porta do dominio.mjs) — o coração
     <modulo>/            handler.go (HTTP) + service.go (regra) + store.go (DynamoDB)
   Makefile               test, lint, build (bootstrap arm64), run
@@ -35,11 +36,13 @@ backend/
 
 ```sh
 make test     # go test ./...
-make lint     # golangci-lint
-make build    # bootstrap linux/arm64
-make run      # servidor HTTP local
+make lint     # golangci-lint v2.15.0 (compilado com o Go local; a 1ª vez demora)
+make build    # bin/bootstrap.zip linux/arm64 para a Lambda
+make run      # servidor HTTP local em :8080 (PORT muda a porta)
+npx serverless package --stage dev   # gera o template sem deploy (rode make build antes)
 ```
 
 ## Armadilhas deste pacote
 
-(registre aqui, com `file:line`, o que custar tempo)
+- Gin responde **405 em texto** para método sem rota; desligado em `internal/httpapi/router.go:25` para a API só falar JSON. Rota nova entra no grupo `/api`, senão o CloudFront nunca a encaminha.
+- `make build` gera o zip que o `serverless.yml` empacota (`artifact`): deploy sem `make build` antes sobe o binário velho ou falha.

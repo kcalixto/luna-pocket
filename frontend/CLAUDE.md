@@ -2,7 +2,7 @@
 
 React + TypeScript + Vite + vite-plugin-pwa, servido do S3 atrás do CloudFront, que também encaminha `/api/*` para o backend. As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: ainda vazio. A feature 00 cria o esqueleto e completa os comandos abaixo.
+> Estado: fundação (feature 00) — tela provisória em `src/App.tsx`, cliente em `src/api/client.ts`, tokens e fontes em `src/styles/`.
 
 ## Padrões
 
@@ -20,13 +20,15 @@ React + TypeScript + Vite + vite-plugin-pwa, servido do S3 atrás do CloudFront,
 ## Comandos
 
 ```sh
-npm run dev     # localhost:5173 com proxy de /api
+npm run dev     # localhost:5173; /api vai pro backend local (LUNA_API_PROXY=https://<cdn-dev> aponta pra dev)
 npm test        # vitest
-npm run check   # tsc --noEmit
+npm run check   # tsc -b --noEmit
 npm run lint    # oxlint
 npm run build   # produção (injeta a CSP)
 ```
 
 ## Armadilhas deste pacote
 
-- `animal-avatar-generator` (v1.2.0) publica ESM com imports sem extensão: funciona com o Vite, falha no Node ESM puro. Gere o avatar só no cliente.
+- `animal-avatar-generator` (v1.2.0) publica ESM com imports sem extensão: funciona com o Vite, falha no Node ESM puro. Gere o avatar só no cliente. Ele devolve uma **string SVG**: use como `<img src="data:image/svg+xml,...">` (a CSP permite `data:` em imagem), nunca `dangerouslySetInnerHTML`.
+- O service worker (vite-plugin-pwa) não pode capturar `/api`: `navigateFallbackDenylist` no `vite.config.ts`.
+- `npm audit` acusa vulnerabilidades moderadas no `workbox-build` (dependência de build do vite-plugin-pwa). Não vão para o bundle; o `audit fix --force` rebaixaria o plugin.

@@ -26,7 +26,7 @@ Nenhum doc aqui reescreve uma regra. Se algum contradisser o `CLAUDE.md`, o `CLA
 
 ## Escopos
 
-Um doc por escopo, criado pela feature que o inaugura. Ainda não há código, então a tabela está vazia.
+Um doc por escopo, criado pela feature que o inaugura. Os que ainda não existem estão sem link.
 
 | Doc | Cobre | Núcleo do código | Nasce na feature |
 |---|---|---|---|
@@ -34,8 +34,8 @@ Um doc por escopo, criado pela feature que o inaugura. Ainda não há código, e
 | `dados.md` | tabelas, transações, saldo materializado | `backend/internal/*/store.go` | 02 |
 | `auth.md` | login, sessão, limite de tentativas | `backend/internal/auth/` | 03 |
 | `ui.md` | componentes, tokens, armadilhas de layout | `frontend/src/components/` | 04 |
-| `infra.md` | serverless.yml, CloudFront, CI/CD, deploy | `backend/serverless.yml`, `.github/workflows/` | 00 |
-| `testes.md` | convenções de teste e armadilhas | — | 00 |
+| [infra.md](infra.md) | serverless.yml, CloudFront, CI/CD, deploy | `backend/serverless.yml`, `.github/workflows/` | 00 |
+| [testes.md](testes.md) | convenções de teste e armadilhas | — | 00 |
 
 ## Gaps desta estrutura
 
