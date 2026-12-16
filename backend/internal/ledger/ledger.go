@@ -61,11 +61,11 @@ type MonthView struct {
 func (s *Service) Month(ctx context.Context, m domain.Month) (MonthView, error) {
 	st, err := s.load(ctx)
 	if err != nil {
-		return MonthView{}, err
+		return MonthView{}, fmt.Errorf("mês %s: %w", m, err)
 	}
 	balance, err := s.store.Balance(ctx)
 	if err != nil {
-		return MonthView{}, err
+		return MonthView{}, fmt.Errorf("mês %s: %w", m, err)
 	}
 	v := MonthView{Month: m, Today: st.today, Balance: balance}
 	for _, e := range domain.OccurrencesInMonth(st.expRec, st.expenses, m) {
@@ -89,7 +89,7 @@ func (s *Service) Month(ctx context.Context, m domain.Month) (MonthView, error) 
 func (s *Service) Bills(ctx context.Context, userID string, m domain.Month) ([]domain.Bill, error) {
 	st, err := s.load(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("contas a pagar: %w", err)
 	}
 	var views []domain.ExpenseView
 	for _, e := range domain.OccurrencesBetween(st.expRec, st.expenses, st.firstMonth(m), m) {
@@ -128,26 +128,25 @@ func (s *Service) Undo(ctx context.Context, expenseID string) (domain.ExpenseVie
 func (s *Service) act(ctx context.Context, expenseID string, do func(domain.ExpenseView, domain.Date) (domain.Transaction, error)) (domain.ExpenseView, error) {
 	st, err := s.load(ctx)
 	if err != nil {
-		return domain.ExpenseView{}, err
+		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
 	}
 	entry, version, err := st.find(expenseID)
 	if err != nil {
-		return domain.ExpenseView{}, err
+		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
 	}
 	if entry.IsGhost() {
-		ghostID := entry.ID
-		entry = domain.Materialize(entry, func() string { return "occ#" + ghostID })
+		entry = domain.Materialize(entry)
 	}
 	tx, err := do(domain.ViewExpense(entry, st.ledger, st.today), st.today)
 	if err != nil {
-		return domain.ExpenseView{}, err
+		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
 	}
 	err = s.store.Commit(ctx, store.Change{
 		Entries:      []store.EntryWrite{{Kind: store.KindExpense, Entry: entry, Version: version}},
 		Transactions: []domain.Transaction{tx},
 	})
 	if err != nil {
-		return domain.ExpenseView{}, err
+		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
 	}
 	return domain.ViewExpense(entry, domain.NewLedger(append(st.txs, tx)), st.today), nil
 }

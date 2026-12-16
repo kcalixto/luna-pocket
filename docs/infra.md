@@ -8,7 +8,7 @@
 |---|---|---|
 | Stack | `luna-dev` | `luna-prd` (ainda não criado) |
 | Site e API | `https://d2b6kp2r1vdm9m.cloudfront.net` (API em `/api`) | — |
-| Tabela | `luna-tb-main-dev` (seed via `go run ./cmd/seed -stage dev`) | — |
+| Tabela | `luna-tb-main-dev` (seed via `go run ./cmd/seed -stage dev -check`) | — |
 
 ## Mapa
 

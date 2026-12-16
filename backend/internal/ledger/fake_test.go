@@ -2,6 +2,7 @@ package ledger_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -99,6 +100,17 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	// o que o falso ainda não grava falha alto, em vez de sumir em silêncio
+	if len(c.Recurring) > 0 || len(c.Withdrawals) > 0 {
+		return errors.New("fakeStore: modelos e saques ainda não implementados")
+	}
+	seen := map[string]bool{}
+	for _, w := range c.Entries {
+		if seen[w.Entry.ID] {
+			return fmt.Errorf("%w: %s", store.ErrDuplicateKey, w.Entry.ID)
+		}
+		seen[w.Entry.ID] = true
+	}
 	for _, w := range c.Entries {
 		cur, ok := f.entries[string(w.Kind)+"|"+w.Entry.ID]
 		if (w.Version == 0 && ok) || (w.Version > 0 && cur.Version != w.Version) {

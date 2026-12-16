@@ -31,7 +31,7 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 
 ## Contrato com o store (feature 02)
 
-- **Fantasma nunca recebe transação.** Na primeira ação sobre uma fantasma (separar, editar "só esta"), o store grava `Materialize(e, uuid)`, que é uma registrada com ID próprio e o mesmo `recurring_id` + `occurrence_date`, e só então age sobre ela. `Reserve` numa fantasma devolve `ErrGhostNotMaterialized`. `Ghost` nunca é gravado.
+- **Fantasma nunca recebe transação.** Na primeira ação sobre uma fantasma (separar, editar "só esta", excluir "só esta"), ela é gravada como `Materialize(e)`: uma registrada com ID `OccurrenceID` = `occ#<recurring_id>@<data>`, o mesmo `recurring_id` + `occurrence_date`, criada (condição de não existir) na **mesma** escrita da ação. O ID é determinístico de propósito: duas materializações simultâneas batem na mesma chave. `Reserve` numa fantasma devolve `ErrGhostNotMaterialized`. `Ghost` nunca é gravado.
 - **Carga das registradas de um intervalo:** pela `Date` **ou** pela `OccurrenceDate` no intervalo, **incluindo as excluídas**. Uma ocorrência movida para outro mês, ou excluída, só suprime a fantasma original se for passada ao `OccurrencesBetween`. Isso pesa no desenho das chaves e índices.
 - `Composition` e `ReservedByUser` precisam de **todas** as despesas registradas, não só as do mês.
 - `BillsToPay` precisa das despesas dos meses anteriores ao mês atual, para as atrasadas (D3). Isso inclui as fantasmas desde o início de cada modelo: `OccurrencesBetween(início, mês atual)`.

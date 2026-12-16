@@ -10,14 +10,20 @@ import (
 	"github.com/kcalixto/luna-pocket/backend/internal/domain"
 )
 
-// A ocorrência fantasma é materializada com ID próprio antes de qualquer ação.
+// A ocorrência fantasma é materializada com ID determinístico
+// (occ#<recurring_id>@<data>) antes de qualquer ação: duas materializações
+// simultâneas da mesma ocorrência batem na mesma chave.
+func TestOccurrenceID(t *testing.T) {
+	assert.Equal(t, "occ#streaming@2026-12-18", domain.OccurrenceID("streaming", domain.MustDate("2026-12-18")))
+}
+
 func TestMaterializeGivesOwnIDAndReplacesGhost(t *testing.T) {
 	data := loadSeed(t)
 	ghost := byKey(t, expenseViews(data, data.Transactions, dec, dec), "streaming")
 	require.True(t, ghost.IsGhost())
 
-	reg := domain.Materialize(ghost.Entry, func() string { return "uuid-1" })
-	assert.Equal(t, "uuid-1", reg.ID)
+	reg := domain.Materialize(ghost.Entry)
+	assert.Equal(t, "occ#streaming@2026-12-18", reg.ID)
 	assert.False(t, reg.IsGhost())
 	assert.Equal(t, "streaming", reg.RecurringID)
 	assert.Equal(t, "2026-12-18", reg.OccurrenceDate.String())
@@ -28,7 +34,7 @@ func TestMaterializeGivesOwnIDAndReplacesGhost(t *testing.T) {
 	for _, e := range got {
 		if e.RecurringID == "streaming" {
 			n++
-			assert.Equal(t, "uuid-1", e.ID)
+			assert.Equal(t, "occ#streaming@2026-12-18", e.ID)
 		}
 	}
 	assert.Equal(t, 1, n)
@@ -49,20 +55,20 @@ func TestMaterializedReservedThenDeleted(t *testing.T) {
 		t.Run(string(scope), func(t *testing.T) {
 			data := loadSeed(t)
 			ghost := byKey(t, expenseViews(data, data.Transactions, dec, dec), "streaming")
-			reg := domain.Materialize(ghost.Entry, func() string { return "uuid-1" })
+			reg := domain.Materialize(ghost.Entry)
 			data.Expenses = append(data.Expenses, reg)
 
-			v := byKey(t, expenseViews(data, data.Transactions, dec, dec), "uuid-1")
+			v := byKey(t, expenseViews(data, data.Transactions, dec, dec), "occ#streaming@2026-12-18")
 			tx, err := domain.Reserve(v, "userA", 5590, today, seqIDs())
 			require.NoError(t, err)
 			data.Transactions = append(data.Transactions, tx)
 			base := domain.Balance(domain.NewLedger(data.Transactions))
 
 			vs := expenseViews(data, data.Transactions, dec, jan)
-			target := byKey(t, vs, "uuid-1")
-			plan, err := domain.PlanDeleteExpense(target, scope, recurringByID(t, data, "streaming"), vs, seqIDs())
+			target := byKey(t, vs, "occ#streaming@2026-12-18")
+			plan, err := domain.PlanDeleteExpense(target, scope, recurringByID(t, data, "streaming"), vs)
 			require.NoError(t, err)
-			assert.Contains(t, plan.DeleteIDs, "uuid-1")
+			assert.Contains(t, plan.DeleteIDs, "occ#streaming@2026-12-18")
 			assert.Nil(t, plan.Exception)
 
 			rev := domain.DeleteExpense(target, today, seqIDs())
@@ -76,7 +82,7 @@ func TestPlanDeleteNeverListsGhostIDs(t *testing.T) {
 	data := loadSeed(t)
 	vs := expenseViews(data, data.Transactions, dec, jan) // inclui a fantasma de janeiro
 	plan, err := domain.PlanDeleteExpense(byKey(t, vs, "streaming"), domain.ScopeThisAndFollowing,
-		recurringByID(t, data, "streaming"), vs, seqIDs())
+		recurringByID(t, data, "streaming"), vs)
 	require.NoError(t, err)
 	assert.Empty(t, plan.DeleteIDs)
 }
@@ -84,10 +90,10 @@ func TestPlanDeleteNeverListsGhostIDs(t *testing.T) {
 func TestPlanDeleteGhostOnlyThisExceptionIsRegistered(t *testing.T) {
 	data := loadSeed(t)
 	ghost := byKey(t, expenseViews(data, data.Transactions, dec, dec), "streaming")
-	plan, err := domain.PlanDeleteExpense(ghost, domain.ScopeOnlyThis, recurringByID(t, data, "streaming"), nil, seqIDs())
+	plan, err := domain.PlanDeleteExpense(ghost, domain.ScopeOnlyThis, recurringByID(t, data, "streaming"), nil)
 	require.NoError(t, err)
 	require.NotNil(t, plan.Exception)
-	assert.Equal(t, "novo-1", plan.Exception.ID)
+	assert.Equal(t, "occ#streaming@2026-12-18", plan.Exception.ID)
 	assert.False(t, plan.Exception.IsGhost())
 	assert.True(t, plan.Exception.Deleted)
 }
@@ -95,7 +101,7 @@ func TestPlanDeleteGhostOnlyThisExceptionIsRegistered(t *testing.T) {
 func TestPlanDeleteFixedWithoutTemplateFails(t *testing.T) {
 	data := loadSeed(t)
 	vs := expenseViews(data, data.Transactions, dec, dec)
-	_, err := domain.PlanDeleteExpense(byKey(t, vs, "internet"), domain.ScopeThisAndFollowing, nil, vs, seqIDs())
+	_, err := domain.PlanDeleteExpense(byKey(t, vs, "internet"), domain.ScopeThisAndFollowing, nil, vs)
 	assert.ErrorIs(t, err, domain.ErrMissingRecurring)
 }
 

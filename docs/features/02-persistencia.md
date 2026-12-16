@@ -34,7 +34,7 @@ Ao final, o seed do handoff está carregado em dev e a leitura real devolve os n
     - O estorno usa o ID `rev#<original>`.
     - Conflito vira `ErrConflict`.
 - **`cmd/seed`**: carrega o seed do handoff numa tabela de **dev** (recusa outro stage).
-  - `-reset` apaga tudo antes.
+  - Sempre apaga antes as partições do seed (usuários e categorias ficam).
   - `-check` lê pelo `ledger` e imprime os números de dezembro de 2026.
 
 ## Fora do escopo
@@ -76,7 +76,7 @@ Tabela `luna-tb-main-{stage}`, chave `pk` (S) + `sk` (S):
   - soma `+5590` no saldo, tudo numa transação só.
 - [ ] `ledger.Undo` grava `rev#<original>` com `attribute_not_exists`. Desfazer duas vezes em paralelo dá conflito, e não estorno em dobro.
 - [ ] O "hoje" é 16/12 em São Paulo até 23:59 local, mesmo quando já é 17/12 em UTC.
-- [ ] Em dev, `go run ./cmd/seed -stage dev -reset -check` imprime saldo `83740`, composição `115000 / 35000 / 3740` e o A pagar de userA `336590`.
+- [ ] Em dev, `go run ./cmd/seed -stage dev -check` imprime saldo `83740`, composição `115000 / 35000 / 3740` e o A pagar de userA `336590`.
 - [ ] `make -C backend test lint` verde.
 
 ## Plano de testes (TDD)
@@ -90,7 +90,7 @@ Tabela `luna-tb-main-{stage}`, chave `pk` (S) + `sk` (S):
 
 ## Verificação em dev
 ```sh
-go run ./cmd/seed -stage dev -reset -check   # com credenciais AWS locais
+go run ./cmd/seed -stage dev -check   # com credenciais AWS locais
 aws dynamodb get-item --region sa-east-1 --table-name luna-tb-main-dev \
   --key '{"pk":{"S":"BALANCE"},"sk":{"S":"current"}}'   # amount = 83740
 ```

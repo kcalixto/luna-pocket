@@ -9,7 +9,7 @@ Go numa única Lambda (`provided.al2023`, arm64), router Gin via `aws-lambda-go-
 ```
 backend/
   cmd/api/main.go        entrada: monta o engine Gin; Lambda quando em Lambda, HTTP local fora dela
-  cmd/seed/main.go       carrega o seed do handoff na tabela de dev (-reset, -check)
+  cmd/seed/main.go       carrega o seed do handoff na tabela de dev (-check)
   internal/
     httpapi/             engine Gin e registro das rotas (tudo sob /api)
     seed/                converte o seed.json do handoff para o modelo do domínio

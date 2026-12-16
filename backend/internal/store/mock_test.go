@@ -34,9 +34,3 @@ func (m *mockDB) BatchWriteItem(_ context.Context, in *dynamodb.BatchWriteItemIn
 	out, _ := args.Get(0).(*dynamodb.BatchWriteItemOutput)
 	return out, args.Error(1)
 }
-
-func (m *mockDB) Scan(_ context.Context, in *dynamodb.ScanInput, _ ...func(*dynamodb.Options)) (*dynamodb.ScanOutput, error) {
-	args := m.Called(in)
-	out, _ := args.Get(0).(*dynamodb.ScanOutput)
-	return out, args.Error(1)
-}

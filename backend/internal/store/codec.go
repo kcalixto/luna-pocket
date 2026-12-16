@@ -7,7 +7,8 @@ import (
 )
 
 // Itens da tabela: atributos em snake_case inglês (CLAUDE.md). Datas são
-// texto AAAA-MM-DD; data zero não é gravada.
+// texto AAAA-MM-DD; nos campos opcionais (occurrence_date, end_date) a data
+// zero não é gravada; nos obrigatórios vira "" e volta como zero.
 
 type entryItem struct {
 	PK                string `dynamodbav:"pk"`

@@ -11,11 +11,20 @@ func GhostID(recurringID string, occurrence Date) string {
 // IsGhost diz se o lançamento é uma ocorrência fantasma (não gravada).
 func (e Entry) IsGhost() bool { return e.Ghost }
 
+// OccurrenceID é o ID da ocorrência registrada que substitui a fantasma.
+// Determinístico de propósito: duas materializações simultâneas da mesma
+// ocorrência (separar e editar "só esta", por exemplo) batem na mesma chave
+// e uma delas recebe conflito (ADR 0005).
+func OccurrenceID(recurringID string, occurrence Date) string {
+	return "occ#" + GhostID(recurringID, occurrence)
+}
+
 // Materialize transforma uma fantasma em ocorrência registrada, com ID
-// próprio e o mesmo RecurringID + OccurrenceDate (que suprimem a fantasma).
-// O store grava a registrada ANTES de qualquer ação sobre ela.
-func Materialize(e Entry, newID IDFunc) Entry {
-	e.ID = newID()
+// OccurrenceID e o mesmo RecurringID + OccurrenceDate (que suprimem a
+// fantasma). O store grava a registrada (como item novo) na mesma escrita
+// da ação sobre ela.
+func Materialize(e Entry) Entry {
+	e.ID = OccurrenceID(e.RecurringID, e.OccurrenceDate)
 	e.Ghost = false
 	return e
 }

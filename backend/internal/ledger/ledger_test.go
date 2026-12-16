@@ -173,6 +173,37 @@ func TestUndoTwiceInParallelConflicts(t *testing.T) {
 	assert.Equal(t, int64(83740+240000), m.Balance)
 }
 
+// Duas separações da mesma fantasma ao mesmo tempo: as duas escritas criam
+// o item (versão 0), e só o ID determinístico occ#... faz uma delas falhar.
+func TestReserveGhostTwiceInParallelConflicts(t *testing.T) {
+	svc, f := setup(t)
+	ctx := context.Background()
+	f.gate = &sync.WaitGroup{}
+	f.gate.Add(2)
+
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	for i, user := range []string{"userA", "userB"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, errs[i] = svc.Reserve(ctx, "streaming@2026-12-18", user, 5590)
+		}()
+	}
+	wg.Wait()
+
+	failed := 0
+	for _, err := range errs {
+		if err != nil {
+			failed++
+			assert.ErrorIs(t, err, store.ErrConflict)
+		}
+	}
+	assert.Equal(t, 1, failed)
+	require.Len(t, f.commits, 1)
+	assert.Equal(t, 0, f.commits[0].Entries[0].Version)
+}
+
 func TestUndoLocksVersionAndUsesDeterministicReversalID(t *testing.T) {
 	svc, f := setup(t)
 	_, err := svc.Undo(context.Background(), "aluguel")

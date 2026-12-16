@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -106,11 +107,13 @@ func TestRecurringWithdrawalsAndTransactionsRoundTrip(t *testing.T) {
 
 	gotRec, err := s.Recurring(context.Background(), store.KindExpense)
 	require.NoError(t, err)
+	require.Len(t, gotRec, len(rec))
 	for i, v := range gotRec {
 		assert.Equal(t, rec[i].Recurring, v.Value)
 	}
 	gotWd, err := s.Withdrawals(context.Background())
 	require.NoError(t, err)
+	require.Len(t, gotWd, len(data.Withdrawals))
 	for i, v := range gotWd {
 		assert.Equal(t, data.Withdrawals[i], v.Value)
 	}
@@ -228,24 +231,73 @@ func TestLoadSeedWritesEverythingAndTheBalance(t *testing.T) {
 	assert.Equal(t, "83740", balance)
 }
 
-func TestResetDeletesEveryKeyAcrossPages(t *testing.T) {
+// Reset apaga só as partições que o seed grava (usuários e categorias, das
+// features 03 e 05, ficam), paginando cada uma.
+func TestResetDeletesOnlySeedPartitions(t *testing.T) {
 	k := func(pk, sk string) map[string]types.AttributeValue {
 		return map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: pk}, "sk": &types.AttributeValueMemberS{Value: sk}}
 	}
 	db := &mockDB{}
-	db.On("Scan", mock.MatchedBy(func(in *dynamodb.ScanInput) bool { return in.ExclusiveStartKey == nil })).
-		Return(&dynamodb.ScanOutput{Items: []map[string]types.AttributeValue{k("TX", "a")}, LastEvaluatedKey: k("TX", "a")}, nil).Once()
-	db.On("Scan", mock.MatchedBy(func(in *dynamodb.ScanInput) bool { return in.ExclusiveStartKey != nil })).
-		Return(&dynamodb.ScanOutput{Items: []map[string]types.AttributeValue{k("BALANCE", "current")}}, nil).Once()
+	// TX vem em duas páginas; as demais vazias, menos BALANCE
+	queryReturns(db, "TX", []map[string]types.AttributeValue{k("TX", "a"), k("TX", "b")})
+	db.On("Query", mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
+		return in.ExpressionAttributeValues[":pk"].(*types.AttributeValueMemberS).Value == "BALANCE"
+	})).Return(&dynamodb.QueryOutput{Items: []map[string]types.AttributeValue{k("BALANCE", "current")}}, nil).Once()
+	for _, pk := range []string{"EXPENSE", "INCOME", "RECURRING#EXPENSE", "RECURRING#INCOME", "WITHDRAWAL"} {
+		db.On("Query", mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
+			return in.ExpressionAttributeValues[":pk"].(*types.AttributeValueMemberS).Value == pk
+		})).Return(&dynamodb.QueryOutput{}, nil).Once()
+	}
 	var deleted []string
 	db.On("BatchWriteItem", mock.Anything).Run(func(a mock.Arguments) {
 		for _, w := range a.Get(0).(*dynamodb.BatchWriteItemInput).RequestItems[table] {
-			deleted = append(deleted, w.DeleteRequest.Key["pk"].(*types.AttributeValueMemberS).Value)
+			deleted = append(deleted, w.DeleteRequest.Key["pk"].(*types.AttributeValueMemberS).Value+"/"+
+				w.DeleteRequest.Key["sk"].(*types.AttributeValueMemberS).Value)
 		}
 	}).Return(&dynamodb.BatchWriteItemOutput{}, nil)
 
 	require.NoError(t, store.New(db, table).Reset(context.Background()))
-	assert.Equal(t, []string{"TX", "BALANCE"}, deleted)
+	db.AssertExpectations(t)
+	assert.ElementsMatch(t, []string{"TX/a", "TX/b", "BALANCE/current"}, deleted)
+}
+
+func TestCommitRetriesTransactionConflict(t *testing.T) {
+	conflict := &types.TransactionCanceledException{
+		CancellationReasons: []types.CancellationReason{{Code: aws.String("None")}, {Code: aws.String("TransactionConflict")}},
+	}
+	change := store.Change{Transactions: []domain.Transaction{{ID: "t", Delta: 1}}}
+
+	// disputa passageira no item de saldo: refaz e grava
+	db := &mockDB{}
+	db.On("TransactWriteItems", mock.Anything).Return(nil, conflict).Once()
+	db.On("TransactWriteItems", mock.Anything).Return(&dynamodb.TransactWriteItemsOutput{}, nil).Once()
+	require.NoError(t, store.New(db, table).Commit(context.Background(), change))
+	db.AssertExpectations(t)
+
+	// disputa que não passa: desiste com ErrConflict
+	db2 := &mockDB{}
+	db2.On("TransactWriteItems", mock.Anything).Return(nil, conflict).Times(3)
+	assert.ErrorIs(t, store.New(db2, table).Commit(context.Background(), change), store.ErrConflict)
+	db2.AssertExpectations(t)
+}
+
+func TestCommitGuards(t *testing.T) {
+	db := &mockDB{} // nenhuma chamada esperada: as guardas barram antes da AWS
+	s := store.New(db, table)
+	d := domain.MustDate("2026-12-01")
+
+	many := make([]domain.Transaction, 100) // + saldo = 101
+	for i := range many {
+		many[i] = domain.Transaction{ID: fmt.Sprintf("t%d", i), Delta: 1, Date: d}
+	}
+	assert.ErrorIs(t, s.Commit(context.Background(), store.Change{Transactions: many}), store.ErrTooManyItems)
+
+	dup := store.Change{Entries: []store.EntryWrite{
+		{Kind: store.KindExpense, Entry: domain.Entry{ID: "luz", Date: d}},
+		{Kind: store.KindExpense, Entry: domain.Entry{ID: "luz", Date: d}, Version: 1},
+	}}
+	assert.ErrorIs(t, s.Commit(context.Background(), dup), store.ErrDuplicateKey)
+	db.AssertNotCalled(t, "TransactWriteItems", mock.Anything)
 }
 
 func TestBatchRetriesUnprocessedItems(t *testing.T) {

@@ -70,7 +70,7 @@ func TestDeleteOnlyThisGhostKeepsTheRest(t *testing.T) {
 	data := loadSeed(t)
 	streaming := byKey(t, expenseViews(data, data.Transactions, dec, dec), "streaming")
 
-	plan, err := domain.PlanDeleteExpense(streaming, domain.ScopeOnlyThis, recurringByID(t, data, "streaming"), nil, seqIDs())
+	plan, err := domain.PlanDeleteExpense(streaming, domain.ScopeOnlyThis, recurringByID(t, data, "streaming"), nil)
 	require.NoError(t, err)
 	require.NotNil(t, plan.Exception)
 	assert.True(t, plan.Exception.Deleted)
@@ -83,7 +83,7 @@ func TestDeleteThisAndFollowingClosesTheTemplate(t *testing.T) {
 	data := loadSeed(t)
 	streaming := byKey(t, expenseViews(data, data.Transactions, dec, dec), "streaming")
 
-	plan, err := domain.PlanDeleteExpense(streaming, domain.ScopeThisAndFollowing, recurringByID(t, data, "streaming"), nil, seqIDs())
+	plan, err := domain.PlanDeleteExpense(streaming, domain.ScopeThisAndFollowing, recurringByID(t, data, "streaming"), nil)
 	require.NoError(t, err)
 	require.NotNil(t, plan.Close)
 	assert.Equal(t, "2026-12-17", plan.Close.EndDate.String())
@@ -106,7 +106,7 @@ func TestDeleteThisAndFollowingKeepsReservedAndPaid(t *testing.T) {
 	vs := expenseViews(data, data.Transactions, dec, domain.MustMonth("2027-02"))
 
 	plan, err := domain.PlanDeleteExpense(byKey(t, vs, "streaming"), domain.ScopeThisAndFollowing,
-		recurringByID(t, data, "streaming"), vs, seqIDs())
+		recurringByID(t, data, "streaming"), vs)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"s-jan"}, plan.DeleteIDs) // s-fev está separada: fica
 }
@@ -114,7 +114,7 @@ func TestDeleteThisAndFollowingKeepsReservedAndPaid(t *testing.T) {
 func TestDeleteRegisteredOnlyThis(t *testing.T) {
 	data := loadSeed(t)
 	aluguel := byKey(t, expenseViews(data, data.Transactions, dec, dec), "aluguel")
-	plan, err := domain.PlanDeleteExpense(aluguel, domain.ScopeOnlyThis, recurringByID(t, data, "aluguel"), nil, seqIDs())
+	plan, err := domain.PlanDeleteExpense(aluguel, domain.ScopeOnlyThis, recurringByID(t, data, "aluguel"), nil)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"aluguel"}, plan.DeleteIDs)
 	assert.Nil(t, plan.Exception)
@@ -124,7 +124,7 @@ func TestDeleteRegisteredOnlyThis(t *testing.T) {
 func TestDeleteInstallmentsThisAndFollowing(t *testing.T) {
 	data := loadSeed(t)
 	vs := expenseViews(data, data.Transactions, dec, jan)
-	plan, err := domain.PlanDeleteExpense(byKey(t, vs, "sofa"), domain.ScopeThisAndFollowing, nil, vs, seqIDs())
+	plan, err := domain.PlanDeleteExpense(byKey(t, vs, "sofa"), domain.ScopeThisAndFollowing, nil, vs)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"sofa", "sofa-4"}, plan.DeleteIDs)
 
@@ -133,7 +133,7 @@ func TestDeleteInstallmentsThisAndFollowing(t *testing.T) {
 		ID: "tx-sofa-4", Kind: domain.KindReservation, Delta: 45000, Date: today, UserID: "userA", ExpenseID: "sofa-4",
 	})
 	vs = expenseViews(data, data.Transactions, dec, jan)
-	plan, err = domain.PlanDeleteExpense(byKey(t, vs, "sofa"), domain.ScopeThisAndFollowing, nil, vs, seqIDs())
+	plan, err = domain.PlanDeleteExpense(byKey(t, vs, "sofa"), domain.ScopeThisAndFollowing, nil, vs)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"sofa"}, plan.DeleteIDs)
 }
@@ -141,7 +141,7 @@ func TestDeleteInstallmentsThisAndFollowing(t *testing.T) {
 func TestDeleteSingleIgnoresScope(t *testing.T) {
 	data := loadSeed(t)
 	vs := expenseViews(data, data.Transactions, dec, dec)
-	plan, err := domain.PlanDeleteExpense(byKey(t, vs, "luz"), domain.ScopeThisAndFollowing, nil, vs, seqIDs())
+	plan, err := domain.PlanDeleteExpense(byKey(t, vs, "luz"), domain.ScopeThisAndFollowing, nil, vs)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"luz"}, plan.DeleteIDs)
 }

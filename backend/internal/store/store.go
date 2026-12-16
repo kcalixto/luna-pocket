@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
@@ -24,12 +25,24 @@ type DynamoAPI interface {
 	GetItem(ctx context.Context, in *dynamodb.GetItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
 	TransactWriteItems(ctx context.Context, in *dynamodb.TransactWriteItemsInput, opts ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error)
 	BatchWriteItem(ctx context.Context, in *dynamodb.BatchWriteItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.BatchWriteItemOutput, error)
-	Scan(ctx context.Context, in *dynamodb.ScanInput, opts ...func(*dynamodb.Options)) (*dynamodb.ScanOutput, error)
 }
 
 // ErrConflict indica que uma condição da escrita falhou (alguém gravou antes). Quem
 // chamou relê e decide; nada foi gravado.
 var ErrConflict = errors.New("conflito de escrita: o dado mudou, recarregue")
+
+// ErrTooManyItems indica uma Change acima do limite de 100 itens da
+// TransactWriteItems (com o item de saldo).
+var ErrTooManyItems = errors.New("escrita com itens demais para uma transação")
+
+// ErrDuplicateKey indica uma Change que grava o mesmo item duas vezes (a
+// TransactWriteItems recusa).
+var ErrDuplicateKey = errors.New("escrita com o mesmo item duas vezes")
+
+const (
+	maxTransactItems = 100
+	commitAttempts   = 3
+)
 
 // Kind separa despesa de receita (lançamentos e modelos).
 type Kind string
@@ -244,17 +257,70 @@ func (s *Store) Commit(ctx context.Context, c Change) error {
 	if len(items) == 0 {
 		return nil
 	}
-	_, err := s.db.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: items})
-	var canceled *types.TransactionCanceledException
-	if errors.As(err, &canceled) {
-		for _, r := range canceled.CancellationReasons {
-			if aws.ToString(r.Code) == "ConditionalCheckFailed" {
-				return fmt.Errorf("%w: %w", ErrConflict, err)
+	if len(items) > maxTransactItems {
+		return fmt.Errorf("%w: %d", ErrTooManyItems, len(items))
+	}
+	if err := uniqueKeys(items); err != nil {
+		return err
+	}
+	in := &dynamodb.TransactWriteItemsInput{TransactItems: items}
+	var err error
+	for attempt := 1; attempt <= commitAttempts; attempt++ {
+		_, err = s.db.TransactWriteItems(ctx, in)
+		switch cancelReason(err) {
+		case "":
+			if err != nil {
+				return fmt.Errorf("gravando: %w", err)
 			}
+			return nil
+		case "ConditionalCheckFailed":
+			return fmt.Errorf("%w: %w", ErrConflict, err)
+		case "TransactionConflict":
+			// outra escrita disputou o mesmo item (quase sempre o saldo):
+			// nada foi gravado, então refazer é seguro
+			if attempt < commitAttempts {
+				time.Sleep(time.Duration(attempt) * 20 * time.Millisecond)
+			}
+		default:
+			return fmt.Errorf("gravando: %w", err)
 		}
 	}
-	if err != nil {
-		return fmt.Errorf("gravando: %w", err)
+	return fmt.Errorf("%w: %w", ErrConflict, err)
+}
+
+// cancelReason devolve o motivo que importa de uma transação cancelada
+// (condição tem prioridade sobre disputa), ou "" se não foi cancelamento.
+func cancelReason(err error) string {
+	var canceled *types.TransactionCanceledException
+	if !errors.As(err, &canceled) {
+		return ""
+	}
+	reason := "Canceled"
+	for _, r := range canceled.CancellationReasons {
+		switch aws.ToString(r.Code) {
+		case "ConditionalCheckFailed":
+			return "ConditionalCheckFailed"
+		case "TransactionConflict":
+			reason = "TransactionConflict"
+		}
+	}
+	return reason
+}
+
+func uniqueKeys(items []types.TransactWriteItem) error {
+	seen := map[string]bool{}
+	for _, it := range items {
+		var k map[string]types.AttributeValue
+		if it.Put != nil {
+			k = it.Put.Item
+		} else if it.Update != nil {
+			k = it.Update.Key
+		}
+		id := k["pk"].(*types.AttributeValueMemberS).Value + "|" + k["sk"].(*types.AttributeValueMemberS).Value
+		if seen[id] {
+			return fmt.Errorf("%w: %s", ErrDuplicateKey, id)
+		}
+		seen[id] = true
 	}
 	return nil
 }
@@ -270,12 +336,20 @@ func (s *Store) put(item map[string]types.AttributeValue, version int) types.Tra
 }
 
 func (s *Store) query(ctx context.Context, pk string) ([]map[string]types.AttributeValue, error) {
+	return s.queryProjected(ctx, pk, "")
+}
+
+// queryProjected lê a partição inteira; projection "" traz o item todo.
+func (s *Store) queryProjected(ctx context.Context, pk, projection string) ([]map[string]types.AttributeValue, error) {
 	var out []map[string]types.AttributeValue
 	in := &dynamodb.QueryInput{
 		TableName:                 aws.String(s.table),
 		KeyConditionExpression:    aws.String("pk = :pk"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{":pk": &types.AttributeValueMemberS{Value: pk}},
 		ConsistentRead:            aws.Bool(true),
+	}
+	if projection != "" {
+		in.ProjectionExpression = aws.String(projection)
 	}
 	for {
 		page, err := s.db.Query(ctx, in)

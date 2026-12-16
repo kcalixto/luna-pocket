@@ -1,7 +1,9 @@
 // Comando seed carrega o seed.json do handoff na tabela de DEV e confere os
-// números lendo de volta pelo ledger. Recusa qualquer outro stage.
+// números lendo de volta pelo ledger. Recusa qualquer outro stage. Sempre
+// apaga antes as partições do seed: carregar por cima de transações antigas
+// deixaria o saldo materializado diferente da soma delas.
 //
-//	go run ./cmd/seed -stage dev -reset -check
+//	go run ./cmd/seed -stage dev -check
 package main
 
 import (
@@ -40,7 +42,6 @@ func main() {
 func run() error {
 	stage := flag.String("stage", "", "stage de destino (só dev)")
 	file := flag.String("file", "../docs/handoff/mock/seed.json", "caminho do seed.json")
-	reset := flag.Bool("reset", false, "apaga a tabela antes de carregar")
 	check := flag.Bool("check", false, "lê de volta e imprime os números de aceite")
 	flag.Parse()
 
@@ -59,10 +60,8 @@ func run() error {
 	}
 	s := store.New(dynamodb.NewFromConfig(cfg), table)
 
-	if *reset {
-		if err := s.Reset(ctx); err != nil {
-			return err
-		}
+	if err := s.Reset(ctx); err != nil {
+		return err
 	}
 	if err := s.LoadSeed(ctx, data); err != nil {
 		return err

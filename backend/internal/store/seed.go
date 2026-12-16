@@ -49,22 +49,25 @@ func (s *Store) LoadSeed(ctx context.Context, d seed.Data) error {
 	return s.batch(ctx, reqs)
 }
 
-// Reset apaga todos os itens da tabela. Só para dev (o cmd/seed confere).
+// seedPartitions são as partições que o LoadSeed grava (e o Reset apaga).
+var seedPartitions = []string{
+	string(KindExpense), string(KindIncome), recurringPK(KindExpense), recurringPK(KindIncome),
+	pkWithdrawal, pkTx, pkBalance,
+}
+
+// Reset apaga as partições do seed (lançamentos, modelos, saques,
+// transações e saldo). Usuários e categorias ficam. Só para dev (o cmd/seed
+// confere o stage).
 func (s *Store) Reset(ctx context.Context) error {
 	var reqs []types.WriteRequest
-	in := &dynamodb.ScanInput{TableName: &s.table, ProjectionExpression: strPtr("pk, sk")}
-	for {
-		page, err := s.db.Scan(ctx, in)
+	for _, pk := range seedPartitions {
+		keys, err := s.queryProjected(ctx, pk, "pk, sk")
 		if err != nil {
 			return fmt.Errorf("listando para apagar: %w", err)
 		}
-		for _, it := range page.Items {
-			reqs = append(reqs, types.WriteRequest{DeleteRequest: &types.DeleteRequest{Key: it}})
+		for _, k := range keys {
+			reqs = append(reqs, types.WriteRequest{DeleteRequest: &types.DeleteRequest{Key: k}})
 		}
-		if len(page.LastEvaluatedKey) == 0 {
-			break
-		}
-		in.ExclusiveStartKey = page.LastEvaluatedKey
 	}
 	return s.batch(ctx, reqs)
 }
@@ -90,5 +93,3 @@ func (s *Store) batch(ctx context.Context, reqs []types.WriteRequest) error {
 	}
 	return nil
 }
-
-func strPtr(s string) *string { return &s }
