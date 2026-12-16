@@ -8,13 +8,13 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 
 | Peça | Onde | Nota |
 |---|---|---|
-| Datas civis | [`date.go:15`](../backend/internal/domain/date.go) | `Date` (AAAA-MM-DD) e `Month` (AAAA-MM). `Month.Day` ajusta o dia 31 ao último dia do mês ([`date.go:118`](../backend/internal/domain/date.go)) |
+| Datas civis | [`date.go:15`](../backend/internal/domain/date.go) | `Date` (AAAA-MM-DD) e `Month` (AAAA-MM). `Month.Day` ajusta o dia 31 ao último dia do mês ([`date.go:122`](../backend/internal/domain/date.go)) |
 | Modelo | [`model.go:37`](../backend/internal/domain/model.go) | `Entry` serve para despesa e receita; `Recurring` é o modelo fixo; `Withdrawal` é o saque |
 | Transações | [`transactions.go:18`](../backend/internal/domain/transactions.go) | `Delta` já tem sinal; o `Ledger` sabe o que está ativo ([`transactions.go:47`](../backend/internal/domain/transactions.go)) |
 | Lista limpa | [`expense.go:34`](../backend/internal/domain/expense.go) | `ViewExpense`: estado, atrasada, pessoa efetiva, valor efetivo |
 | Saque | [`withdrawal.go:12`](../backend/internal/domain/withdrawal.go) | restituído, falta, pendente |
 | Saldo | [`balance.go:6`](../backend/internal/domain/balance.go) | `Balance`, `BalanceAt` (D1), `Composition`, `ReservedByUser` |
-| Recorrência | [`recurrence.go:27`](../backend/internal/domain/recurrence.go) | `OccurrencesBetween` junta fantasmas e registradas |
+| Recorrência | [`recurrence.go:34`](../backend/internal/domain/recurrence.go) | `OccurrencesBetween` junta fantasmas e registradas |
 | Contas a pagar | [`bills.go:20`](../backend/internal/domain/bills.go) | ordem e D3 |
 | Ações | [`actions.go:12`](../backend/internal/domain/actions.go) | `Reserve`, `Pay`, `Undo`, `DeleteExpense`, `Withdraw`, `Repay` devolvem transações novas |
 | Alcance | [`scope.go:32`](../backend/internal/domain/scope.go) | `PlanDeleteExpense`, `SplitRecurring`, `FollowingInstallments` |
