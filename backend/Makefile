@@ -1,5 +1,5 @@
 # Comandos usados pelo CI (.github/workflows/deploy.yml) e à mão.
-#   make test    go test ./...
+#   make test    go test -race ./...
 #   make lint    golangci-lint (versão fixa, compilada com o Go local)
 #   make build   bin/bootstrap.zip para a Lambda (linux/arm64)
 #   make run     servidor HTTP local em :8080
