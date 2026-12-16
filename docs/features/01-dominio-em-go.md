@@ -3,9 +3,11 @@
 > Status: em andamento (aprovada pelo dono em 2026-12-16) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
- o pacote `backend/internal/domain` calcula tudo o que é derivado e gera as transações das ações. Os números do oráculo devem bater com o `seed.json`.
+O pacote `backend/internal/domain` calcula tudo o que é derivado e gera as transações das ações. Os números do oráculo devem bater com o `seed.json`.
 
-**Escopo**, em Go puro, nomes em inglês conforme o glossário do `CLAUDE.md`:
+## Escopo
+Em Go puro, nomes em inglês conforme o glossário do `CLAUDE.md`.
+
 - **Datas** (`date.go`)
   - tipo de data civil `AAAA-MM-DD` e `Month` `AAAA-MM`, com parse, comparação e "dia ajustado".
   - O "hoje" sempre chega como parâmetro.
@@ -57,7 +59,9 @@
 - Calculadora: front, feature 15.
 - Edição de campos: o domínio só fornece o `SplitRecurring`; a tela é a feature 09.
 
-**Critérios de aceite** (números do `seed.json`, hoje = 2026-12-16, mês 2026-12):
+## Critérios de aceite
+Números do `seed.json`, hoje = 2026-12-16, mês 2026-12.
+
 - [ ] Saldo `83740`; composição `115000 / 35000 / 3740`, que somam o saldo.
 - [ ] Estados:
   - luz `pending`, gás `reserved`, aluguel `paid`;
