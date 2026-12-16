@@ -1,6 +1,6 @@
 # 01 · Domínio em Go
 
-> Status: em andamento (aprovada pelo dono em 2026-12-16) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita (aprovada pelo dono em 2026-12-16; CI verde no run 49883698964) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 O pacote `backend/internal/domain` calcula tudo o que é derivado e gera as transações das ações. Os números do oráculo devem bater com o `seed.json`.
@@ -62,14 +62,14 @@ Em Go puro, nomes em inglês conforme o glossário do `CLAUDE.md`.
 ## Critérios de aceite
 Números do `seed.json`, hoje = 2026-12-16, mês 2026-12.
 
-- [ ] Saldo `83740`; composição `115000 / 35000 / 3740`, que somam o saldo.
-- [ ] Estados:
+- [x] Saldo `83740`; composição `115000 / 35000 / 3740`, que somam o saldo.
+- [x] Estados:
   - luz `pending`, gás `reserved`, aluguel `paid`;
   - luz e gás atrasadas, streaming e aluguel não;
   - gás com pessoa efetiva userA, água userB.
-- [ ] Contas a pagar: userA `luz, gas, sofa, streaming, internet, farmacia`; userB `agua, pet, mercado, presente`.
-- [ ] Separado por pessoa: userA `25000`, userB `90000`.
-- [ ] Ações:
+- [x] Contas a pagar: userA `luz, gas, sofa, streaming, internet, farmacia`; userB `agua, pet, mercado, presente`.
+- [x] Separado por pessoa: userA `25000`, userB `90000`.
+- [x] Ações:
   - separar a Luz por 21000 → saldo +21000;
   - pagar a Internet por 11500 → saldo −11500 e sobras +500;
   - pagar além do separado é aceito;
@@ -77,17 +77,17 @@ Números do `seed.json`, hoje = 2026-12-16, mês 2026-12.
   - desfazer pendente e pagar pendente dão erro;
   - restituir 2500 da Farmácia → falta 2500 e saldo +2500;
   - restituir 6000 dá erro.
-- [ ] Parcelas: `450000/10` → dez de `45000`; `10000/3` → `3333, 3333, 3334`.
-- [ ] Alcance:
+- [x] Parcelas: `450000/10` → dez de `45000`; `10000/3` → `3333, 3333, 3334`.
+- [x] Alcance:
   - excluir "só esta" do Streaming mantém janeiro;
   - "esta e as próximas" remove dezembro e janeiro;
   - excluir o Aluguel (pago) não muda o saldo.
-- [ ] Recorrência:
+- [x] Recorrência:
   - uma fixa no dia 31 gera 28/02 (ou 29 em ano bissexto) e 30/04;
   - o modelo encerrado não gera depois do `end_date`;
   - fantasma e registrada da mesma ocorrência aparecem uma vez só.
-- [ ] Coerência com o oráculo: um helper **de teste** que soma a lista limpa reproduz a Home de userA (`336590 / 650000`, rodapé `25000 / 71590 / 240000`), a de userB (`176400 / 600000`), os totais da Gestão e o gráfico de despesas. Isso prova que a lista entrega o que o front vai somar.
-- [ ] `make -C backend test lint` verde; `internal/domain` não importa AWS nem HTTP.
+- [x] Coerência com o oráculo: um helper **de teste** que soma a lista limpa reproduz a Home de userA (`336590 / 650000`, rodapé `25000 / 71590 / 240000`), a de userB (`176400 / 600000`), os totais da Gestão e o gráfico de despesas. Isso prova que a lista entrega o que o front vai somar.
+- [x] `make -C backend test lint` verde; `internal/domain` não importa AWS nem HTTP.
 
 ## Plano de testes (TDD, cada um nasce RED)
 
