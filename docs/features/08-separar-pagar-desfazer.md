@@ -1,6 +1,6 @@
 # 08 · Separar, pagar e desfazer
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Na Home, separar o dinheiro de uma conta (é o pagamento de fato), pagar o que foi separado e desfazer um passo por vez, vendo antes o efeito no saldo. O toque na linha abre o **Detalhe** da despesa, com o passo a passo do ciclo.
@@ -134,23 +134,23 @@ Na Home, separar o dinheiro de uma conta (é o pagamento de fato), pagar o que f
   - Sem o saldo (falha no `GET /api/balance`), a prévia some e a ação continua possível.
 
 ## Critérios de aceite
-- [ ] Domínio: separar ou pagar acima de R$ 10.000.000,00 → `ErrInvalidAmount`; `PlanExpense` grava o `today` em `created_at` na única e nas parcelas, e não no modelo da fixa.
-- [ ] Ledger, sobre o seed (hoje = 16/12/2026):
+- [x] Domínio: separar ou pagar acima de R$ 10.000.000,00 → `ErrInvalidAmount`; `PlanExpense` grava o `today` em `created_at` na única e nas parcelas, e não no modelo da fixa.
+- [x] Ledger, sobre o seed (hoje = 16/12/2026):
   - separar a Luz por R$ 210,00 leva o saldo de R$ 837,40 a R$ 1.047,40;
   - desfazer volta a R$ 837,40;
   - pagar a Internet por R$ 115,00 (separada por R$ 120,00) deixa R$ 5,00 de sobra;
   - pagar mais que o separado é aceito;
   - desfazer: paga → separada → pendente, e pendente dá `ErrNothingToUndo`;
   - separar com `user_id` fora dos dois → erro e nada gravado.
-- [ ] O Gás (responsável UserB, separado por UserA) pode ser pago com a sessão de UserA.
-- [ ] HTTP:
+- [x] O Gás (responsável UserB, separado por UserA) pode ser pago com a sessão de UserA.
+- [x] HTTP:
   - as três ações devolvem `200 {expense}` com `status`, `effective_user_id`, `reservation` e `payment` certos;
   - separar uma fantasma devolve o `id` `occ#...`;
   - cada erro do contrato sai com o código e o `error` certos;
   - `GET /api/balance` devolve o saldo;
   - sem sessão, as quatro rotas → 401.
-- [ ] A lista e as ações trazem `created_at` quando a despesa tem.
-- [ ] Front:
+- [x] A lista e as ações trazem `created_at` quando a despesa tem.
+- [x] Front:
   - a linha mostra **Separar** na pendente e **Pagar** na separada;
   - separar pela pílula manda `{amount, user_id}`, fecha a folha e recarrega a lista;
   - a prévia do Separar: R$ 837,40 → R$ 1.047,40 para a Luz;
@@ -160,7 +160,7 @@ Na Home, separar o dinheiro de uma conta (é o pagamento de fato), pagar o que f
   - o Detalhe mostra o passo a passo, os chips e o botão certo em cada estado;
   - "Desfazer separação" volta a pendente com o Detalhe aberto;
   - os erros aparecem na folha.
-- [ ] `make test lint` e os testes, check, lint e build do front verdes.
+- [x] `make test lint` e os testes, check, lint e build do front verdes.
 
 ## Plano de testes (TDD)
 1. Go `internal/domain`:
@@ -187,6 +187,32 @@ Na Home, separar o dinheiro de uma conta (é o pagamento de fato), pagar o que f
   - abre o Detalhe e desfaz;
   - separa e paga outra conta pelo Detalhe, e desfaz o pagamento.
 - `aws dynamodb get-item` do `BALANCE` confere que o saldo voltou ao valor de antes.
+
+### Resultado (2026-12-17)
+- CI `5e1a9ef` verde (test + deploy).
+- Sem cookie: `POST /api/expenses/reserve`, `/pay`, `/undo` e `GET /api/balance` → 401; `/api/health` e `/` → 200.
+- O bundle de dev (`assets/index-CV3A10cZ.js`) tem "Separar dinheiro", "Pagar conta", "Quem está separando" e "Desfazer separação".
+- `BALANCE` de dev = 83740 (R$ 837,40, o do seed): ninguém agiu ainda.
+- Prévia local com a API simulada (Chrome, 375 px):
+  - pílula Separar na Luz: prévia R$ 837,40 → R$ 1.047,40, calculadora empilhada e o voltar fechando só ela;
+  - depois de confirmar, a Luz vira "Separada" com Pagar;
+  - no Detalhe: pagar (a Luz sai da lista por trás, o Detalhe fica com "Desfazer pagamento"), desfazer e o voltar fechando o Detalhe sem sair do app;
+  - Streaming (fixa): separar grava `occ#…`, e o desfazer pelo Detalhe usa o ID novo.
+- **Falta o dono**: o roteiro de Verificação em dev no celular e o `get-item` do `BALANCE` voltando a 83740.
+
+### Revisão (code-reviewer)
+Sem regra violada. Corrigido:
+- 409/404 numa folha agora recarrega a lista (antes, "feche e abra de novo" reabria a despesa velha);
+- agir pelo ID de fantasma que o outro já gravou acha a ocorrência gravada e responde com o estado dela (`409 not_pending`), não "não existe mais";
+- Cancelar fica desabilitado enquanto envia, e a resposta atrasada de uma folha não fecha outra aberta no meio;
+- depois de agir pelo Detalhe, o foco vai para o passo a passo (o botão tocado some);
+- o Detalhe guarda a categoria de quando abriu (uma recarga que falha não a apaga);
+- o front não repete mais o "paga não atrasa" (vem pronto no `overdue`);
+- nome longo corta com reticências em vez de alargar a folha.
+
+Aceito:
+- a lista antiga continua tocável durante a recarga (um 2º toque dá 409 e recarrega);
+- o stub do handler usa o domínio para montar as respostas (o critério do `occ#` vale de verdade no `ledger_test.go`).
 
 ## Perguntas em aberto (seguindo a recomendação; o dono pode trocar os textos)
 - Textos não desenhados:
