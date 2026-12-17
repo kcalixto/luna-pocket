@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from './client'
+import { apiGet, apiPost, apiSend } from './client'
 
 export type User = { id: string; name: string; color: string }
 
@@ -54,4 +54,22 @@ export async function logout(): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+export type DadosPerfil = { name: string; color: string }
+
+// invalid_color não tem tela: a interface só oferece as cores da paleta
+export type ResultadoPerfil = { ok: true; user: User } | { ok: false; erro: 'invalid_name' | 'name_taken' | 'falha' }
+
+// Grava nome e cor de quem está logado (a rota não recebe id).
+export async function salvarPerfil(dados: DadosPerfil): Promise<ResultadoPerfil> {
+  try {
+    const res = await apiSend('PUT', '/me', dados)
+    const body = (await res.json().catch(() => ({}))) as { user?: User; error?: string }
+    if (res.ok && body.user) return { ok: true, user: body.user }
+    if (body.error === 'invalid_name' || body.error === 'name_taken') return { ok: false, erro: body.error }
+  } catch {
+    // sem conexão
+  }
+  return { ok: false, erro: 'falha' }
 }

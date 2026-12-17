@@ -148,6 +148,28 @@ describe('App: casca', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/logout', expect.objectContaining({ method: 'POST' }))
   })
 
+  it('salvar o perfil em Ajustes muda o avatar na Gestão sem recarregar', async () => {
+    const lua = { id: 'userA', name: 'Lua', color: '#5FD4C4' }
+    const fetchMock = mockApi({
+      'GET /api/categories': () => json(200, []),
+      'GET /api/me': () => json(200, meA),
+      'PUT /api/me': () => json(200, { user: lua }),
+    })
+    abrir('/ajustes')
+    const user = userEvent.setup()
+    const nome = await screen.findByLabelText('Nome')
+    await user.clear(nome)
+    await user.type(nome, 'Lua')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Salvar' })).not.toBeInTheDocument())
+
+    await user.click(within(abas()).getByRole('link', { name: 'Gestão' }))
+    expect(screen.getByRole('img', { name: 'Lua' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'UserB' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'UserA' })).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([url, init]) => url === '/api/me' && !init?.method)).toHaveLength(1) // sem recarregar
+  })
+
   it('avisa quando não deu para sair e continua dentro', async () => {
     mockApi({
       'GET /api/categories': () => json(200, []),

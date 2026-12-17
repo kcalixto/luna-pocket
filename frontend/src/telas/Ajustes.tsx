@@ -1,14 +1,15 @@
 import { LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { logout } from '../api/auth'
+import { logout, type Me, type User } from '../api/auth'
 import BarraSuperior from '../componentes/BarraSuperior'
 import Categorias from './ajustes/Categorias'
+import Perfil from './ajustes/Perfil'
 
-type Props = { onSair: () => void }
+type Props = { me: Me; onPerfilSalvo: (u: User) => void; onSair: () => void }
 
-// Categorias e Sair. O perfil chega na 06.
-export default function Ajustes({ onSair }: Props) {
+// Meu perfil, Categorias e Sair.
+export default function Ajustes({ me, onPerfilSalvo, onSair }: Props) {
   const [erro, setErro] = useState(false)
   const [saindo, setSaindo] = useState(false)
   const navigate = useNavigate()
@@ -34,6 +35,7 @@ export default function Ajustes({ onSair }: Props) {
     <>
       <BarraSuperior titulo="Ajustes" />
       <div className="ajustes">
+        <Perfil eu={me.user} outro={me.users.find((u) => u.id !== me.user.id)} onSalvo={onPerfilSalvo} />
         <Categorias />
         <button type="button" className="botao-secundario botao-sair" onClick={sair} disabled={saindo}>
           <LogOut size={20} aria-hidden="true" />

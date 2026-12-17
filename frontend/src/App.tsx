@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { type LoginFailure, type Me, me } from './api/auth'
+import { type LoginFailure, type Me, me, type User } from './api/auth'
 import Carregando from './componentes/Carregando'
 import Casca from './componentes/Casca'
 import Estrelas from './componentes/Estrelas'
@@ -19,6 +19,14 @@ export default function App() {
   const entrou = useCallback(async () => {
     const m = await me()
     setEstado(m ? { tipo: 'dentro', me: m } : { tipo: 'anonimo', aviso: 'server' })
+  }, [])
+
+  // perfil salvo em Ajustes: troca o usuário e o item dele na lista, sem
+  // perguntar de novo ao /api/me (o resto do app já mostra o avatar novo)
+  const perfilSalvo = useCallback((u: User) => {
+    setEstado((e) =>
+      e.tipo === 'dentro' ? { tipo: 'dentro', me: { ...e.me, user: u, users: e.me.users.map((x) => (x.id === u.id ? u : x)) } } : e,
+    )
   }, [])
 
   useEffect(() => {
@@ -67,7 +75,7 @@ export default function App() {
       )}
       {estado.tipo === 'dentro' && (
         // key pelo mês atual: virou o mês, a casca recomeça no mês novo
-        <Casca key={mesDe(estado.me.today)} me={estado.me} onSair={() => setEstado({ tipo: 'anonimo' })} />
+        <Casca key={mesDe(estado.me.today)} me={estado.me} onPerfilSalvo={perfilSalvo} onSair={() => setEstado({ tipo: 'anonimo' })} />
       )}
     </>
   )

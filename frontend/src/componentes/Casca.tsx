@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
-import type { Me } from '../api/auth'
+import type { Me, User } from '../api/auth'
 import { mesDe } from '../mes'
 import Ajustes from '../telas/Ajustes'
 import Mensal from '../telas/Mensal'
@@ -8,11 +8,11 @@ import Avatar from './Avatar'
 import BarraAbas from './BarraAbas'
 import NovoLancamento from './NovoLancamento'
 
-type Props = { me: Me; onSair: () => void }
+type Props = { me: Me; onPerfilSalvo: (u: User) => void; onSair: () => void }
 
 // O app depois do login: as abas com URL própria, o "+" e o mês escolhido,
 // que é um só para Home, Gestão e Gráficos e sempre começa no mês atual.
-export default function Casca({ me, onSair }: Props) {
+export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   const mesAtual = mesDe(me.today)
   const [mes, setMes] = useState(mesAtual)
   const [novo, setNovo] = useState(false)
@@ -40,7 +40,7 @@ export default function Casca({ me, onSair }: Props) {
             }
           />
           <Route path="/graficos" element={<Mensal {...propsMes} titulo="Gráficos" />} />
-          <Route path="/ajustes" element={<Ajustes onSair={onSair} />} />
+          <Route path="/ajustes" element={<Ajustes me={me} onPerfilSalvo={onPerfilSalvo} onSair={onSair} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

@@ -10,13 +10,27 @@ const moveis = { id: 'moveis', name: 'Móveis', color: '#C79BFF', icon: 'sofa', 
 const lazer = { id: 'lazer', name: 'Lazer', color: '#E58FD6', icon: 'tv', count: 1 }
 const presentes = { id: 'presentes', name: 'Presentes', color: '#9BD27A', icon: 'gift', count: 0 }
 
+const userA = { id: 'userA', name: 'UserA', color: '#8E7CFF' }
+const userB = { id: 'userB', name: 'UserB', color: '#F28DB2' }
+const meA = { user: userA, users: [userA, userB], today: '2026-12-16' }
+
 function abrir() {
   return render(
     <MemoryRouter>
-      <Ajustes onSair={() => {}} />
+      <Ajustes me={meA} onPerfilSalvo={() => {}} onSair={() => {}} />
     </MemoryRouter>,
   )
 }
+
+describe('Ajustes: ordem', () => {
+  it('Meu perfil vem antes de Categorias', async () => {
+    mockApi({ 'GET /api/categories': () => json(200, []) })
+    abrir()
+    const titulos = await screen.findAllByRole('heading', { level: 2 })
+    expect(titulos.map((t) => t.textContent)).toEqual(['Meu perfil', expect.stringMatching(/^Categorias/)])
+    expect(within(screen.getByRole('region', { name: 'Meu perfil' })).getByLabelText('Nome')).toHaveValue('UserA')
+  })
+})
 
 const secao = () => screen.getByRole('region', { name: /Categorias/ })
 
@@ -51,8 +65,9 @@ describe('Ajustes: categorias', () => {
     })
     abrir()
     await userEvent.click(await within(secao()).findByRole('button', { name: 'Nova categoria' }))
-    await userEvent.type(screen.getByLabelText('Nome'), 'Carro')
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    const folha = screen.getByRole('dialog', { name: 'Nova categoria' })
+    await userEvent.type(within(folha).getByLabelText('Nome'), 'Carro')
+    await userEvent.click(within(folha).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await within(secao()).findByRole('button', { name: /Carro/ })).toBeInTheDocument()
   })
