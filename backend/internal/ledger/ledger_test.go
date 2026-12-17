@@ -228,6 +228,70 @@ func TestErrors(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrNothingToUndo)
 }
 
+// Os números de 07-aceite.md (Regras) pela porta do serviço.
+func TestAcceptanceReservePayUndo(t *testing.T) {
+	svc, _ := setup(t)
+	ctx := context.Background()
+	balance := func() int64 {
+		t.Helper()
+		b, err := svc.Balance(ctx)
+		require.NoError(t, err)
+		return b
+	}
+	assert.Equal(t, int64(83740), balance())
+
+	// separar a Luz por 210,00 leva a 1.047,40; desfazer volta a 837,40
+	v, err := svc.Reserve(ctx, "luz", "userA", 21000)
+	require.NoError(t, err)
+	assert.Equal(t, int64(104740), balance())
+	assert.Equal(t, "userA", v.EffectiveUserID)
+	v, err = svc.Undo(ctx, "luz")
+	require.NoError(t, err)
+	assert.Equal(t, domain.StatusPending, v.Status)
+	assert.Equal(t, int64(83740), balance())
+	_, err = svc.Undo(ctx, "luz")
+	assert.ErrorIs(t, err, domain.ErrNothingToUndo, "pendente não tem desfazer")
+
+	// pagar a Internet por 115,00 (separada 120,00) deixa 5,00 de sobra
+	v, err = svc.Pay(ctx, "internet", 11500)
+	require.NoError(t, err)
+	assert.Equal(t, domain.StatusPaid, v.Status)
+	require.NotNil(t, v.Payment)
+	assert.Equal(t, int64(11500), v.Payment.Amount)
+	m, err := svc.Month(ctx, dec)
+	require.NoError(t, err)
+	assert.Equal(t, int64(3740+500), m.Composition.PaidLeftovers)
+
+	// desfazer um passo por vez: paga → separada → pendente
+	v, err = svc.Undo(ctx, "internet")
+	require.NoError(t, err)
+	assert.Equal(t, domain.StatusReserved, v.Status)
+	v, err = svc.Undo(ctx, "internet")
+	require.NoError(t, err)
+	assert.Equal(t, domain.StatusPending, v.Status)
+	assert.Equal(t, int64(83740-12000), balance())
+
+	// o Gás é de UserB e foi separado por UserA; pagar mais que o separado vale
+	v, err = svc.Pay(ctx, "gas", 15000)
+	require.NoError(t, err)
+	assert.Equal(t, domain.StatusPaid, v.Status)
+	assert.Equal(t, "userA", v.EffectiveUserID)
+}
+
+func TestReserveRejectsUnknownUser(t *testing.T) {
+	svc, f := setup(t)
+	_, err := svc.Reserve(context.Background(), "luz", "userC", 21000)
+	assert.ErrorIs(t, err, ledger.ErrInvalidUser)
+	assert.Empty(t, f.commits)
+}
+
+func TestBalance(t *testing.T) {
+	svc, _ := setup(t)
+	b, err := svc.Balance(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, int64(83740), b)
+}
+
 func newExpense() domain.NewExpense {
 	return domain.NewExpense{
 		Frequency: domain.FrequencySingle, Amount: 12000, Date: domain.MustDate("2026-12-20"),
@@ -249,6 +313,7 @@ func TestCreateExpenseSingle(t *testing.T) {
 	assert.Equal(t, store.KindExpense, w.Kind)
 	assert.Equal(t, 0, w.Version, "criação: attribute_not_exists")
 	assert.Equal(t, "Mercado", w.Entry.Name)
+	assert.Equal(t, domain.MustDate("2026-12-16"), w.Entry.CreatedAt, "o hoje de São Paulo")
 	// a categoria vai junto com a versão lida: uma exclusão no meio conflita
 	require.Len(t, c.Categories, 1)
 	assert.Equal(t, "mercado", c.Categories[0].Category.ID)

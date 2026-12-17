@@ -26,6 +26,8 @@ var (
 	ErrInvalidCategory = errors.New("categoria inexistente ou excluída")
 	// ErrInvalidResponsible: o responsável não é um dos dois usuários.
 	ErrInvalidResponsible = errors.New("responsável inválido")
+	// ErrInvalidUser: quem separa não é um dos dois usuários.
+	ErrInvalidUser = errors.New("usuário inválido")
 )
 
 // Store é o que o serviço precisa do store (internal/store.Store cumpre).
@@ -153,9 +155,22 @@ func (s *Service) liveCategory(ctx context.Context, id string) (store.Versioned[
 	return store.Versioned[domain.Category]{}, ErrInvalidCategory
 }
 
+// Balance é o saldo materializado (D1: acumulado até hoje), para a prévia das
+// folhas e a pílula de saldo.
+func (s *Service) Balance(ctx context.Context) (int64, error) {
+	b, err := s.store.Balance(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("saldo: %w", err)
+	}
+	return b, nil
+}
+
 // Reserve separa a despesa. Uma fantasma é materializada na mesma escrita
 // com ID determinístico, então duas separações simultâneas conflitam.
 func (s *Service) Reserve(ctx context.Context, expenseID, userID string, amount int64) (domain.ExpenseView, error) {
+	if !slices.Contains(s.opt.Users, userID) {
+		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, ErrInvalidUser)
+	}
 	return s.act(ctx, expenseID, func(v domain.ExpenseView, today domain.Date) (domain.Transaction, error) {
 		return domain.Reserve(v, userID, amount, today, s.opt.NewID)
 	})
