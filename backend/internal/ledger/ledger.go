@@ -278,7 +278,8 @@ func (s *Service) load(ctx context.Context) (*state, error) {
 }
 
 // find acha uma despesa registrada (não excluída) ou uma fantasma pelo ID
-// "<recurring_id>@<data>". Devolve a versão lida (0 para fantasma).
+// "<recurring_id>@<data>" (ou a ocorrência já gravada dela). Devolve a versão
+// lida (0 para fantasma).
 func (st *state) find(id string) (domain.Entry, int, error) {
 	for _, e := range st.expenses {
 		if e.ID == id && !e.Deleted {
@@ -292,6 +293,15 @@ func (st *state) find(id string) (domain.Entry, int, error) {
 	date, err := domain.ParseDate(id[at+1:])
 	if err != nil {
 		return domain.Entry{}, 0, ErrNotFound
+	}
+	// a fantasma já foi gravada (pelo outro, ou numa aba velha): a ação vale
+	// para a registrada, que responde com o estado dela (ex.: not_pending)
+	if occ := domain.OccurrenceID(id[:at], date); occ != id {
+		for _, e := range st.expenses {
+			if e.ID == occ && !e.Deleted {
+				return e, st.versions[occ], nil
+			}
+		}
 	}
 	for _, e := range domain.OccurrencesInMonth(st.expRec, st.expenses, date.Month()) {
 		if e.IsGhost() && e.ID == id {

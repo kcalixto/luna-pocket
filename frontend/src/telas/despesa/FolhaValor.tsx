@@ -22,6 +22,8 @@ type Props = {
   enviar: (valor: number) => Promise<ResultadoAcao>
   onFeito: (d: DespesaConta) => void
   onFechar: () => void
+  // 409/404: a despesa mudou no servidor; quem abriu recarrega o que mostra
+  onDesatualizada?: () => void
 }
 
 // O padrão das folhas Separar e Pagar (Separar.png): valor sugerido e
@@ -51,8 +53,12 @@ export default function FolhaValor(p: Props) {
     setErro(null)
     const r = await p.enviar(valor)
     setEnviando(false)
-    if (r.ok) p.onFeito(r.despesa)
-    else setErro(mensagemErro(r.erro, p.acao.toLowerCase()))
+    if (r.ok) {
+      p.onFeito(r.despesa)
+      return
+    }
+    setErro(mensagemErro(r.erro, p.acao.toLowerCase()))
+    if (r.erro === 'conflito' || r.erro === 'not_found') p.onDesatualizada?.()
   }
 
   return (
@@ -74,7 +80,8 @@ export default function FolhaValor(p: Props) {
           </p>
         )}
         <div className="folha-valor-botoes">
-          <button type="button" className="botao-secundario" onClick={p.onFechar}>
+          {/* enquanto envia, o pedido já foi: cancelar não desfaria nada */}
+          <button type="button" className="botao-secundario" disabled={enviando} onClick={p.onFechar}>
             Cancelar
           </button>
           <button type="button" className={p.classeBotao} disabled={enviando} onClick={() => void confirmar()}>

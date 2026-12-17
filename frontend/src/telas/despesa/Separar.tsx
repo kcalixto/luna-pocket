@@ -10,11 +10,12 @@ type Props = {
   users: User[]
   onFeito: (d: DespesaConta) => void
   onFechar: () => void
+  onDesatualizada?: () => void
 }
 
 // Folha "Separar dinheiro" (Separar.png, 05-fluxos.md): separar é o
 // pagamento de fato e a despesa passa a contar para quem separou.
-export default function Separar({ despesa, eu, users, onFeito, onFechar }: Props) {
+export default function Separar({ despesa, eu, users, onFeito, onFechar, onDesatualizada }: Props) {
   const [quem, setQuem] = useState(eu.id)
   return (
     <FolhaValor
@@ -31,6 +32,7 @@ export default function Separar({ despesa, eu, users, onFeito, onFechar }: Props
       enviar={(valor) => separar(despesa.id, valor, quem)}
       onFeito={onFeito}
       onFechar={onFechar}
+      onDesatualizada={onDesatualizada}
     >
       <div className="folha-valor-pessoa">
         <span className="campo-valor-rotulo" aria-hidden="true">

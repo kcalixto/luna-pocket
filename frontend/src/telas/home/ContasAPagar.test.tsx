@@ -127,6 +127,36 @@ describe('ContasAPagar', () => {
     expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2)
   })
 
+  it('409 na folha recarrega a lista (o "feche e abra de novo" funciona)', async () => {
+    const luzSeparada = { ...(DEZEMBRO[0] as { expense: DespesaConta }).expense, status: 'reserved' as const }
+    const depois = [{ kind: 'expense', expense: luzSeparada }, ...DEZEMBRO.slice(1)]
+    const { user, fetchMock } = montar({
+      'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, depois)],
+      'GET /api/balance': () => json(200, { balance: 83740 }),
+      'POST /api/expenses/reserve': () => json(409, { error: 'not_pending' }),
+    })
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await user.click(within(linhas()[0]!).getByRole('button', { name: 'Separar Luz' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Separar dinheiro' })).getByRole('button', { name: /^Separar R\$/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Essa despesa mudou')
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2))
+    await user.click(within(screen.getByRole('dialog', { name: 'Separar dinheiro' })).getByRole('button', { name: 'Cancelar' }))
+    expect(await within(linhas()[0]!).findByRole('button', { name: 'Pagar Luz' })).toBeInTheDocument()
+  })
+
+  it('o Detalhe guarda a categoria de quando abriu, mesmo se a recarga falhar', async () => {
+    const gas = (DEZEMBRO[1] as { expense: DespesaConta }).expense
+    const { user } = montar({
+      'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(500, {})],
+      'POST /api/expenses/undo': () => json(200, { expense: { ...gas, status: 'pending', effective_user_id: 'userB', reservation: undefined } }),
+    })
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await user.click(within(linhas()[1]!).getByRole('button', { name: /^Gás/ }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Gás' })).getByRole('button', { name: 'Desfazer separação' }))
+    expect(await screen.findByText('Não deu para carregar as contas.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Gás' })).toHaveTextContent('Contas da casa · única')
+  })
+
   it('o toque na linha abre o Detalhe; desfazer nele recarrega a lista e o Detalhe continua aberto', async () => {
     const gas = (DEZEMBRO[1] as { expense: DespesaConta }).expense
     const gasPendente = { ...gas, status: 'pending' as const, effective_user_id: 'userB' }

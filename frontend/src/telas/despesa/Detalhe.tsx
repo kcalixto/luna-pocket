@@ -1,5 +1,5 @@
 import { Check, CircleAlert, Undo2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { User } from '../../api/auth'
 import type { Categoria } from '../../api/categorias'
 import { type DespesaConta, desfazer } from '../../api/despesas'
@@ -31,7 +31,19 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onFech
   const [acao, setAcao] = useState<'separar' | 'pagar' | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [desfazendo, setDesfazendo] = useState(false)
+  // depois de agir, o botão tocado some: o foco vai para o passo a passo,
+  // que diz o estado novo (a folha empilhada devolveria o foco a um botão
+  // que já saiu da tela)
+  const focarPassos = useRef(false)
+  const passosRef = useRef<HTMLOListElement>(null)
   const id = useId()
+
+  // sem dependências: roda depois de cada render e só age quando marcado
+  useEffect(() => {
+    if (!focarPassos.current) return
+    focarPassos.current = false
+    passosRef.current?.focus()
+  })
 
   const pessoa = (userId: string) => users.find((u) => u.id === userId)
   const nomeDe = (userId: string) => pessoa(userId)?.name ?? userId
@@ -43,6 +55,7 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onFech
     setD(nova)
     setAcao(null)
     setErro(null)
+    focarPassos.current = true
     onMudou()
   }
 
@@ -51,8 +64,13 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onFech
     setErro(null)
     const r = await desfazer(d.id)
     setDesfazendo(false)
-    if (r.ok) mudou(r.despesa)
-    else setErro(mensagemErro(r.erro, 'desfazer'))
+    if (r.ok) {
+      mudou(r.despesa)
+      return
+    }
+    setErro(mensagemErro(r.erro, 'desfazer'))
+    // a despesa mudou no servidor: a lista de trás recarrega
+    if (r.erro === 'conflito' || r.erro === 'not_found') onMudou()
   }
 
   const passos = [
@@ -90,7 +108,7 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onFech
           <strong className="detalhe-valor" data-testid="detalhe-valor">
             {formatarReais(d.effective_amount)}
           </strong>
-          {d.overdue && d.status !== 'paid' && (
+          {d.overdue && (
             <span className="chip-venceu">
               <CircleAlert size={18} aria-hidden="true" />
               Venceu em {dataCurta(d.date)}
@@ -109,7 +127,7 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onFech
           </span>
         </div>
 
-        <ol className="detalhe-passos">
+        <ol ref={passosRef} className="detalhe-passos" tabIndex={-1}>
           {passos.map((p, i) => {
             const situacao = i < atual || d.status === 'paid' ? 'feito' : i === atual ? 'atual' : 'futuro'
             return (
@@ -165,8 +183,8 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onFech
         )}
       </div>
 
-      {acao === 'separar' && <Separar despesa={d} eu={eu} users={users} onFeito={mudou} onFechar={() => setAcao(null)} />}
-      {acao === 'pagar' && <Pagar despesa={d} onFeito={mudou} onFechar={() => setAcao(null)} />}
+      {acao === 'separar' && <Separar despesa={d} eu={eu} users={users} onFeito={mudou} onFechar={() => setAcao(null)} onDesatualizada={onMudou} />}
+      {acao === 'pagar' && <Pagar despesa={d} onFeito={mudou} onFechar={() => setAcao(null)} onDesatualizada={onMudou} />}
     </Folha>
   )
 }

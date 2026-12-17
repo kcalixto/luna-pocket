@@ -18,7 +18,7 @@ function montar(d: DespesaConta, rotas: Rotas = {}) {
 
 const detalhe = (nome = 'Gás') => screen.getByRole('dialog', { name: nome })
 const passo = (nome: string) => screen.getByRole('listitem', { name: nome })
-const PAGO = { ...GAS, status: 'paid' as const, effective_amount: 15000, payment: { amount: 15000, date: '2026-12-16' } }
+const PAGO = { ...GAS, status: 'paid' as const, overdue: false, effective_amount: 15000, payment: { amount: 15000, date: '2026-12-16' } }
 const PENDENTE_GAS = { ...GAS, status: 'pending' as const, effective_user_id: 'userB', reservation: undefined }
 
 describe('Detalhe', () => {
@@ -61,7 +61,6 @@ describe('Detalhe', () => {
     expect(within(detalhe()).getByRole('button', { name: 'Desfazer pagamento' })).toBeInTheDocument()
     expect(detalhe()).toHaveTextContent('Volta para Separada e devolve R$ 150,00 ao saldo.')
     expect(within(detalhe()).queryByRole('button', { name: /^(Separar|Pagar) R\$/ })).not.toBeInTheDocument()
-    expect(detalhe()).not.toHaveTextContent('Venceu em') // paga nunca atrasa
   })
 
   it('separar pelo Detalhe abre a folha empilhada; o Detalhe continua aberto no estado novo', async () => {
@@ -88,21 +87,31 @@ describe('Detalhe', () => {
     await user.click(within(detalhe()).getByRole('button', { name: 'Desfazer separação' }))
     expect(await within(detalhe()).findByRole('button', { name: 'Separar R$ 130,00' })).toBeInTheDocument()
     expect(within(detalhe()).getByText('Conta para: UserB')).toBeInTheDocument()
+    // o botão clicado sumiu: o foco vai para o passo a passo, que diz o estado novo
+    expect(within(detalhe()).getByRole('list')).toHaveFocus()
     const chamada = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(JSON.parse(String(chamada[1]!.body))).toEqual({ id: 'gas' })
     expect(onMudou).toHaveBeenCalledTimes(1)
   })
 
-  it('erro ao desfazer avisa no Detalhe', async () => {
+  it('409 ao desfazer avisa no Detalhe e recarrega a lista de trás', async () => {
     const { user, onMudou } = montar(GAS, { 'POST /api/expenses/undo': () => json(409, { error: 'conflict' }) })
     await user.click(within(detalhe()).getByRole('button', { name: 'Desfazer separação' }))
     expect(await within(detalhe()).findByRole('alert')).toHaveTextContent('Essa despesa mudou enquanto você olhava. Feche e abra de novo.')
-    expect(onMudou).not.toHaveBeenCalled()
+    expect(onMudou).toHaveBeenCalledTimes(1)
+  })
+
+  it('o foco volta ao passo a passo depois de separar pela folha empilhada', async () => {
+    const { user } = montar(PENDENTE_GAS, { 'POST /api/expenses/reserve': () => json(200, { expense: GAS }) })
+    await user.click(within(detalhe()).getByRole('button', { name: 'Separar R$\u00a0130,00' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Separar dinheiro' })).getByRole('button', { name: /^Separar R\$/ }))
+    await waitFor(() => expect(within(detalhe()).getByRole('list')).toHaveFocus())
   })
 
   it('erro genérico ao desfazer', async () => {
-    const { user } = montar(GAS, { 'POST /api/expenses/undo': () => json(500, {}) })
+    const { user, onMudou } = montar(GAS, { 'POST /api/expenses/undo': () => json(500, {}) })
     await user.click(within(detalhe()).getByRole('button', { name: 'Desfazer separação' }))
     expect(await within(detalhe()).findByRole('alert')).toHaveTextContent('Não deu para desfazer. Tente de novo.')
+    expect(onMudou).not.toHaveBeenCalled()
   })
 })

@@ -88,6 +88,28 @@ describe('Separar', () => {
     expect(onFeito).not.toHaveBeenCalled()
   })
 
+  it('enquanto envia, Cancelar fica desabilitado (a separação já foi pedida)', async () => {
+    const { user } = montar({ 'POST /api/expenses/reserve': () => new Promise<Response>(() => {}) })
+    await user.click(within(folha()).getByRole('button', { name: /^Separar R\$/ }))
+    expect(within(folha()).getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+    expect(within(folha()).getByRole('button', { name: /^Separar R\$/ })).toBeDisabled()
+  })
+
+  it('409 ou 404 avisa o pai para recarregar a lista; erro genérico não', async () => {
+    const onDesatualizada = vi.fn<() => void>()
+    mockApi({
+      'GET /api/balance': () => json(200, { balance: 83740 }),
+      'POST /api/expenses/reserve': [() => json(500, {}), () => json(409, { error: 'not_pending' })],
+    })
+    render(<Separar despesa={despesa()} eu={userA} users={[userA, userB]} onFeito={vi.fn<(d: DespesaConta) => void>()} onFechar={vi.fn<() => void>()} onDesatualizada={onDesatualizada} />)
+    const user = userEvent.setup()
+    await user.click(within(folha()).getByRole('button', { name: /^Separar R\$/ }))
+    await within(folha()).findByRole('alert')
+    expect(onDesatualizada).not.toHaveBeenCalled()
+    await user.click(within(folha()).getByRole('button', { name: /^Separar R\$/ }))
+    await waitFor(() => expect(onDesatualizada).toHaveBeenCalledTimes(1))
+  })
+
   it('Cancelar fecha', async () => {
     const { user, onFechar } = montar()
     await user.click(within(folha()).getByRole('button', { name: 'Cancelar' }))

@@ -20,7 +20,8 @@ type Props = {
 type Estado = { tipo: 'carregando' } | { tipo: 'erro' } | { tipo: 'pronto'; despesas: DespesaConta[]; categorias: Categoria[] }
 type Lido = { tipo: 'erro' } | { tipo: 'pronto'; despesas: DespesaConta[]; categorias: Categoria[] }
 // a folha aberta guarda a despesa do momento em que abriu
-type Aberta = { tipo: 'detalhe' | 'separar' | 'pagar'; despesa: DespesaConta }
+// (e a categoria: uma recarga que falha não a tira do Detalhe aberto)
+type Aberta = { tipo: 'detalhe' | 'separar' | 'pagar'; despesa: DespesaConta; categoria?: Categoria }
 
 async function buscar(mes: string): Promise<Lido> {
   const [contas, categorias] = await Promise.all([contasAPagar(mes), listarCategorias()])
@@ -59,41 +60,31 @@ export default function ContasAPagar({ mes, eu, users, versao, onNovo }: Props) 
   const tentarDeNovo = useCallback(() => setTentativa((n) => n + 1), [])
   const categorias = estado.tipo === 'pronto' ? estado.categorias : []
   const categoria = (id: string) => categorias.find((c) => c.id === id)
+  // a resposta de uma folha só fecha a folha se ela ainda for a aberta (com
+  // rede lenta, outra pode ter sido aberta no meio)
+  const concluir = (feita: Aberta) => {
+    setAberta((a) => (a === feita ? null : a))
+    tentarDeNovo()
+  }
 
   // as folhas ficam fora dos ramos de carregando/erro: a recarga não as fecha
   const folha = aberta && (
     <>
       {aberta.tipo === 'detalhe' && (
-        <Detalhe
-          despesa={aberta.despesa}
-          categoria={categoria(aberta.despesa.category_id)}
-          eu={eu}
-          users={users}
-          onMudou={tentarDeNovo}
-          onFechar={() => setAberta(null)}
-        />
+        <Detalhe despesa={aberta.despesa} categoria={aberta.categoria} eu={eu} users={users} onMudou={tentarDeNovo} onFechar={() => setAberta(null)} />
       )}
       {aberta.tipo === 'separar' && (
         <Separar
           despesa={aberta.despesa}
           eu={eu}
           users={users}
-          onFeito={() => {
-            setAberta(null)
-            tentarDeNovo()
-          }}
+          onFeito={() => concluir(aberta)}
           onFechar={() => setAberta(null)}
+          onDesatualizada={tentarDeNovo}
         />
       )}
       {aberta.tipo === 'pagar' && (
-        <Pagar
-          despesa={aberta.despesa}
-          onFeito={() => {
-            setAberta(null)
-            tentarDeNovo()
-          }}
-          onFechar={() => setAberta(null)}
-        />
+        <Pagar despesa={aberta.despesa} onFeito={() => concluir(aberta)} onFechar={() => setAberta(null)} onDesatualizada={tentarDeNovo} />
       )}
     </>
   )
@@ -152,7 +143,7 @@ export default function ContasAPagar({ mes, eu, users, versao, onNovo }: Props) 
                 despesa={d}
                 categoria={categoria(d.category_id)}
                 pessoa={pessoa(d.effective_user_id)}
-                onAbrir={() => setAberta({ tipo: 'detalhe', despesa: d })}
+                onAbrir={() => setAberta({ tipo: 'detalhe', despesa: d, categoria: categoria(d.category_id) })}
                 onAcao={() =>
                   setAberta({
                     tipo: d.status === 'reserved' ? 'pagar' : 'separar',

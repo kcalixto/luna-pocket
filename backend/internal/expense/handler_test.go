@@ -319,6 +319,16 @@ func TestCreatedAtInTheJSON(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, "2026-12-01", expenseOf(t, w)["created_at"])
 
+	// a lista também traz o campo
+	w = do(r, http.MethodGet, "/api/bills?month=2026-12", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	var bills []struct {
+		Expense map[string]any `json:"expense"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &bills))
+	assert.Equal(t, "2026-12-01", bills[0].Expense["created_at"], "Luz")
+	assert.NotContains(t, bills[1].Expense, "created_at", "Gás, do seed")
+
 	w = do(r, http.MethodPost, "/api/expenses/pay", `{"id":"internet","amount":12000}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.NotContains(t, expenseOf(t, w), "created_at", "sem data, sem o campo")

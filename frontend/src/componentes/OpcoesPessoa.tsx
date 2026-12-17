@@ -23,7 +23,7 @@ export default function OpcoesPessoa({ nome, legenda, users, valor, onMudar, eu,
           <label key={u.id} className="opcao-pessoa" style={valor === u.id ? { borderColor: u.color, background: `${u.color}2E` } : undefined}>
             <input type="radio" name={nome} className="visualmente-oculto" value={u.id} checked={valor === u.id} onChange={() => onMudar(u.id)} />
             <Avatar nome={u.name} cor={u.color} tamanho={28} decorativo />
-            {eu?.id === u.id ? `${u.name} · você` : u.name}
+            <span className="opcao-pessoa-nome">{eu?.id === u.id ? `${u.name} · você` : u.name}</span>
           </label>
         ))}
       </div>

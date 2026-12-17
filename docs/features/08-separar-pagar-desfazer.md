@@ -178,7 +178,7 @@ Na Home, separar o dinheiro de uma conta (é o pagamento de fato), pagar o que f
    - `api/despesas.test.ts`: `separar`, `pagar`, `desfazer` e `saldo`;
    - `componentes/LinhaDespesa` (via `ContasAPagar.test.tsx`): pílula e corpo tocável;
    - `telas/despesa/Separar.test.tsx`, `Pagar.test.tsx` e `Detalhe.test.tsx`;
-   - `App.test.tsx`: pílula Separar → confirmar → a lista recarrega com a Luz separada; Detalhe → Desfazer.
+   - o fluxo pílula Separar → confirmar → a lista recarrega, e Detalhe → Desfazer, ficou no `ContasAPagar.test.tsx` (a `ContasAPagar` é quem controla as folhas), não no `App.test.tsx`.
 
 ## Verificação em dev
 - Depois do push e do CI verde, sem cookie, as quatro rotas → 401.

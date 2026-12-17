@@ -278,6 +278,23 @@ func TestAcceptanceReservePayUndo(t *testing.T) {
 	assert.Equal(t, "userA", v.EffectiveUserID)
 }
 
+// O outro já separou a fantasma (gravada como occ#): agir pelo ID antigo acha
+// a registrada e responde com o estado dela, não "não encontrada".
+func TestGhostIDFindsTheRegisteredOccurrence(t *testing.T) {
+	svc, _ := setup(t)
+	ctx := context.Background()
+	_, err := svc.Reserve(ctx, "streaming@2026-12-18", "userB", 5590)
+	require.NoError(t, err)
+
+	_, err = svc.Reserve(ctx, "streaming@2026-12-18", "userA", 5590)
+	assert.ErrorIs(t, err, domain.ErrNotPending)
+
+	v, err := svc.Pay(ctx, "streaming@2026-12-18", 5590)
+	require.NoError(t, err)
+	assert.Equal(t, "occ#streaming@2026-12-18", v.ID)
+	assert.Equal(t, domain.StatusPaid, v.Status)
+}
+
 func TestReserveRejectsUnknownUser(t *testing.T) {
 	svc, f := setup(t)
 	_, err := svc.Reserve(context.Background(), "luz", "userC", 21000)
