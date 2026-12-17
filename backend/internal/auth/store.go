@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -87,6 +88,30 @@ func (s *Store) Users(ctx context.Context) ([]domain.User, error) {
 		}
 		in.ExclusiveStartKey = page.LastEvaluatedKey
 	}
+}
+
+// UpdateUser grava nome e cor do usuário. Nunca cria: o user_id só nasce no
+// scripts/seed-users.sh, e os lançamentos apontam para ele.
+func (s *Store) UpdateUser(ctx context.Context, u domain.User) error {
+	_, err := s.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:                aws.String(s.table),
+		Key:                      key(pkUser, u.ID),
+		UpdateExpression:         aws.String("SET #n = :n, color = :c"),
+		ConditionExpression:      aws.String("attribute_exists(pk)"),
+		ExpressionAttributeNames: map[string]string{"#n": "name"}, // "name" é palavra reservada
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":n": &types.AttributeValueMemberS{Value: u.Name},
+			":c": &types.AttributeValueMemberS{Value: u.Color},
+		},
+	})
+	var cond *types.ConditionalCheckFailedException
+	if errors.As(err, &cond) {
+		return fmt.Errorf("gravando usuário %q: %w", u.ID, ErrNoUser)
+	}
+	if err != nil {
+		return fmt.Errorf("gravando usuário %q: %w", u.ID, err)
+	}
+	return nil
 }
 
 // CreateSession grava a sessão nova (nunca sobrescreve).

@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -35,6 +36,33 @@ func TestStoreUsers(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []domain.User{{ID: "userA", Name: "UserA", Color: "#8E7CFF"}}, got)
 
+}
+
+func TestStoreUpdateUser(t *testing.T) {
+	db := &mockDB{}
+	var in *dynamodb.UpdateItemInput
+	db.On("UpdateItem", mock.Anything).Run(func(a mock.Arguments) { in = a.Get(0).(*dynamodb.UpdateItemInput) }).Return(&dynamodb.UpdateItemOutput{}, nil)
+	require.NoError(t, auth.NewStore(db, table).UpdateUser(context.Background(), domain.User{ID: "userA", Name: "Lua", Color: "#5FD4C4"}))
+	assert.Equal(t, table, aws.ToString(in.TableName))
+	assert.Equal(t, "USER", in.Key["pk"].(*types.AttributeValueMemberS).Value)
+	assert.Equal(t, "userA", in.Key["sk"].(*types.AttributeValueMemberS).Value)
+	assert.Equal(t, "SET #n = :n, color = :c", aws.ToString(in.UpdateExpression))
+	assert.Equal(t, map[string]string{"#n": "name"}, in.ExpressionAttributeNames)
+	assert.Equal(t, "Lua", in.ExpressionAttributeValues[":n"].(*types.AttributeValueMemberS).Value)
+	assert.Equal(t, "#5FD4C4", in.ExpressionAttributeValues[":c"].(*types.AttributeValueMemberS).Value)
+	// nunca cria usuário: o user_id só nasce no seed-users.sh
+	assert.Equal(t, "attribute_exists(pk)", aws.ToString(in.ConditionExpression))
+
+	missing := &mockDB{}
+	missing.On("UpdateItem", mock.Anything).Return(nil, &types.ConditionalCheckFailedException{})
+	err := auth.NewStore(missing, table).UpdateUser(context.Background(), domain.User{ID: "x", Name: "X", Color: "#5FD4C4"})
+	assert.ErrorIs(t, err, auth.ErrNoUser)
+
+	boom := &mockDB{}
+	boom.On("UpdateItem", mock.Anything).Return(nil, errors.New("boom"))
+	err = auth.NewStore(boom, table).UpdateUser(context.Background(), domain.User{ID: "userA", Name: "X", Color: "#5FD4C4"})
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, auth.ErrNoUser)
 }
 
 func TestStoreSessions(t *testing.T) {

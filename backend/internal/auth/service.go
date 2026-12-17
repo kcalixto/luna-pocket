@@ -21,6 +21,7 @@ import (
 var (
 	ErrWrongPassword = errors.New("senha incorreta")
 	ErrNoSession     = errors.New("sem sessão válida")
+	ErrNoUser        = errors.New("usuário não existe")
 )
 
 const (
