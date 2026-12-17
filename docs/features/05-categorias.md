@@ -1,6 +1,6 @@
 # 05 · Categorias
 
-> Status: em andamento (aprovada pelo dono em 2026-12-17, com o plano) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita (aprovada pelo dono em 2026-12-17, com o plano) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Em Ajustes, criar, editar e excluir categorias (nome, cor, ícone Lucide). Excluir é bloqueado enquanto houver lançamentos; o caminho guiado move tudo para outra categoria antes.
@@ -74,22 +74,22 @@ Em Ajustes, criar, editar e excluir categorias (nome, cor, ícone Lucide). Exclu
 - Reordenar categorias à mão.
 
 ## Critérios de aceite
-- [ ] Domínio (porta de `lancamentosDaCategoria`/`moverLancamentos`, `07-aceite.md`):
+- [x] Domínio (porta de `lancamentosDaCategoria`/`moverLancamentos`, `07-aceite.md`):
   - "Móveis" não pode ser excluída; depois de mover para "Moradia", pode;
   - a contagem de Moradia passa a ser a soma das duas;
   - mover para a mesma categoria é erro.
-- [ ] A contagem ignora lançamentos excluídos e fantasmas; um modelo fixo conta 1.
-- [ ] O mover regrava inclusive os excluídos, com a versão lida; mais de 100 itens viram vários `Commit`s.
-- [ ] `DELETE` com lançamentos → `409 category_in_use` com `count`; vazia → `204` e some do `GET`, com o item gravado como `deleted`, nunca apagado.
-- [ ] Validação: nome vazio, só com espaços ou com mais de 40 caracteres → 400; nome repetido (sem diferenciar maiúsculas) → 409; cor ou ícone fora da lista → 400.
-- [ ] Front:
+- [x] A contagem ignora lançamentos excluídos e fantasmas; um modelo fixo conta 1.
+- [x] O mover regrava inclusive os excluídos, com a versão lida; mais de 100 itens viram vários `Commit`s.
+- [x] `DELETE` com lançamentos → `409 category_in_use` com `count`; vazia → `204` e some do `GET`, com o item gravado como `deleted`, nunca apagado.
+- [x] Validação: nome vazio, só com espaços ou com mais de 40 caracteres → 400; nome repetido (sem diferenciar maiúsculas) → 409; cor ou ícone fora da lista → 400.
+- [x] Front:
   - a lista com a contagem e "+ Nova";
   - criar e editar, com a prévia ao vivo;
   - excluir vazia pela confirmação simples;
   - "Móveis" pela folha de 2 etapas, com Excluir desabilitado até mover;
   - os erros aparecem inline.
-- [ ] Um teste do front confere que todo ícone de `options.json` tem componente Lucide e que as cores batem.
-- [ ] `make test lint` e os testes, check, lint e build do front verdes.
+- [x] Um teste do front confere que todo ícone de `options.json` tem componente Lucide e que as cores batem.
+- [x] `make test lint` e os testes, check, lint e build do front verdes.
 
 ## Plano de testes (TDD)
 1. `internal/domain/category_test.go`: contagem e mover sobre o seed (o oráculo de "Móveis").
@@ -113,6 +113,17 @@ Em Ajustes, criar, editar e excluir categorias (nome, cor, ícone Lucide). Exclu
   - **recusa** se a partição `CATEGORY` já tiver itens, para não pisar em categorias editadas;
   - em dev, roda antes ou depois do `seed-data.sh`.
 - O `seed-data.json` não muda.
+
+## Verificação em dev
+- Depois do push e do CI verde:
+  - `/api/categories` sem cookie → 401;
+  - `/ajustes` devolve o `index.html` (200);
+  - a partição `CATEGORY` de `luna-tb-main-dev` tem as 10 do seed.
+- No celular, o dono confere a lista, criar e editar, a exclusão simples e a guiada.
+
+**Resultado (2026-12-17, CI `3ea47e8` verde):** `/api/categories` e `/api/me` sem cookie 401; `/` e `/ajustes` 200. A partição `CATEGORY` em dev tem as 10 do seed e mais uma criada pela tela ("teste"); "Saúde" está gravada com `deleted: true` (exclusão lógica, não apagada), o que mostra o caminho de criar, mover e excluir rodando no ambiente real.
+
+**Revisão (`code-reviewer`)**: achados corrigidos em `3ea47e8`. Ficou no roadmap: lançar só em categoria viva (07, 10, 11).
 
 ## Perguntas em aberto (seguindo a recomendação; o dono pediu para seguir sem perguntas)
 - Ícones: lista curada (~40, casa e finanças) em `options.json`, em vez de todos os do Lucide.
