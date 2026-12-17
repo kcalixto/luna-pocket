@@ -1,6 +1,6 @@
 # 06 · Perfil
 
-> Status: em andamento (aprovada pelo dono em 2026-12-17) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita (aprovada pelo dono em 2026-12-17) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Em Ajustes, cada pessoa muda o próprio nome e a própria cor. O avatar acompanha ao vivo (o nome é a seed do animal, a cor pinta o fundo) e, depois de salvar, aparece atualizado no resto do app.
@@ -71,18 +71,18 @@ Em Ajustes, cada pessoa muda o próprio nome e a própria cor. O avatar acompanh
 - Erros inline abaixo do campo ou do botão.
 
 ## Critérios de aceite
-- [ ] `PUT /api/me` grava nome e cor de quem está logado, com `attribute_exists(pk)`, e devolve o usuário.
-- [ ] Nome com espaços nas pontas é gravado sem eles. Nome vazio, só com espaços ou com mais de 40 caracteres → 400. Nome igual ao da outra pessoa, mesmo com outra caixa → 409. O próprio nome atual com só a cor mudada passa.
-- [ ] Cor fora das 8 → 400; a mesma cor da outra pessoa → 200.
-- [ ] Sem sessão → 401; corpo que não é JSON → 415.
-- [ ] Front:
+- [x] `PUT /api/me` grava nome e cor de quem está logado, com `attribute_exists(pk)`, e devolve o usuário.
+- [x] Nome com espaços nas pontas é gravado sem eles. Nome vazio, só com espaços ou com mais de 40 caracteres → 400. Nome igual ao da outra pessoa, mesmo com outra caixa → 409. O próprio nome atual com só a cor mudada passa.
+- [x] Cor fora das 8 → 400; a mesma cor da outra pessoa → 200.
+- [x] Sem sessão → 401; corpo que não é JSON → 415.
+- [x] Front:
   - o avatar muda ao vivo com nome e cor;
   - Salvar só aparece com mudança;
   - salvar atualiza Ajustes e a Gestão;
   - 409 e falha aparecem inline.
-- [ ] Um teste do front confere que as cores batem com `colors.json` e que todas têm nome pt-BR.
-- [ ] `seed-users.sh` não sobrescreve usuário existente e recusa cor fora da lista.
-- [ ] `make test lint` e os testes, check, lint e build do front verdes.
+- [x] Um teste do front confere que as cores batem com `colors.json` e que todas têm nome pt-BR.
+- [x] `seed-users.sh` não sobrescreve usuário existente e recusa cor fora da lista (conferido com `bash -n` e o `jq` da paleta; o script não foi rodado contra a tabela, porque os dois usuários de dev já existem e seriam só pulados).
+- [x] `make test lint` e os testes, check, lint e build do front verdes.
 
 ## Plano de testes (TDD)
 1. Go `internal/auth/store_test.go`: `UpdateUser` monta o `UpdateItem` (chave, `SET`, condição), afirmando sobre a entrada do mock. `ConditionalCheckFailed` vira erro de usuário inexistente.
@@ -106,6 +106,21 @@ Em Ajustes, cada pessoa muda o próprio nome e a própria cor. O avatar acompanh
   - a Gestão mostrar o avatar novo;
   - a outra pessoa ver a mudança depois de reabrir o app.
 - Depois do teste, volte o nome e a cor se quiser.
+
+**Resultado (2026-12-17, CI `80e7900` verde, test e deploy):**
+- `PUT /api/me` e `GET /api/me` sem cookie dão 401, e `/ajustes` dá 200.
+- O bundle no ar tem os textos do perfil.
+- Os dois itens `USER` de dev (`#8E7CFF` e `#F28DB2`) estão dentro da paleta: nenhum perfil abre sem cor marcada.
+- A conferência no celular (trocar nome e cor, Gestão, a outra pessoa) fica com o dono.
+- A conferência visual local não rodou: abrir a tela pede o login, e a senha é do dono.
+
+**Revisão (`code-reviewer`)**: sem achado alto ou médio. Corrigidos em `98a95d1`:
+- o aviso preso depois de desfazer a mudança;
+- o erro do nome longe do campo;
+- o `/api/me` da retomada lido antes do salvar desfazendo o perfil;
+- a mensagem do `seed-users.sh` quando a paleta não abre.
+
+Também ficou firme o teste antigo de retomada (`App.test.tsx`), que corria contra o efeito do ouvinte e falhava de vez em quando. Ficou aceito: a mensagem do 409 usa o nome da outra pessoa em memória, que pode estar velho se ela se renomeou em outro aparelho.
 
 ## Perguntas em aberto (seguindo a recomendação; o dono pode trocar os textos)
 - Textos não desenhados:
