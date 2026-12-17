@@ -1,6 +1,6 @@
 # 03 · Login e sessão
 
-> Status: em andamento (aprovação delegada pelo dono em 2026-12-16: seguir até precisar de validação ou de uma decisão dele) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita (2026-12-16) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Entrar no app só com a senha. A senha diz quem está entrando. A sessão é um cookie httpOnly de longa duração (o PWA fica instalado). A partir daqui, toda rota da API exige sessão, menos `/api/health` e `/api/login` ([ADR 0003](../decisions/0003-sessao-cookie-mesma-origem.md), D6 do handoff).
@@ -43,25 +43,25 @@ Entrar no app só com a senha. A senha diz quem está entrando. A sessão é um 
 | `SESSION` | sha256 do token (hex) | user_id, created_at, expires_at, ttl, revoked? |
 
 ## Critérios de aceite
-- [ ] A senha identifica o usuário: confere contra **todas**, em tempo constante (sha256 dos dois lados). Prefixo, espaço a mais ou senha vazia não conferem; senha guardada vazia nunca confere; senha que bate com os dois usuários é recusada.
-- [ ] Login certo devolve o usuário daquela senha e grava a sessão com o hash do token (nunca o token).
-- [ ] Senha errada dá `401` e não grava sessão.
-- [ ] Sem o header `X-Luna-Origin` certo, qualquer rota dá `403`.
-- [ ] O cookie sai com `HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=31536000`.
-- [ ] `/api/me` com cookie válido → `200`. Sem cookie, com token desconhecido, revogado ou vencido → `401`.
-- [ ] Logout revoga a sessão e apaga o cookie (`Max-Age=0`).
-- [ ] `/api/health` e `/api/login` abertos; qualquer outra rota `/api/*` sem sessão → `401` em JSON (rota inexistente com sessão continua `404`).
-- [ ] `POST /api/login` sem `Content-Type: application/json` → `415`.
-- [ ] Um `X-Forwarded-For` falsificado é ignorado pelo Gin.
-- [ ] As senhas são lidas de `/luna/{stage}/password/`, com paginação e cache de 5 minutos.
-- [ ] Front:
+- [x] A senha identifica o usuário: confere contra **todas**, em tempo constante (sha256 dos dois lados). Prefixo, espaço a mais ou senha vazia não conferem; senha guardada vazia nunca confere; senha que bate com os dois usuários é recusada.
+- [x] Login certo devolve o usuário daquela senha e grava a sessão com o hash do token (nunca o token).
+- [x] Senha errada dá `401` e não grava sessão.
+- [x] Sem o header `X-Luna-Origin` certo, qualquer rota dá `403`.
+- [x] O cookie sai com `HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=31536000`.
+- [x] `/api/me` com cookie válido → `200`. Sem cookie, com token desconhecido, revogado ou vencido → `401`.
+- [x] Logout revoga a sessão e apaga o cookie (`Max-Age=0`).
+- [x] `/api/health` e `/api/login` abertos; qualquer outra rota `/api/*` sem sessão → `401` em JSON (rota inexistente com sessão continua `404`).
+- [x] `POST /api/login` sem `Content-Type: application/json` → `415`.
+- [x] Um `X-Forwarded-For` falsificado é ignorado pelo Gin.
+- [x] As senhas são lidas de `/luna/{stage}/password/`, com paginação e cache de 5 minutos.
+- [x] Front:
   - sem sessão mostra o Login;
   - Entrar com a senha certa mostra "Olá, {nome}";
   - senha errada mostra o erro inline e mantém o campo;
   - 429 mostra o texto de espera (pronto para o futuro; hoje o backend não devolve 429);
   - mostrar/ocultar alterna o tipo do campo;
   - Sair volta ao Login.
-- [ ] `make -C backend test lint` e `npm test`, `npm run check` e `npm run lint` no front, todos verdes.
+- [x] `make -C backend test lint` e `npm test`, `npm run check` e `npm run lint` no front, todos verdes.
 
 ## Plano de testes (TDD)
 1. `auth/passwords_test.go`: de quem é a senha, contra todas.
@@ -83,6 +83,8 @@ Entrar no app só com a senha. A senha diz quem está entrando. A sessão é um 
    - `describe-continuous-backups` da tabela de dev → PITR desligado;
    - a URL `execute-api` direta → `403`;
    - o cookie com os atributos certos (via `curl -i`).
+
+**Resultado (2026-12-16, CI `8098a5a` e `dc0ddf7` verdes):** `/api/health` 200; `/api/me` sem cookie 401; rota inexistente sem sessão 401; senha errada 401 `wrong_password` (prova que a Lambda lê `/luna/dev/password/`); login sem JSON 415; `execute-api` direto 403 `forbidden`; PITR de dev `DISABLED`; sem erros no log da Lambda. Os atributos do cookie são cobertos pelo teste do handler; o login no celular foi conferido pelo dono, que seguiu para a 04. No caminho apareceu o service worker servindo versão velha depois do deploy, corrigido em `dc0ddf7` (`frontend/CLAUDE.md`).
 
 ## Perguntas em aberto (seguindo a recomendação)
 - **Textos do erro** (tela não desenhada):
