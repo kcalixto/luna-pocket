@@ -1,6 +1,6 @@
 # 07 · Despesa: lançar e listar
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Pelo "+", lançar uma despesa única, fixa ou parcelada, com a calculadora no campo de valor. Na Home, ver a lista "Contas a pagar" de quem está logado no mês escolhido.
