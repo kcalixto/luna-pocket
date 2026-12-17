@@ -3,11 +3,7 @@ package auth
 import (
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
-	"net/netip"
-	"strconv"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -15,12 +11,11 @@ import (
 )
 
 const (
-	cookieName    = "luna_session"
-	cookiePath    = "/api"
-	ctxUser       = "auth.user"
-	ctxToken      = "auth.token"
-	maxLoginBody  = 1 << 12 // 4 KiB
-	viewerAddress = "CloudFront-Viewer-Address"
+	cookieName   = "luna_session"
+	cookiePath   = "/api"
+	ctxUser      = "auth.user"
+	ctxToken     = "auth.token"
+	maxLoginBody = 1 << 12 // 4 KiB
 )
 
 // Handler expõe o login, a sessão e o middleware para o Gin.
@@ -52,14 +47,10 @@ func (h *Handler) Login(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_body"})
 		return
 	}
-	user, token, err := h.svc.Login(c.Request.Context(), body.Password, ClientIP(c))
+	user, token, err := h.svc.Login(c.Request.Context(), body.Password)
 	switch {
 	case errors.Is(err, ErrWrongPassword):
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "wrong_password"})
-		return
-	case errors.Is(err, ErrTooManyAttempts):
-		c.Header("Retry-After", strconv.Itoa(int(h.svc.RetryAfter().Seconds())))
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "too_many_attempts"})
 		return
 	case err != nil:
 		slog.ErrorContext(c.Request.Context(), "login falhou", "err", err)
@@ -119,34 +110,6 @@ func CurrentUser(c *gin.Context) domain.User {
 	u, _ := c.Get(ctxUser)
 	user, _ := u.(domain.User)
 	return user
-}
-
-// ClientIP é a chave do limite de tentativas: o IP de quem chamou, tirado
-// do CloudFront-Viewer-Address que o próprio CloudFront escreve ("ip:porta",
-// IPv6 sem colchetes). IPv6 conta pela faixa /64 (quem tem uma /64 troca de
-// endereço à vontade). Fora do CloudFront (local), o RemoteAddr. Nunca o
-// X-Forwarded-For, que o cliente falsifica. Valor que não é IP vira "invalid".
-func ClientIP(c *gin.Context) string {
-	raw := c.GetHeader(viewerAddress)
-	if raw != "" {
-		if i := strings.LastIndex(raw, ":"); i > 0 {
-			raw = raw[:i]
-		}
-	} else if host, _, err := net.SplitHostPort(c.Request.RemoteAddr); err == nil {
-		raw = host
-	} else {
-		raw = c.Request.RemoteAddr
-	}
-	addr, err := netip.ParseAddr(strings.Trim(raw, "[]"))
-	if err != nil {
-		return "invalid"
-	}
-	addr = addr.Unmap()
-	if addr.Is6() {
-		p, _ := addr.Prefix(64)
-		return p.String()
-	}
-	return addr.String()
 }
 
 func setCookie(c *gin.Context, value string, maxAge int) {

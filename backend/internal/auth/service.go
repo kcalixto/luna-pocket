@@ -1,3 +1,5 @@
+// Package auth cuida do login por senha e da sessão em cookie (ADR 0003 e
+// ADR 0006). A senha identifica o usuário.
 package auth
 
 import (
@@ -16,21 +18,13 @@ import (
 
 // Erros do login e da sessão.
 var (
-	ErrWrongPassword    = errors.New("senha incorreta")
-	ErrTooManyAttempts  = errors.New("muitas tentativas")
-	ErrNoSession        = errors.New("sem sessão válida")
-	ErrPasswordTooShort = errors.New("a senha precisa ter pelo menos 8 caracteres")
-	ErrPasswordMismatch = errors.New("as senhas não conferem")
-	ErrPasswordTaken    = errors.New("essa senha já é de outra pessoa: a senha diz quem está entrando")
+	ErrWrongPassword = errors.New("senha incorreta")
+	ErrNoSession     = errors.New("sem sessão válida")
 )
 
 const (
-	sessionTTL     = 365 * 24 * time.Hour
-	failWindow     = 15 * time.Minute
-	maxFailsPerIP  = 5
-	maxFailsTotal  = 50
-	minPasswordLen = 8
-	tokenBytes     = 32
+	sessionTTL = 365 * 24 * time.Hour
+	tokenBytes = 32
 )
 
 // SessionStore é o que o serviço precisa do store (Store cumpre).
@@ -39,69 +33,47 @@ type SessionStore interface {
 	CreateSession(ctx context.Context, s Session) error
 	GetSession(ctx context.Context, tokenHash string) (Session, bool, error)
 	RevokeSession(ctx context.Context, tokenHash string) error
-	ReserveAttempt(ctx context.Context, expires time.Time, limits ...Limit) (bool, error)
-	ReleaseAttempt(ctx context.Context, keys ...string) error
 }
 
-// HashSource devolve user_id → hash da senha (SSMHashes cumpre).
-type HashSource interface {
-	Hashes(ctx context.Context) (map[string]string, error)
+// PasswordSource devolve user_id → senha (SSMPasswords cumpre).
+type PasswordSource interface {
+	Passwords(ctx context.Context) (map[string]string, error)
 }
 
 // Options configura o serviço; os zeros viram os padrões de produção.
 type Options struct {
 	Now    func() time.Time
 	Random io.Reader
-	Verify VerifyFunc
 }
 
-// Service é o login e a sessão.
+// Service é o login e a sessão. Sem limite de tentativas (ADR 0006).
 type Service struct {
-	store  SessionStore
-	hashes HashSource
-	opt    Options
+	store     SessionStore
+	passwords PasswordSource
+	opt       Options
 }
 
 // NewService cria o serviço.
-func NewService(store SessionStore, hashes HashSource, opt Options) *Service {
+func NewService(store SessionStore, passwords PasswordSource, opt Options) *Service {
 	if opt.Now == nil {
 		opt.Now = time.Now
 	}
 	if opt.Random == nil {
 		opt.Random = rand.Reader
 	}
-	if opt.Verify == nil {
-		opt.Verify = VerifyPassword
-	}
-	return &Service{store: store, hashes: hashes, opt: opt}
+	return &Service{store: store, passwords: passwords, opt: opt}
 }
 
-// Login confere o limite de tentativas, descobre de quem é a senha e abre
-// uma sessão. Devolve o token (só para o cookie).
-func (s *Service) Login(ctx context.Context, password, ip string) (domain.User, string, error) {
-	window := s.opt.Now().Unix() / int64(failWindow.Seconds())
-	ipKey, allKey := fmt.Sprintf("ip#%s#%d", ip, window), fmt.Sprintf("all#%d", window)
-	// a vaga é reservada antes de conferir a senha: sem corrida entre ler e
-	// somar, e a tentativa bloqueada nem gasta o argon2id
-	ok, err := s.store.ReserveAttempt(ctx, s.windowEnd(),
-		Limit{Key: allKey, Max: maxFailsTotal}, Limit{Key: ipKey, Max: maxFailsPerIP})
+// Login descobre de quem é a senha e abre uma sessão. Devolve o token (só
+// para o cookie).
+func (s *Service) Login(ctx context.Context, password string) (domain.User, string, error) {
+	passwords, err := s.passwords.Passwords(ctx)
 	if err != nil {
 		return domain.User{}, "", fmt.Errorf("login: %w", err)
 	}
+	userID, ok := MatchUser(passwords, password)
 	if !ok {
-		return domain.User{}, "", ErrTooManyAttempts
-	}
-	hashes, err := s.hashes.Hashes(ctx)
-	if err != nil {
-		return domain.User{}, "", fmt.Errorf("login: %w", err)
-	}
-	userID, matched := MatchUser(hashes, password, s.opt.Verify)
-	if !matched {
-		return domain.User{}, "", ErrWrongPassword // a vaga fica gasta
-	}
-	// senha certa devolve a vaga: o limite conta só as erradas
-	if err := s.store.ReleaseAttempt(ctx, allKey, ipKey); err != nil {
-		return domain.User{}, "", fmt.Errorf("login: %w", err)
+		return domain.User{}, "", ErrWrongPassword
 	}
 	user, err := s.user(ctx, userID)
 	if err != nil {
@@ -118,14 +90,6 @@ func (s *Service) Login(ctx context.Context, password, ip string) (domain.User, 
 		return domain.User{}, "", fmt.Errorf("login: %w", err)
 	}
 	return user, token, nil
-}
-
-// RetryAfter é quanto falta para a janela de tentativas atual acabar.
-func (s *Service) RetryAfter() time.Duration { return s.windowEnd().Sub(s.opt.Now()) }
-
-func (s *Service) windowEnd() time.Time {
-	now := s.opt.Now()
-	return now.Truncate(failWindow).Add(failWindow)
 }
 
 // Session devolve o usuário da sessão do token.
@@ -166,32 +130,10 @@ func (s *Service) user(ctx context.Context, id string) (domain.User, error) {
 			return u, nil
 		}
 	}
-	return domain.User{}, fmt.Errorf("usuário %q tem senha mas não existe na tabela", id)
+	return domain.User{}, fmt.Errorf("usuário %q tem senha mas não existe na tabela (rode scripts/seed-users.sh)", id)
 }
 
 func hashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
-}
-
-// ValidateNewPassword confere uma senha nova antes de gravar o hash: tamanho,
-// confirmação e que não seja a senha da outra pessoa (a senha identifica
-// quem entra).
-func ValidateNewPassword(password, confirm, userID string, hashes map[string]string) error {
-	if len([]rune(password)) < minPasswordLen {
-		return ErrPasswordTooShort
-	}
-	if password != confirm {
-		return ErrPasswordMismatch
-	}
-	others := map[string]string{}
-	for id, h := range hashes {
-		if id != userID {
-			others[id] = h
-		}
-	}
-	if _, taken := MatchUser(others, password, VerifyPassword); taken {
-		return ErrPasswordTaken
-	}
-	return nil
 }

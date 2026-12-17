@@ -86,34 +86,6 @@ func TestLoginErrors(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
-func TestLoginRateLimitUsesCloudFrontViewerAddress(t *testing.T) {
-	f := newFixture(t)
-	r := engine(auth.NewHandler(f.svc))
-	viewer := map[string]string{"CloudFront-Viewer-Address": "203.0.113.9:51000", "X-Forwarded-For": "1.1.1.1"}
-	for range 5 {
-		login(t, r, "errada", viewer)
-	}
-	// trocar o X-Forwarded-For não muda o IP considerado
-	viewer["X-Forwarded-For"] = "8.8.8.8"
-	w := login(t, r, "senha-da-a", viewer)
-	assert.Equal(t, http.StatusTooManyRequests, w.Code)
-	assert.JSONEq(t, `{"error":"too_many_attempts"}`, w.Body.String())
-	assert.Equal(t, "900", w.Header().Get("Retry-After"))
-	assert.Equal(t, 5, f.store.fails[ipKey("203.0.113.9", t0.Unix()/900)])
-
-	// IPv6 vem sem colchetes, com a porta depois do último ':'; conta pela
-	// faixa /64 (quem tem uma /64 troca de endereço à vontade)
-	for _, addr := range []string{"2001:db8::1:443", "2001:db8::ffff:443"} {
-		w = login(t, r, "errada", map[string]string{"CloudFront-Viewer-Address": addr})
-		assert.Equal(t, http.StatusUnauthorized, w.Code)
-	}
-	assert.Equal(t, 2, f.store.fails[ipKey("2001:db8::/64", t0.Unix()/900)])
-
-	// valor que não é IP não vira chave livre
-	login(t, r, "errada", map[string]string{"CloudFront-Viewer-Address": "qualquer-coisa"})
-	assert.Equal(t, 1, f.store.fails[ipKey("invalid", t0.Unix()/900)])
-}
-
 func TestMeAndLogout(t *testing.T) {
 	f := newFixture(t)
 	r := engine(auth.NewHandler(f.svc))

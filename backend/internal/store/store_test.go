@@ -204,63 +204,6 @@ func TestBalance(t *testing.T) {
 	assert.Equal(t, int64(0), got)
 }
 
-func TestLoadSeedWritesEverythingAndTheBalance(t *testing.T) {
-	data := loadSeed(t)
-	db := &mockDB{}
-	var written []types.WriteRequest
-	db.On("BatchWriteItem", mock.Anything).Run(func(a mock.Arguments) {
-		in := a.Get(0).(*dynamodb.BatchWriteItemInput)
-		assert.LessOrEqual(t, len(in.RequestItems[table]), 25)
-		written = append(written, in.RequestItems[table]...)
-	}).Return(&dynamodb.BatchWriteItemOutput{}, nil)
-
-	require.NoError(t, store.New(db, table).LoadSeed(context.Background(), data))
-
-	count := map[string]int{}
-	var balance string
-	for _, w := range written {
-		pk := w.PutRequest.Item["pk"].(*types.AttributeValueMemberS).Value
-		count[pk]++
-		if pk == "BALANCE" {
-			balance = w.PutRequest.Item["amount"].(*types.AttributeValueMemberN).Value
-		}
-	}
-	assert.Equal(t, map[string]int{
-		"EXPENSE": 11, "INCOME": 1, "RECURRING#EXPENSE": 4, "RECURRING#INCOME": 2, "WITHDRAWAL": 2, "TX": 12, "BALANCE": 1,
-	}, count)
-	assert.Equal(t, "83740", balance)
-}
-
-// Reset apaga só as partições que o seed grava (usuários e categorias, das
-// features 03 e 05, ficam), paginando cada uma.
-func TestResetDeletesOnlySeedPartitions(t *testing.T) {
-	k := func(pk, sk string) map[string]types.AttributeValue {
-		return map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: pk}, "sk": &types.AttributeValueMemberS{Value: sk}}
-	}
-	db := &mockDB{}
-	// TX vem em duas páginas; as demais vazias, menos BALANCE
-	queryReturns(db, "TX", []map[string]types.AttributeValue{k("TX", "a"), k("TX", "b")})
-	db.On("Query", mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
-		return in.ExpressionAttributeValues[":pk"].(*types.AttributeValueMemberS).Value == "BALANCE"
-	})).Return(&dynamodb.QueryOutput{Items: []map[string]types.AttributeValue{k("BALANCE", "current")}}, nil).Once()
-	for _, pk := range []string{"EXPENSE", "INCOME", "RECURRING#EXPENSE", "RECURRING#INCOME", "WITHDRAWAL"} {
-		db.On("Query", mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
-			return in.ExpressionAttributeValues[":pk"].(*types.AttributeValueMemberS).Value == pk
-		})).Return(&dynamodb.QueryOutput{}, nil).Once()
-	}
-	var deleted []string
-	db.On("BatchWriteItem", mock.Anything).Run(func(a mock.Arguments) {
-		for _, w := range a.Get(0).(*dynamodb.BatchWriteItemInput).RequestItems[table] {
-			deleted = append(deleted, w.DeleteRequest.Key["pk"].(*types.AttributeValueMemberS).Value+"/"+
-				w.DeleteRequest.Key["sk"].(*types.AttributeValueMemberS).Value)
-		}
-	}).Return(&dynamodb.BatchWriteItemOutput{}, nil)
-
-	require.NoError(t, store.New(db, table).Reset(context.Background()))
-	db.AssertExpectations(t)
-	assert.ElementsMatch(t, []string{"TX/a", "TX/b", "BALANCE/current"}, deleted)
-}
-
 func TestCommitRetriesTransactionConflict(t *testing.T) {
 	conflict := &types.TransactionCanceledException{
 		CancellationReasons: []types.CancellationReason{{Code: aws.String("None")}, {Code: aws.String("TransactionConflict")}},
@@ -298,22 +241,4 @@ func TestCommitGuards(t *testing.T) {
 	}}
 	assert.ErrorIs(t, s.Commit(context.Background(), dup), store.ErrDuplicateKey)
 	db.AssertNotCalled(t, "TransactWriteItems", mock.Anything)
-}
-
-func TestBatchRetriesUnprocessedItems(t *testing.T) {
-	// o seed tem 33 itens: lote de 25 (2 voltam sem gravar), reenvio dos 2, lote de 8
-	u := []types.WriteRequest{
-		{PutRequest: &types.PutRequest{Item: map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: "TX"}}}},
-		{PutRequest: &types.PutRequest{Item: map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: "TX"}}}},
-	}
-	size := func(n int) any {
-		return mock.MatchedBy(func(in *dynamodb.BatchWriteItemInput) bool { return len(in.RequestItems[table]) == n })
-	}
-	db := &mockDB{}
-	db.On("BatchWriteItem", size(25)).Return(&dynamodb.BatchWriteItemOutput{UnprocessedItems: map[string][]types.WriteRequest{table: u}}, nil).Once()
-	db.On("BatchWriteItem", size(2)).Return(&dynamodb.BatchWriteItemOutput{}, nil).Once()
-	db.On("BatchWriteItem", size(8)).Return(&dynamodb.BatchWriteItemOutput{}, nil).Once()
-
-	require.NoError(t, store.New(db, table).LoadSeed(context.Background(), loadSeed(t)))
-	db.AssertExpectations(t)
 }

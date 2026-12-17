@@ -1,0 +1,884 @@
+[
+  {
+    "amount": {
+      "N": "20000"
+    },
+    "category_id": {
+      "S": "contas"
+    },
+    "date": {
+      "S": "2026-11-10"
+    },
+    "description": {
+      "S": "Separou a mais; sobraram R$ 37,40"
+    },
+    "frequency": {
+      "S": "single"
+    },
+    "name": {
+      "S": "Luz"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "sk": {
+      "S": "luz-nov"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "240000"
+    },
+    "category_id": {
+      "S": "moradia"
+    },
+    "date": {
+      "S": "2026-12-05"
+    },
+    "frequency": {
+      "S": "fixed"
+    },
+    "name": {
+      "S": "Aluguel"
+    },
+    "occurrence_date": {
+      "S": "2026-12-05"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "recurring_id": {
+      "S": "aluguel"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "sk": {
+      "S": "aluguel"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "68000"
+    },
+    "category_id": {
+      "S": "moradia"
+    },
+    "date": {
+      "S": "2026-12-08"
+    },
+    "frequency": {
+      "S": "fixed"
+    },
+    "name": {
+      "S": "Condomínio"
+    },
+    "occurrence_date": {
+      "S": "2026-12-08"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "recurring_id": {
+      "S": "condominio"
+    },
+    "responsible_user_id": {
+      "S": "userB"
+    },
+    "sk": {
+      "S": "condominio"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "21000"
+    },
+    "category_id": {
+      "S": "contas"
+    },
+    "date": {
+      "S": "2026-12-10"
+    },
+    "description": {
+      "S": "Valor estimado; a conta ainda não chegou"
+    },
+    "frequency": {
+      "S": "single"
+    },
+    "name": {
+      "S": "Luz"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "sk": {
+      "S": "luz"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "13000"
+    },
+    "category_id": {
+      "S": "contas"
+    },
+    "date": {
+      "S": "2026-12-14"
+    },
+    "frequency": {
+      "S": "single"
+    },
+    "name": {
+      "S": "Gás"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userB"
+    },
+    "sk": {
+      "S": "gas"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "45000"
+    },
+    "category_id": {
+      "S": "moveis"
+    },
+    "date": {
+      "S": "2026-12-15"
+    },
+    "description": {
+      "S": "Sofá retrátil da sala"
+    },
+    "frequency": {
+      "S": "installment"
+    },
+    "installment_n": {
+      "N": "3"
+    },
+    "installment_of": {
+      "N": "10"
+    },
+    "name": {
+      "S": "Sofá"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "series_id": {
+      "S": "sofa"
+    },
+    "sk": {
+      "S": "sofa"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "12000"
+    },
+    "category_id": {
+      "S": "contas"
+    },
+    "date": {
+      "S": "2026-12-20"
+    },
+    "frequency": {
+      "S": "fixed"
+    },
+    "name": {
+      "S": "Internet"
+    },
+    "occurrence_date": {
+      "S": "2026-12-20"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "recurring_id": {
+      "S": "internet"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "sk": {
+      "S": "internet"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "9500"
+    },
+    "category_id": {
+      "S": "contas"
+    },
+    "date": {
+      "S": "2026-12-22"
+    },
+    "frequency": {
+      "S": "single"
+    },
+    "name": {
+      "S": "Água"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userB"
+    },
+    "sk": {
+      "S": "agua"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "8900"
+    },
+    "category_id": {
+      "S": "pets"
+    },
+    "date": {
+      "S": "2026-12-25"
+    },
+    "frequency": {
+      "S": "single"
+    },
+    "name": {
+      "S": "Plano pet"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userB"
+    },
+    "sk": {
+      "S": "pet"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "90000"
+    },
+    "category_id": {
+      "S": "mercado"
+    },
+    "date": {
+      "S": "2026-12-28"
+    },
+    "frequency": {
+      "S": "single"
+    },
+    "name": {
+      "S": "Mercado"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userB"
+    },
+    "sk": {
+      "S": "mercado"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "45000"
+    },
+    "category_id": {
+      "S": "moveis"
+    },
+    "date": {
+      "S": "2027-01-15"
+    },
+    "description": {
+      "S": "Sofá retrátil da sala"
+    },
+    "frequency": {
+      "S": "installment"
+    },
+    "installment_n": {
+      "N": "4"
+    },
+    "installment_of": {
+      "N": "10"
+    },
+    "name": {
+      "S": "Sofá"
+    },
+    "pk": {
+      "S": "EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "series_id": {
+      "S": "sofa"
+    },
+    "sk": {
+      "S": "sofa-4"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "80000"
+    },
+    "category_id": {
+      "S": "freela"
+    },
+    "date": {
+      "S": "2026-12-12"
+    },
+    "frequency": {
+      "S": "single"
+    },
+    "name": {
+      "S": "Freela"
+    },
+    "pk": {
+      "S": "INCOME"
+    },
+    "responsible_user_id": {
+      "S": "userB"
+    },
+    "sk": {
+      "S": "rec-2"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "240000"
+    },
+    "category_id": {
+      "S": "moradia"
+    },
+    "name": {
+      "S": "Aluguel"
+    },
+    "pk": {
+      "S": "RECURRING#EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "sk": {
+      "S": "aluguel"
+    },
+    "start_date": {
+      "S": "2026-12-05"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "68000"
+    },
+    "category_id": {
+      "S": "moradia"
+    },
+    "name": {
+      "S": "Condomínio"
+    },
+    "pk": {
+      "S": "RECURRING#EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userB"
+    },
+    "sk": {
+      "S": "condominio"
+    },
+    "start_date": {
+      "S": "2026-12-08"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "12000"
+    },
+    "category_id": {
+      "S": "contas"
+    },
+    "name": {
+      "S": "Internet"
+    },
+    "pk": {
+      "S": "RECURRING#EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "sk": {
+      "S": "internet"
+    },
+    "start_date": {
+      "S": "2026-12-20"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "5590"
+    },
+    "category_id": {
+      "S": "lazer"
+    },
+    "name": {
+      "S": "Streaming"
+    },
+    "pk": {
+      "S": "RECURRING#EXPENSE"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "sk": {
+      "S": "streaming"
+    },
+    "start_date": {
+      "S": "2026-12-18"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "650000"
+    },
+    "category_id": {
+      "S": "salario"
+    },
+    "name": {
+      "S": "Salário"
+    },
+    "pk": {
+      "S": "RECURRING#INCOME"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "sk": {
+      "S": "sal-A"
+    },
+    "start_date": {
+      "S": "2026-12-05"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "520000"
+    },
+    "category_id": {
+      "S": "salario"
+    },
+    "name": {
+      "S": "Salário"
+    },
+    "pk": {
+      "S": "RECURRING#INCOME"
+    },
+    "responsible_user_id": {
+      "S": "userB"
+    },
+    "sk": {
+      "S": "sal-B"
+    },
+    "start_date": {
+      "S": "2026-12-05"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "20000"
+    },
+    "category_id": {
+      "S": "saude"
+    },
+    "date": {
+      "S": "2026-12-02"
+    },
+    "description": {
+      "S": "Farmácia"
+    },
+    "pk": {
+      "S": "WITHDRAWAL"
+    },
+    "responsible_user_id": {
+      "S": "userA"
+    },
+    "sk": {
+      "S": "farmacia"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "amount": {
+      "N": "30000"
+    },
+    "category_id": {
+      "S": "presentes"
+    },
+    "date": {
+      "S": "2026-12-06"
+    },
+    "description": {
+      "S": "Presente da mãe"
+    },
+    "pk": {
+      "S": "WITHDRAWAL"
+    },
+    "responsible_user_id": {
+      "S": "userB"
+    },
+    "sk": {
+      "S": "presente"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-13"
+    },
+    "delta": {
+      "N": "13000"
+    },
+    "expense_id": {
+      "S": "gas"
+    },
+    "kind": {
+      "S": "reservation"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-gas-reservation"
+    },
+    "user_id": {
+      "S": "userA"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-12"
+    },
+    "delta": {
+      "N": "12000"
+    },
+    "expense_id": {
+      "S": "internet"
+    },
+    "kind": {
+      "S": "reservation"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-internet-reservation"
+    },
+    "user_id": {
+      "S": "userA"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-10"
+    },
+    "delta": {
+      "N": "90000"
+    },
+    "expense_id": {
+      "S": "mercado"
+    },
+    "kind": {
+      "S": "reservation"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-mercado-reservation"
+    },
+    "user_id": {
+      "S": "userB"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-01"
+    },
+    "delta": {
+      "N": "240000"
+    },
+    "expense_id": {
+      "S": "aluguel"
+    },
+    "kind": {
+      "S": "reservation"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-aluguel-reservation"
+    },
+    "user_id": {
+      "S": "userA"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-05"
+    },
+    "delta": {
+      "N": "-240000"
+    },
+    "expense_id": {
+      "S": "aluguel"
+    },
+    "kind": {
+      "S": "payment"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-aluguel-payment"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-02"
+    },
+    "delta": {
+      "N": "68000"
+    },
+    "expense_id": {
+      "S": "condominio"
+    },
+    "kind": {
+      "S": "reservation"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-condominio-reservation"
+    },
+    "user_id": {
+      "S": "userB"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-08"
+    },
+    "delta": {
+      "N": "-68000"
+    },
+    "expense_id": {
+      "S": "condominio"
+    },
+    "kind": {
+      "S": "payment"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-condominio-payment"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-11-05"
+    },
+    "delta": {
+      "N": "23740"
+    },
+    "expense_id": {
+      "S": "luz-nov"
+    },
+    "kind": {
+      "S": "reservation"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-luz-nov-reservation"
+    },
+    "user_id": {
+      "S": "userA"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-11-10"
+    },
+    "delta": {
+      "N": "-20000"
+    },
+    "expense_id": {
+      "S": "luz-nov"
+    },
+    "kind": {
+      "S": "payment"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-luz-nov-payment"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-02"
+    },
+    "delta": {
+      "N": "-20000"
+    },
+    "kind": {
+      "S": "withdrawal"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-farmacia-withdrawal"
+    },
+    "user_id": {
+      "S": "userA"
+    },
+    "withdrawal_id": {
+      "S": "farmacia"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-09"
+    },
+    "delta": {
+      "N": "15000"
+    },
+    "kind": {
+      "S": "repayment"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-farmacia-repayment-1"
+    },
+    "user_id": {
+      "S": "userA"
+    },
+    "withdrawal_id": {
+      "S": "farmacia"
+    }
+  },
+  {
+    "date": {
+      "S": "2026-12-06"
+    },
+    "delta": {
+      "N": "-30000"
+    },
+    "kind": {
+      "S": "withdrawal"
+    },
+    "pk": {
+      "S": "TX"
+    },
+    "sk": {
+      "S": "tx-presente-withdrawal"
+    },
+    "user_id": {
+      "S": "userB"
+    },
+    "withdrawal_id": {
+      "S": "presente"
+    }
+  },
+  {
+    "amount": {
+      "N": "83740"
+    },
+    "pk": {
+      "S": "BALANCE"
+    },
+    "sk": {
+      "S": "current"
+    }
+  }
+]

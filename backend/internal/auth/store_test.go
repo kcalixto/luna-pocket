@@ -82,115 +82,32 @@ func TestStoreSessions(t *testing.T) {
 	rev.AssertExpectations(t)
 }
 
-func TestStoreReserveAttempt(t *testing.T) {
-	db := &mockDB{}
-	var keys []string
-	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
-		return in.Key["pk"].(*types.AttributeValueMemberS).Value == "LOGINFAIL" &&
-			aws.ToString(in.UpdateExpression) == "ADD #c :one SET #ttl = if_not_exists(#ttl, :ttl)" &&
-			aws.ToString(in.ConditionExpression) == "attribute_not_exists(#c) OR #c < :max" &&
-			in.ExpressionAttributeValues[":ttl"].(*types.AttributeValueMemberN).Value == "1797433200"
-	})).Run(func(a mock.Arguments) {
-		in := a.Get(0).(*dynamodb.UpdateItemInput)
-		keys = append(keys, in.Key["sk"].(*types.AttributeValueMemberS).Value+"<"+in.ExpressionAttributeValues[":max"].(*types.AttributeValueMemberN).Value)
-	}).Return(&dynamodb.UpdateItemOutput{}, nil)
-	ok, err := auth.NewStore(db, table).ReserveAttempt(context.Background(), t0,
-		auth.Limit{Key: "all#7", Max: 100}, auth.Limit{Key: "ip#1.2.3.4#7", Max: 5})
-	require.NoError(t, err)
-	assert.True(t, ok)
-	assert.Equal(t, []string{"all#7<100", "ip#1.2.3.4#7<5"}, keys)
-}
-
-// O global passou e o do IP estourou: devolve a vaga do global e recusa.
-func TestStoreReserveAttemptRefundsWhenALaterLimitFails(t *testing.T) {
-	db := &mockDB{}
-	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
-		return in.Key["sk"].(*types.AttributeValueMemberS).Value == "all#7" && in.ConditionExpression != nil
-	})).Return(&dynamodb.UpdateItemOutput{}, nil).Once()
-	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
-		return in.Key["sk"].(*types.AttributeValueMemberS).Value == "ip#1.2.3.4#7"
-	})).Return(nil, &types.ConditionalCheckFailedException{}).Once()
-	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
-		return in.Key["sk"].(*types.AttributeValueMemberS).Value == "all#7" && in.ConditionExpression == nil &&
-			aws.ToString(in.UpdateExpression) == "ADD #c :minus" &&
-			in.ExpressionAttributeValues[":minus"].(*types.AttributeValueMemberN).Value == "-1"
-	})).Return(&dynamodb.UpdateItemOutput{}, nil).Once()
-
-	ok, err := auth.NewStore(db, table).ReserveAttempt(context.Background(), t0,
-		auth.Limit{Key: "all#7", Max: 100}, auth.Limit{Key: "ip#1.2.3.4#7", Max: 5})
-	require.NoError(t, err)
-	assert.False(t, ok)
-	db.AssertExpectations(t)
-}
-
-func TestStoreReleaseAttempt(t *testing.T) {
-	db := &mockDB{}
-	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
-		return aws.ToString(in.UpdateExpression) == "ADD #c :minus"
-	})).Return(&dynamodb.UpdateItemOutput{}, nil).Twice()
-	require.NoError(t, auth.NewStore(db, table).ReleaseAttempt(context.Background(), "all#7", "ip#1.2.3.4#7"))
-	db.AssertExpectations(t)
-}
-
-// Trocar a senha derruba as sessões abertas daquele usuário.
-func TestStoreRevokeUserSessions(t *testing.T) {
-	db := &mockDB{}
-	db.On("Query", mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
-		return in.ExpressionAttributeValues[":pk"].(*types.AttributeValueMemberS).Value == "SESSION" &&
-			aws.ToString(in.FilterExpression) == "user_id = :u" &&
-			in.ExpressionAttributeValues[":u"].(*types.AttributeValueMemberS).Value == "userA"
-	})).Return(&dynamodb.QueryOutput{Items: []map[string]types.AttributeValue{
-		{"pk": s("SESSION"), "sk": s("h1")}, {"pk": s("SESSION"), "sk": s("h2")},
-	}}, nil)
-	var revoked []string
-	db.On("UpdateItem", mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
-		return aws.ToString(in.UpdateExpression) == "SET revoked = :t"
-	})).Run(func(a mock.Arguments) {
-		revoked = append(revoked, a.Get(0).(*dynamodb.UpdateItemInput).Key["sk"].(*types.AttributeValueMemberS).Value)
-	}).Return(&dynamodb.UpdateItemOutput{}, nil)
-
-	n, err := auth.NewStore(db, table).RevokeUserSessions(context.Background(), "userA")
-	require.NoError(t, err)
-	assert.Equal(t, 2, n)
-	assert.Equal(t, []string{"h1", "h2"}, revoked)
-}
-
-func TestSSMHashesCachesAndPaginates(t *testing.T) {
+func TestSSMPasswordsCachesAndPaginates(t *testing.T) {
 	m := &mockSSM{}
-	path := "/luna/dev/password-hash/"
+	path := "/luna/dev/password/"
 	m.On("GetParametersByPath", mock.MatchedBy(func(in *ssm.GetParametersByPathInput) bool {
 		return aws.ToString(in.Path) == path && aws.ToBool(in.WithDecryption) && in.NextToken == nil
 	})).Return(&ssm.GetParametersByPathOutput{
-		Parameters: []ssmtypes.Parameter{{Name: aws.String(path + "userA"), Value: aws.String("hA")}},
+		Parameters: []ssmtypes.Parameter{{Name: aws.String(path + "userA"), Value: aws.String("senha-a")}},
 		NextToken:  aws.String("p2"),
 	}, nil).Once()
 	m.On("GetParametersByPath", mock.MatchedBy(func(in *ssm.GetParametersByPathInput) bool { return aws.ToString(in.NextToken) == "p2" })).
-		Return(&ssm.GetParametersByPathOutput{Parameters: []ssmtypes.Parameter{{Name: aws.String(path + "userB"), Value: aws.String("hB")}}}, nil).Once()
+		Return(&ssm.GetParametersByPathOutput{Parameters: []ssmtypes.Parameter{{Name: aws.String(path + "userB"), Value: aws.String("senha-b")}}}, nil).Once()
 
 	now := t0
-	h := auth.NewSSMHashes(m, "dev", func() time.Time { return now })
-	got, err := h.Hashes(context.Background())
+	h := auth.NewSSMPasswords(m, "dev", func() time.Time { return now })
+	got, err := h.Passwords(context.Background())
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"userA": "hA", "userB": "hB"}, got)
+	assert.Equal(t, map[string]string{"userA": "senha-a", "userB": "senha-b"}, got)
 
 	now = now.Add(4 * time.Minute) // dentro dos 5 minutos: do cache
-	_, err = h.Hashes(context.Background())
+	_, err = h.Passwords(context.Background())
 	require.NoError(t, err)
 	m.AssertExpectations(t)
 
 	m.On("GetParametersByPath", mock.Anything).Return(&ssm.GetParametersByPathOutput{}, nil).Once()
 	now = now.Add(2 * time.Minute) // venceu: relê
-	got, err = h.Hashes(context.Background())
+	got, err = h.Passwords(context.Background())
 	require.NoError(t, err)
 	assert.Empty(t, got)
-}
-
-func TestSSMHashesPut(t *testing.T) {
-	m := &mockSSM{}
-	m.On("PutParameter", mock.MatchedBy(func(in *ssm.PutParameterInput) bool {
-		return aws.ToString(in.Name) == "/luna/prd/password-hash/userA" && aws.ToString(in.Value) == "$argon2id$..." &&
-			in.Type == ssmtypes.ParameterTypeSecureString && aws.ToBool(in.Overwrite)
-	})).Return(&ssm.PutParameterOutput{}, nil)
-	require.NoError(t, auth.NewSSMHashes(m, "prd", time.Now).Put(context.Background(), "userA", "$argon2id$..."))
-	m.AssertExpectations(t)
 }

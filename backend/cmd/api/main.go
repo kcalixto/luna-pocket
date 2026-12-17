@@ -35,7 +35,7 @@ func newAuth(ctx context.Context, stage, table string) (*auth.Handler, error) {
 	}
 	svc := auth.NewService(
 		auth.NewStore(dynamodb.NewFromConfig(awsCfg), table),
-		auth.NewSSMHashes(ssm.NewFromConfig(awsCfg), stage, time.Now),
+		auth.NewSSMPasswords(ssm.NewFromConfig(awsCfg), stage, time.Now),
 		auth.Options{},
 	)
 	return auth.NewHandler(svc), nil
