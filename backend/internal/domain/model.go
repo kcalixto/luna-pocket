@@ -14,6 +14,9 @@ type Category struct {
 	Name  string
 	Color string
 	Icon  string // nome Lucide em kebab-case
+	// Deleted marca a categoria excluída: some da lista, mas continua
+	// resolvendo o nome de lançamentos excluídos que ainda apontem para ela.
+	Deleted bool
 }
 
 // Frequency é a frequência de um lançamento.

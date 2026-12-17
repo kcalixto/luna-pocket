@@ -54,6 +54,7 @@ const (
 
 const (
 	pkWithdrawal = "WITHDRAWAL"
+	pkCategory   = "CATEGORY"
 	pkTx         = "TX"
 	pkBalance    = "BALANCE"
 	skBalance    = "current"
@@ -89,8 +90,15 @@ type WithdrawalWrite struct {
 	Version    int
 }
 
+// CategoryWrite grava uma categoria. Version é a versão lida (0 = nova).
+type CategoryWrite struct {
+	Category domain.Category
+	Version  int
+}
+
 // Change é tudo o que uma ação grava, de uma vez.
 type Change struct {
+	Categories   []CategoryWrite
 	Entries      []EntryWrite
 	Recurring    []RecurringWrite
 	Withdrawals  []WithdrawalWrite
@@ -169,6 +177,23 @@ func (s *Store) Withdrawals(ctx context.Context) ([]Versioned[domain.Withdrawal]
 	return out, nil
 }
 
+// Categories devolve todas as categorias, inclusive as excluídas.
+func (s *Store) Categories(ctx context.Context) ([]Versioned[domain.Category], error) {
+	items, err := s.query(ctx, pkCategory)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Versioned[domain.Category], 0, len(items))
+	for _, it := range items {
+		var c categoryItem
+		if err := attributevalue.UnmarshalMap(it, &c); err != nil {
+			return nil, fmt.Errorf("lendo categoria: %w", err)
+		}
+		out = append(out, Versioned[domain.Category]{Value: c.toDomain(), Version: c.Version})
+	}
+	return out, nil
+}
+
 // Transactions devolve todas as transações (o Ledger decide quais valem).
 func (s *Store) Transactions(ctx context.Context) ([]domain.Transaction, error) {
 	items, err := s.query(ctx, pkTx)
@@ -222,6 +247,11 @@ func (s *Store) Commit(ctx context.Context, c Change) error {
 		}
 		items = append(items, s.put(av, version))
 		return nil
+	}
+	for _, w := range c.Categories {
+		if err := add(categoryFrom(w.Category, w.Version+1), w.Version); err != nil {
+			return err
+		}
 	}
 	for _, w := range c.Entries {
 		if err := add(entryFrom(w.Kind, w.Entry, w.Version+1), w.Version); err != nil {

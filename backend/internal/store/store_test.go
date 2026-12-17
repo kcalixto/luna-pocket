@@ -242,3 +242,29 @@ func TestCommitGuards(t *testing.T) {
 	assert.ErrorIs(t, s.Commit(context.Background(), dup), store.ErrDuplicateKey)
 	db.AssertNotCalled(t, "TransactWriteItems", mock.Anything)
 }
+
+// Categorias: partição CATEGORY, com trava de versão e exclusão lógica
+// (deleted), lidas de volta inclusive as excluídas.
+func TestCategoriesRoundTripWithVersionAndDeleted(t *testing.T) {
+	data := loadSeed(t)
+	nova := data.Categories[0]
+	excluida := data.Categories[3]
+	excluida.Deleted = true
+	in := captureCommit(t, store.Change{Categories: []store.CategoryWrite{{Category: nova}, {Category: excluida, Version: 2}}})
+
+	require.Len(t, in.TransactItems, 2)
+	p0, p1 := in.TransactItems[0].Put, in.TransactItems[1].Put
+	assert.Equal(t, "CATEGORY", p0.Item["pk"].(*types.AttributeValueMemberS).Value)
+	assert.Equal(t, nova.ID, p0.Item["sk"].(*types.AttributeValueMemberS).Value)
+	assert.Equal(t, "attribute_not_exists(pk)", aws.ToString(p0.ConditionExpression))
+	assert.NotContains(t, p0.Item, "deleted", "não excluída não grava o atributo")
+	assert.Equal(t, "version = :v", aws.ToString(p1.ConditionExpression))
+	assert.Equal(t, "3", p1.Item["version"].(*types.AttributeValueMemberN).Value)
+	assert.Equal(t, true, p1.Item["deleted"].(*types.AttributeValueMemberBOOL).Value)
+
+	db := &mockDB{}
+	queryReturns(db, "CATEGORY", putItems(in, "CATEGORY"))
+	got, err := store.New(db, table).Categories(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, []store.Versioned[domain.Category]{{Value: nova, Version: 1}, {Value: excluida, Version: 3}}, got)
+}

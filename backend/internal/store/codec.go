@@ -171,3 +171,21 @@ func parseDate(s string) (domain.Date, error) {
 	}
 	return d, nil
 }
+
+type categoryItem struct {
+	PK      string `dynamodbav:"pk"`
+	SK      string `dynamodbav:"sk"`
+	Name    string `dynamodbav:"name"`
+	Color   string `dynamodbav:"color"`
+	Icon    string `dynamodbav:"icon"`
+	Deleted bool   `dynamodbav:"deleted,omitempty"`
+	Version int    `dynamodbav:"version"`
+}
+
+func categoryFrom(c domain.Category, version int) categoryItem {
+	return categoryItem{PK: pkCategory, SK: c.ID, Name: c.Name, Color: c.Color, Icon: c.Icon, Deleted: c.Deleted, Version: version}
+}
+
+func (it categoryItem) toDomain() domain.Category {
+	return domain.Category{ID: it.SK, Name: it.Name, Color: it.Color, Icon: it.Icon, Deleted: it.Deleted}
+}
