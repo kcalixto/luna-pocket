@@ -18,6 +18,7 @@ type fakeStore struct {
 	mu        sync.Mutex
 	entries   map[string]store.Versioned[domain.Entry] // kind|id
 	recurring map[store.Kind][]domain.Recurring
+	cats      []domain.Category
 	wds       []domain.Withdrawal
 	txs       map[string]domain.Transaction
 	order     []string
@@ -33,6 +34,7 @@ func newFake(d seed.Data) *fakeStore {
 		entries:   map[string]store.Versioned[domain.Entry]{},
 		recurring: map[store.Kind][]domain.Recurring{store.KindExpense: d.ExpenseRecurring, store.KindIncome: d.IncomeRecurring},
 		wds:       d.Withdrawals,
+		cats:      d.Categories,
 		txs:       map[string]domain.Transaction{},
 	}
 	for _, e := range d.Expenses {
@@ -61,7 +63,19 @@ func (f *fakeStore) Entries(_ context.Context, k store.Kind) ([]store.Versioned[
 	return out, nil
 }
 
+func (f *fakeStore) Categories(context.Context) ([]store.Versioned[domain.Category], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []store.Versioned[domain.Category]
+	for _, c := range f.cats {
+		out = append(out, store.Versioned[domain.Category]{Value: c, Version: 1})
+	}
+	return out, nil
+}
+
 func (f *fakeStore) Recurring(_ context.Context, k store.Kind) ([]store.Versioned[domain.Recurring], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	var out []store.Versioned[domain.Recurring]
 	for _, r := range f.recurring[k] {
 		out = append(out, store.Versioned[domain.Recurring]{Value: r, Version: 1})
@@ -101,8 +115,18 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	// o que o falso ainda não grava falha alto, em vez de sumir em silêncio
-	if len(c.Recurring) > 0 || len(c.Withdrawals) > 0 {
-		return errors.New("fakeStore: modelos e saques ainda não implementados")
+	if len(c.Withdrawals) > 0 || len(c.Categories) > 0 {
+		return errors.New("fakeStore: saques e categorias ainda não implementados")
+	}
+	for _, w := range c.Recurring {
+		if w.Version != 0 {
+			return errors.New("fakeStore: editar modelo ainda não implementado")
+		}
+		for _, r := range f.recurring[w.Kind] {
+			if r.ID == w.Recurring.ID {
+				return fmt.Errorf("%w: %s", store.ErrConflict, r.ID)
+			}
+		}
 	}
 	seen := map[string]bool{}
 	for _, w := range c.Entries {
@@ -124,6 +148,9 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 	}
 	for _, w := range c.Entries {
 		f.entries[string(w.Kind)+"|"+w.Entry.ID] = store.Versioned[domain.Entry]{Value: w.Entry, Version: w.Version + 1}
+	}
+	for _, w := range c.Recurring {
+		f.recurring[w.Kind] = append(f.recurring[w.Kind], w.Recurring)
 	}
 	for _, t := range c.Transactions {
 		f.txs[t.ID] = t

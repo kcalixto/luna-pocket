@@ -227,3 +227,105 @@ func TestErrors(t *testing.T) {
 	_, err = svc.Undo(ctx, "streaming@2026-12-18") // fantasma é sempre pendente
 	assert.ErrorIs(t, err, domain.ErrNothingToUndo)
 }
+
+func newExpense() domain.NewExpense {
+	return domain.NewExpense{
+		Frequency: domain.FrequencySingle, Amount: 12000, Date: domain.MustDate("2026-12-20"),
+		Name: "Mercado", CategoryID: "mercado", ResponsibleUserID: "userB",
+	}
+}
+
+func TestCreateExpenseSingle(t *testing.T) {
+	svc, f := setup(t)
+	n, err := svc.CreateExpense(context.Background(), newExpense())
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	require.Len(t, f.commits, 1)
+	c := f.commits[0]
+	assert.Empty(t, c.Transactions, "lançar não mexe no saldo")
+	assert.Empty(t, c.Recurring)
+	require.Len(t, c.Entries, 1)
+	w := c.Entries[0]
+	assert.Equal(t, store.KindExpense, w.Kind)
+	assert.Equal(t, 0, w.Version, "criação: attribute_not_exists")
+	assert.Equal(t, "Mercado", w.Entry.Name)
+
+	// aparece nas contas a pagar de quem é responsável
+	bills, err := svc.Bills(context.Background(), "userB", dec)
+	require.NoError(t, err)
+	var names []string
+	for _, b := range bills {
+		if b.Expense != nil {
+			names = append(names, b.Expense.Name)
+		}
+	}
+	assert.Contains(t, names, "Mercado")
+}
+
+func TestCreateExpenseFixedWritesOnlyTheModel(t *testing.T) {
+	svc, f := setup(t)
+	in := newExpense()
+	in.Frequency = domain.FrequencyFixed
+	n, err := svc.CreateExpense(context.Background(), in)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	c := f.commits[0]
+	assert.Empty(t, c.Entries)
+	assert.Empty(t, c.Transactions)
+	require.Len(t, c.Recurring, 1)
+	assert.Equal(t, store.KindExpense, c.Recurring[0].Kind)
+	assert.Equal(t, 0, c.Recurring[0].Version)
+
+	// a fantasma de janeiro existe sem nada gravado
+	m, err := svc.Month(context.Background(), domain.MustMonth("2027-01"))
+	require.NoError(t, err)
+	var ghost bool
+	for _, v := range m.Expenses {
+		if v.Name == "Mercado" && v.IsGhost() && v.Date.String() == "2027-01-20" {
+			ghost = true
+		}
+	}
+	assert.True(t, ghost)
+}
+
+func TestCreateExpenseInstallmentInOneCommit(t *testing.T) {
+	svc, f := setup(t)
+	in := newExpense()
+	in.Frequency = domain.FrequencyInstallment
+	in.Amount = 480000
+	in.Installments = 48
+	n, err := svc.CreateExpense(context.Background(), in)
+	require.NoError(t, err)
+	assert.Equal(t, 48, n)
+	require.Len(t, f.commits, 1)
+	assert.Len(t, f.commits[0].Entries, 48)
+	assert.Empty(t, f.commits[0].Transactions)
+}
+
+func TestCreateExpenseRejects(t *testing.T) {
+	data, err := seed.LoadFile("../../../docs/handoff/mock/seed.json")
+	require.NoError(t, err)
+	tests := []struct {
+		name   string
+		change func(*domain.NewExpense)
+		want   error
+	}{
+		{"categoria inexistente", func(in *domain.NewExpense) { in.CategoryID = "nao-existe" }, ledger.ErrInvalidCategory},
+		{"categoria vazia", func(in *domain.NewExpense) { in.CategoryID = "" }, ledger.ErrInvalidCategory},
+		{"categoria excluída", func(in *domain.NewExpense) { in.CategoryID = "apagada" }, ledger.ErrInvalidCategory},
+		{"responsável de fora", func(in *domain.NewExpense) { in.ResponsibleUserID = "userC" }, ledger.ErrInvalidResponsible},
+		{"responsável vazio", func(in *domain.NewExpense) { in.ResponsibleUserID = "" }, ledger.ErrInvalidResponsible},
+		{"regra do domínio", func(in *domain.NewExpense) { in.Amount = 0 }, domain.ErrInvalidAmount},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, f := setup(t)
+			f.cats = append(append([]domain.Category{}, data.Categories...), domain.Category{ID: "apagada", Name: "Apagada", Deleted: true})
+			in := newExpense()
+			tt.change(&in)
+			_, err := svc.CreateExpense(context.Background(), in)
+			assert.ErrorIs(t, err, tt.want)
+			assert.Empty(t, f.commits, "nada é gravado")
+		})
+	}
+}

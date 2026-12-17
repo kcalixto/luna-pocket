@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,8 +20,17 @@ import (
 // na regra do modelo (ou já foi materializada com outro ID).
 var ErrNotFound = errors.New("despesa não encontrada")
 
+// Erros da criação de lançamento que dependem do estado.
+var (
+	// ErrInvalidCategory: a categoria não existe ou foi excluída.
+	ErrInvalidCategory = errors.New("categoria inexistente ou excluída")
+	// ErrInvalidResponsible: o responsável não é um dos dois usuários.
+	ErrInvalidResponsible = errors.New("responsável inválido")
+)
+
 // Store é o que o serviço precisa do store (internal/store.Store cumpre).
 type Store interface {
+	Categories(ctx context.Context) ([]store.Versioned[domain.Category], error)
 	Entries(ctx context.Context, k store.Kind) ([]store.Versioned[domain.Entry], error)
 	Recurring(ctx context.Context, k store.Kind) ([]store.Versioned[domain.Recurring], error)
 	Withdrawals(ctx context.Context) ([]store.Versioned[domain.Withdrawal], error)
@@ -96,6 +106,47 @@ func (s *Service) Bills(ctx context.Context, userID string, m domain.Month) ([]d
 		views = append(views, domain.ViewExpense(e, st.ledger, st.today))
 	}
 	return domain.BillsToPay(userID, m, st.today, views, st.withdrawalViews()), nil
+}
+
+// CreateExpense lança uma despesa nova (única, fixa ou parcelada) num Commit
+// só, sem transação nem saldo: lançar não mexe no saldo. Devolve quantos
+// itens foram gravados (1, ou as N parcelas).
+func (s *Service) CreateExpense(ctx context.Context, in domain.NewExpense) (int, error) {
+	plan, err := domain.PlanExpense(in, s.opt.NewID)
+	if err != nil {
+		return 0, fmt.Errorf("nova despesa: %w", err)
+	}
+	if !slices.Contains(s.opt.Users, in.ResponsibleUserID) {
+		return 0, fmt.Errorf("nova despesa: %w", ErrInvalidResponsible)
+	}
+	if err := s.liveCategory(ctx, in.CategoryID); err != nil {
+		return 0, fmt.Errorf("nova despesa: %w", err)
+	}
+	c := store.Change{}
+	for _, e := range plan.Entries {
+		c.Entries = append(c.Entries, store.EntryWrite{Kind: store.KindExpense, Entry: e})
+	}
+	if plan.Recurring != nil {
+		c.Recurring = []store.RecurringWrite{{Kind: store.KindExpense, Recurring: *plan.Recurring}}
+	}
+	if err := s.store.Commit(ctx, c); err != nil {
+		return 0, fmt.Errorf("nova despesa: %w", err)
+	}
+	return len(c.Entries) + len(c.Recurring), nil
+}
+
+// liveCategory confere que a categoria existe e não foi excluída.
+func (s *Service) liveCategory(ctx context.Context, id string) error {
+	cats, err := s.store.Categories(ctx)
+	if err != nil {
+		return fmt.Errorf("carregando categorias: %w", err)
+	}
+	for _, c := range cats {
+		if c.Value.ID == id && !c.Value.Deleted {
+			return nil
+		}
+	}
+	return ErrInvalidCategory
 }
 
 // Reserve separa a despesa. Uma fantasma é materializada na mesma escrita
