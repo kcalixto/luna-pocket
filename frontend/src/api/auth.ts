@@ -2,7 +2,8 @@ import { apiGet, apiPost } from './client'
 
 export type User = { id: string; name: string; color: string }
 
-export type Me = { user: User; users: User[] }
+// today: o "hoje" do app (AAAA-MM-DD em São Paulo), calculado no backend
+export type Me = { user: User; users: User[]; today: string }
 
 export type LoginFailure = 'wrong_password' | 'too_many_attempts' | 'offline' | 'server'
 

@@ -1,7 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { type FormEvent, useId, useState } from 'react'
 import { type LoginFailure, type User, login } from '../api/auth'
-import Estrelas from '../componentes/Estrelas'
 
 // Textos do erro: a tela não foi desenhada (06-decisoes.md); seguem a voz do
 // handoff e estão registrados na spec da feature 03.
@@ -40,7 +39,6 @@ export default function Login({ onEntrar }: Props) {
 
   return (
     <main className="app-coluna tela-login">
-      <Estrelas />
       <div className="login-marca">
         {/* ícone moon do Lucide preenchido com a cor lua (03-design-system.md) */}
         <img className="marca-lua" src="/lua.svg" alt="" width="120" height="120" />

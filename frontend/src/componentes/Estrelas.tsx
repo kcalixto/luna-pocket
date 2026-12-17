@@ -1,17 +1,70 @@
-// Céu de fundo do Login: decorativo, some para leitor de tela. O brilho
-// para com prefers-reduced-motion (app.css).
-const ESTRELAS: Array<[x: number, y: number, r: number, atraso: number]> = [
-  [34, 58, 1.2, 0], [92, 120, 0.8, 1.6], [150, 40, 1, 3.1], [228, 96, 1.4, 0.7],
-  [300, 52, 0.9, 2.4], [356, 132, 1.1, 4.2], [60, 210, 0.7, 2.9], [188, 176, 0.9, 1.1],
-  [330, 236, 1.2, 3.6], [20, 330, 0.8, 0.4], [262, 300, 0.7, 2.0], [372, 360, 0.9, 4.8],
-  [120, 290, 1, 3.3], [210, 380, 0.8, 1.9], [70, 420, 1.1, 0.9], [318, 430, 0.7, 2.7],
-]
+// Céu de todas as telas (design system, "Estrelas do fundo"): decorativo,
+// fixo atrás do conteúdo e escondido do leitor de tela. ~1 estrela a cada
+// 5.200 px², mais densas no topo; ~35% piscam (3–7 s) e algumas viram brilho
+// de 4 pontas. Gerado uma vez, com semente fixa: o céu é sempre o mesmo.
+// O brilho para com prefers-reduced-motion (app.css).
+
+const LARGURA = 390
+const ALTURA = 844
+
+type Estrela = { x: number; y: number; r: number; opacidade: number; pisca?: { duracao: number; atraso: number } }
+
+function sorteador(semente: number) {
+  let s = semente
+  return () => {
+    s = (s * 1664525 + 1013904223) % 4294967296
+    return s / 4294967296
+  }
+}
+
+function gerar(): { estrelas: Estrela[]; brilhos: Array<{ x: number; y: number; t: number }> } {
+  const r = sorteador(20261216)
+  const total = Math.round((LARGURA * ALTURA) / 5200)
+  const estrelas: Estrela[] = []
+  for (let i = 0; i < total; i++) {
+    estrelas.push({
+      x: r() * LARGURA,
+      y: Math.pow(r(), 1.7) * ALTURA, // mais densas no topo
+      r: 0.6 + r() * 1.0,
+      opacidade: 0.25 + r() * 0.6,
+      pisca: r() < 0.35 ? { duracao: 3 + r() * 4, atraso: r() * 6 } : undefined,
+    })
+  }
+  const brilhos = Array.from({ length: 4 }, () => ({ x: r() * LARGURA, y: Math.pow(r(), 1.5) * ALTURA * 0.7, t: 3 + r() * 2 }))
+  return { estrelas, brilhos }
+}
+
+const CEU = gerar()
+
+function quatroPontas(x: number, y: number, t: number) {
+  const f = t / 4
+  return `M${x} ${y - t} L${x + f} ${y - f} L${x + t} ${y} L${x + f} ${y + f} L${x} ${y + t} L${x - f} ${y + f} L${x - t} ${y} L${x - f} ${y - f} Z`
+}
 
 export default function Estrelas() {
   return (
-    <svg className="estrelas" viewBox="0 0 390 460" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
-      {ESTRELAS.map(([x, y, r, atraso]) => (
-        <circle key={`${x}-${y}`} className="estrela" cx={x} cy={y} r={r} style={{ animationDelay: `${atraso}s` }} />
+    <svg
+      className="estrelas"
+      viewBox={`0 0 ${LARGURA} ${ALTURA}`}
+      preserveAspectRatio="xMidYMin slice"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {CEU.estrelas.map((e, i) => (
+        <circle
+          key={i}
+          className={e.pisca ? 'estrela estrela-pisca' : 'estrela'}
+          cx={e.x.toFixed(1)}
+          cy={e.y.toFixed(1)}
+          r={e.r.toFixed(2)}
+          style={{
+            opacity: e.opacidade,
+            ...(e.pisca && { animationDuration: `${e.pisca.duracao.toFixed(1)}s`, animationDelay: `${e.pisca.atraso.toFixed(1)}s` }),
+          }}
+        />
+      ))}
+      {CEU.brilhos.map((b, i) => (
+        <path key={`b${i}`} className="estrela estrela-pisca" d={quatroPontas(b.x, b.y, b.t)} style={{ opacity: 0.7, animationDuration: '6s' }} />
       ))}
     </svg>
   )

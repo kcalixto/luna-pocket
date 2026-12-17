@@ -1,5 +1,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100dvh; }
+/* as estrelas (fixas, z-index -1) ficam atrás do conteúdo e na frente do fundo */
+#root { isolation: isolate; }
 
 /* celular primeiro; no desktop, coluna central (CLAUDE.md) */
 .app-coluna {
@@ -44,18 +46,16 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 }
 
 .estrelas {
-  position: absolute;
-  inset: 0 0 auto 0;
+  position: fixed;
+  inset: 0;
   width: 100%;
-  height: 460px;
+  height: 100%;
   z-index: -1;
+  pointer-events: none;
 }
 
-.estrela {
-  fill: var(--luna-texto);
-  opacity: 0.6;
-  animation: brilho 5s ease-in-out infinite;
-}
+.estrela { fill: var(--luna-texto); }
+.estrela-pisca { animation: brilho 5s ease-in-out infinite; }
 
 @keyframes brilho {
   0%, 100% { opacity: 0.2; }
@@ -63,7 +63,7 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .estrela { animation: none; }
+  .estrela-pisca { animation: none; }
 }
 
 .login-marca {
@@ -168,3 +168,206 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 
 .botao-primario:focus-visible,
 .botao-secundario:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+
+/* ── Comuns ── */
+.botao-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--luna-texto-2);
+  cursor: pointer;
+}
+.botao-icone:focus-visible,
+.aba:focus-visible,
+.botao-mais:focus-visible,
+.seletor-mes-nome:focus-visible,
+.opcao-lancamento:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+
+.avatar { display: block; border-radius: 50%; }
+
+/* ── Carregando ── */
+.carregando { justify-content: flex-start; padding-top: 24px; }
+.esqueletos { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.esqueleto { display: block; border-radius: 16px; background: var(--luna-superficie); animation: pulso 1.6s ease-in-out infinite; }
+.esqueleto-barra { height: 44px; width: 55%; }
+.esqueleto-mes { height: 44px; width: 70%; align-self: center; border-radius: 22px; }
+.esqueleto-cartao { height: 200px; border-radius: var(--luna-raio-cartao); }
+@keyframes pulso { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .esqueleto { animation: none; } }
+
+/* ── Casca: coluna central, abas presas embaixo da coluna ── */
+.casca {
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+.casca-conteudo { display: flex; flex-direction: column; }
+
+.barra-superior {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  min-height: 76px;
+}
+.barra-superior-marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+}
+.barra-superior-nome { font-family: var(--luna-fonte-marca); font-weight: 500; letter-spacing: -0.01em; }
+.barra-superior-titulo { font-family: var(--luna-fonte-app); font-size: 17px; font-weight: 700; color: var(--luna-texto-2); }
+.avatares-sobrepostos { display: flex; }
+.avatares-sobrepostos .avatar + .avatar { margin-left: -10px; box-shadow: 0 0 0 2px var(--luna-noite); }
+
+.seletor-mes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 16px 12px;
+}
+.seletor-mes-nome {
+  min-height: 44px;
+  min-width: 170px;
+  padding: 0 20px;
+  border: 1px solid var(--luna-linha);
+  border-radius: 22px;
+  background: var(--luna-superficie);
+  color: var(--luna-texto);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.em-construcao {
+  margin: 32px 16px 0;
+  padding: 24px;
+  border: 1px dashed var(--luna-linha);
+  border-radius: var(--luna-raio-cartao);
+  color: var(--luna-texto-3);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.ajustes { display: flex; flex-direction: column; gap: 12px; padding: 8px 16px; }
+.botao-sair { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* ── Barra de abas (84 de altura + área segura; "+" 58 px, 30 px acima) ── */
+.barra-abas {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  height: calc(84px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: start;
+  background: var(--luna-barra-abas);
+  border-top: 1px solid var(--luna-linha);
+  z-index: 10;
+}
+.aba {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 62px;
+  padding-top: 8px;
+  color: var(--luna-texto-3);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.aba[aria-current='page'] { color: var(--luna-luar); font-weight: 800; }
+.barra-abas-centro { display: flex; justify-content: center; }
+.botao-mais {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-top: -30px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--luna-luar);
+  color: var(--luna-noite);
+  box-shadow: 0 0 0 6px var(--luna-noite);
+  cursor: pointer;
+}
+.botao-mais-menor { width: 48px; height: 48px; margin-top: 8px; box-shadow: none; }
+
+/* ── Folha (bottom sheet) ── */
+.folha-camada { position: fixed; inset: 0; z-index: 20; }
+.folha-veu { position: absolute; inset: 0; background: var(--luna-veu); animation: aparece 0.2s ease-out; }
+.folha {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 10px 20px calc(28px + env(safe-area-inset-bottom));
+  border: 1px solid var(--luna-linha);
+  border-bottom: 0;
+  border-radius: var(--luna-raio-folha) var(--luna-raio-folha) 0 0;
+  background: var(--luna-superficie);
+  color: var(--luna-texto);
+  animation: sobe 0.24s ease-out;
+}
+.folha-alca { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--luna-linha); }
+.folha-cabecalho { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.folha-titulo { margin: 8px 0 0; font-size: 20px; font-weight: 800; }
+.folha-subtitulo { margin: 4px 0 0; font-size: 13px; color: var(--luna-texto-2); }
+@keyframes aparece { from { opacity: 0; } }
+@keyframes sobe { from { transform: translate(-50%, 100%); } }
+@media (prefers-reduced-motion: reduce) { .folha, .folha-veu { animation: none; } }
+
+.opcoes-lancamento { display: flex; flex-direction: column; gap: 12px; }
+.opcao-lancamento {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--luna-linha);
+  border-radius: var(--luna-raio-cartao);
+  background: var(--luna-superficie-2);
+  color: var(--luna-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.opcao-lancamento-icone { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: var(--luna-raio-ladrilho); }
+.opcao-despesa .opcao-lancamento-icone { color: var(--luna-despesa); background: #FF8FA31F; }
+.opcao-receita .opcao-lancamento-icone { color: var(--luna-receita); background: #8BE0A41F; }
+.opcao-saque .opcao-lancamento-icone { color: var(--luna-saque); background: #5FD4C41F; }
+.opcao-lancamento-texto { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.opcao-lancamento-texto strong { font-size: 16px; font-weight: 800; }
+.opcao-lancamento-texto span { font-size: 14px; color: var(--luna-texto-2); }
+.opcao-lancamento-seta { flex: none; color: var(--luna-texto-3); }
+
+/* ── Estado vazio ── */
+.estado-vazio { display: flex; flex-direction: column; align-items: center; padding: 32px 24px; text-align: center; }
+.estado-vazio-frase { margin: 0; font-size: 15px; font-weight: 700; }
+.estado-vazio-dica { margin: 6px 0 0; font-size: 13px; color: var(--luna-texto-2); }

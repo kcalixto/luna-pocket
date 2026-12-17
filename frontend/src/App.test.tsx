@@ -1,71 +1,181 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
+import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import App from './App'
 
 const userA = { id: 'userA', name: 'UserA', color: '#8E7CFF' }
 const userB = { id: 'userB', name: 'UserB', color: '#F28DB2' }
+const meA = { user: userA, users: [userA, userB], today: '2026-12-16' }
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-// responde por rota; o que não estiver aqui falha o teste
-function mockApi(routes: Record<string, () => Response | Promise<Response>>) {
+// responde por rota (uma lista vira sequência: cada chamada pega a próxima
+// resposta, e a última se repete); o que não estiver aqui falha o teste
+type Resposta = () => Response | Promise<Response>
+function mockApi(routes: Record<string, Resposta | Resposta[]>) {
+  const chamadas: Record<string, number> = {}
   const fetchMock = vi.fn<typeof fetch>((input, init) => {
     const key = `${init?.method ?? 'GET'} ${String(input)}`
     const route = routes[key]
     if (!route) throw new Error(`rota não esperada: ${key}`)
-    return Promise.resolve(route())
+    const lista = Array.isArray(route) ? route : [route]
+    const i = chamadas[key] ?? 0
+    chamadas[key] = i + 1
+    return Promise.resolve(lista[Math.min(i, lista.length - 1)]!())
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
 
-describe('App', () => {
-  it('sem sessão mostra o Login', async () => {
-    mockApi({ 'GET /api/me': () => json(401, { error: 'unauthorized' }) })
-    render(<App />)
-    expect(await screen.findByLabelText('Sua senha')).toBeInTheDocument()
+let caminho = ''
+function Localizacao() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    caminho = pathname
+  }, [pathname])
+  return null
+}
+
+function abrir(rota = '/') {
+  return render(
+    <MemoryRouter initialEntries={[rota]}>
+      <App />
+      <Localizacao />
+    </MemoryRouter>,
+  )
+}
+
+const abas = () => screen.getByRole('navigation', { name: 'Abas' })
+
+describe('App: entrada', () => {
+  it('enquanto pergunta quem está dentro, mostra o carregando', () => {
+    mockApi({ 'GET /api/me': () => new Promise<Response>(() => {}) })
+    abrir()
+    expect(screen.getByRole('status', { name: 'Carregando' })).toBeInTheDocument()
   })
 
-  it('com sessão mostra quem está dentro', async () => {
-    mockApi({ 'GET /api/me': () => json(200, { user: userB, users: [userA, userB] }) })
-    render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Olá, UserB' })).toBeInTheDocument()
+  it('sem sessão mostra o Login', async () => {
+    mockApi({ 'GET /api/me': () => json(401, { error: 'unauthorized' }) })
+    abrir()
+    expect(await screen.findByLabelText('Sua senha')).toBeInTheDocument()
   })
 
   it('sem conexão ao abrir mostra o Login', async () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>(() => Promise.reject(new TypeError('Failed to fetch'))))
-    render(<App />)
+    abrir()
     expect(await screen.findByLabelText('Sua senha')).toBeInTheDocument()
   })
 
-  it('entra e sai', async () => {
-    const fetchMock = mockApi({
-      'GET /api/me': () => json(401, { error: 'unauthorized' }),
+  it('entra pelo Login e cai na Home do mês atual', async () => {
+    mockApi({
+      'GET /api/me': [() => json(401, { error: 'unauthorized' }), () => json(200, meA)],
       'POST /api/login': () => json(200, { user: userA }),
-      'POST /api/logout': () => new Response(null, { status: 204 }),
     })
-    render(<App />)
+    abrir()
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Sua senha'), 'lua-cheia-1')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
-    expect(await screen.findByRole('heading', { name: 'Olá, UserA' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Dezembro 2026' })).toBeInTheDocument()
+  })
+})
 
-    await user.click(screen.getByRole('button', { name: 'Sair' }))
+describe('App: casca', () => {
+  it('as abas mudam a URL e marcam a ativa', async () => {
+    mockApi({ 'GET /api/me': () => json(200, meA) })
+    abrir()
+    const user = userEvent.setup()
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Abas' })).findByRole('link', { name: 'Gestão' }))
+    expect(caminho).toBe('/gestao')
+    expect(within(abas()).getByRole('link', { name: 'Gestão' })).toHaveAttribute('aria-current', 'page')
+    expect(within(abas()).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('heading', { level: 1, name: /Gestão/ })).toBeInTheDocument()
+
+    await user.click(within(abas()).getByRole('link', { name: 'Gráficos' }))
+    expect(caminho).toBe('/graficos')
+    await user.click(within(abas()).getByRole('link', { name: 'Ajustes' }))
+    expect(caminho).toBe('/ajustes')
+    await user.click(within(abas()).getByRole('link', { name: 'Home' }))
+    expect(caminho).toBe('/')
+  })
+
+  it('abrir /gestao direto mostra a Gestão, com os dois avatares', async () => {
+    mockApi({ 'GET /api/me': () => json(200, meA) })
+    abrir('/gestao')
+    expect(await screen.findByRole('heading', { level: 1, name: /Gestão/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'UserA' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'UserB' })).toBeInTheDocument()
+  })
+
+  it('rota desconhecida vai para a Home', async () => {
+    mockApi({ 'GET /api/me': () => json(200, meA) })
+    abrir('/nao-existe')
+    await waitFor(() => expect(caminho).toBe('/'))
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('o mês escolhido é o mesmo em todas as abas, e o nome volta ao mês atual', async () => {
+    mockApi({ 'GET /api/me': () => json(200, meA) })
+    abrir()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Próximo mês' }))
+    expect(screen.getByRole('button', { name: 'Janeiro 2027' })).toBeInTheDocument()
+
+    await user.click(within(abas()).getByRole('link', { name: 'Gráficos' }))
+    expect(screen.getByRole('button', { name: 'Janeiro 2027' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Janeiro 2027' }))
+    expect(screen.getByRole('button', { name: 'Dezembro 2026' })).toBeInTheDocument()
+  })
+
+  it('o "+" abre Novo lançamento com as três opções; fecha e devolve o foco', async () => {
+    mockApi({ 'GET /api/me': () => json(200, meA) })
+    abrir('/graficos')
+    const user = userEvent.setup()
+    const mais = await screen.findByRole('button', { name: 'Novo lançamento' })
+    await user.click(mais)
+    const folha = screen.getByRole('dialog', { name: 'Novo lançamento' })
+    for (const opcao of ['Despesa', 'Receita', 'Saque']) {
+      expect(within(folha).getByRole('button', { name: new RegExp(opcao) })).toBeInTheDocument()
+    }
+    expect(within(folha).getByText('Uma conta da casa: única, fixa ou parcelada.')).toBeInTheDocument()
+    expect(within(folha).getByText('Renda de referência. Não mexe no saldo.')).toBeInTheDocument()
+    expect(within(folha).getByText('Tirar do saldo por um tempo, para devolver depois.')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mais).toHaveFocus()
+
+    // até os formulários chegarem (07, 10, 11), a opção só fecha a folha
+    await user.click(mais)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Despesa/ }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('Sair em Ajustes volta ao Login', async () => {
+    const fetchMock = mockApi({
+      'GET /api/me': () => json(200, meA),
+      'POST /api/logout': () => new Response(null, { status: 204 }),
+    })
+    abrir('/ajustes')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Sair' }))
     expect(await screen.findByLabelText('Sua senha')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/logout', expect.objectContaining({ method: 'POST' }))
   })
 
   it('avisa quando não deu para sair e continua dentro', async () => {
     mockApi({
-      'GET /api/me': () => json(200, { user: userA, users: [userA, userB] }),
+      'GET /api/me': () => json(200, meA),
       'POST /api/logout': () => json(500, { error: 'internal' }),
     })
-    render(<App />)
+    abrir('/ajustes')
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Sair' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para sair. Tente de novo.')
-    expect(screen.getByRole('heading', { name: 'Olá, UserA' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: /Ajustes/ })).toBeInTheDocument()
   })
 })
