@@ -32,6 +32,36 @@ type stubService struct {
 	actErr    error
 	actions   []string // "reserve:<id>:<user>:<amount>", "pay:<id>:<amount>", "undo:<id>"
 	balance   int64
+	edits     []editCall
+	deletes   []string // "<id>:<scope>"
+}
+
+type editCall struct {
+	id    string
+	scope domain.Scope
+	in    domain.ExpenseEdit
+}
+
+// EditExpense devolve a despesa do seed com os campos novos (a regra da
+// edição está testada no domínio e no ledger).
+func (s *stubService) EditExpense(_ context.Context, id string, scope domain.Scope, in domain.ExpenseEdit) (domain.ExpenseView, error) {
+	s.edits = append(s.edits, editCall{id, scope, in})
+	if s.actErr != nil {
+		return domain.ExpenseView{}, s.actErr
+	}
+	for _, e := range s.data.Expenses {
+		if e.ID == id {
+			e.Amount, e.Date, e.Name, e.Description = in.Amount, in.Date, in.Name, in.Description
+			e.CategoryID, e.ResponsibleUserID = in.CategoryID, in.ResponsibleUserID
+			return domain.ViewExpense(e, domain.NewLedger(s.data.Transactions), today), nil
+		}
+	}
+	return domain.ExpenseView{}, ledger.ErrNotFound
+}
+
+func (s *stubService) DeleteExpense(_ context.Context, id string, scope domain.Scope) error {
+	s.deletes = append(s.deletes, id+":"+string(scope))
+	return s.actErr
 }
 
 // act aplica a ação do domínio sobre o seed, como o ledger faz (fantasma
@@ -128,6 +158,8 @@ func setup(t *testing.T) (*gin.Engine, *stubService) {
 	r.POST("/api/expenses/pay", h.Pay)
 	r.POST("/api/expenses/undo", h.Undo)
 	r.GET("/api/balance", h.Balance)
+	r.PUT("/api/expenses", h.Edit)
+	r.POST("/api/expenses/delete", h.Delete)
 	return r, svc
 }
 
@@ -379,4 +411,87 @@ func TestBalance(t *testing.T) {
 	svc.actErr = fmt.Errorf("dynamo caiu")
 	w = do(r, http.MethodGet, "/api/balance", "")
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func TestEdit(t *testing.T) {
+	r, svc := setup(t)
+	w := do(r, http.MethodPut, "/api/expenses", `{"id":"luz","scope":"only_this","amount":22000,"date":"2026-12-11",`+
+		`"name":"Energia","description":"conta nova","category_id":"contas","responsible_user_id":"userA"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Len(t, svc.edits, 1)
+	e := svc.edits[0]
+	assert.Equal(t, "luz", e.id)
+	assert.Equal(t, domain.ScopeOnlyThis, e.scope)
+	assert.Equal(t, domain.ExpenseEdit{
+		Amount: 22000, Date: domain.MustDate("2026-12-11"), Name: "Energia", Description: "conta nova",
+		CategoryID: "contas", ResponsibleUserID: "userA",
+	}, e.in)
+
+	var body struct {
+		Expense map[string]any `json:"expense"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, "Energia", body.Expense["name"])
+	assert.InDelta(t, 22000, body.Expense["amount"], 0)
+	assert.Equal(t, "2026-12-11", body.Expense["date"])
+}
+
+func TestEditErrors(t *testing.T) {
+	valid := `{"id":"luz","scope":"","amount":22000,"date":"2026-12-11","name":"Luz","category_id":"contas","responsible_user_id":"userA"}`
+	tests := []struct {
+		name   string
+		body   string
+		err    error
+		status int
+		code   string
+	}{
+		{"data inválida", `{"id":"luz","date":"11/12/2026"}`, nil, http.StatusBadRequest, "invalid_date"},
+		{"sem JSON", "", nil, http.StatusUnsupportedMediaType, "unsupported_media_type"},
+		{"alcance", valid, domain.ErrInvalidScope, http.StatusBadRequest, "invalid_scope"},
+		{"valor", valid, domain.ErrInvalidAmount, http.StatusBadRequest, "invalid_amount"},
+		{"categoria", valid, ledger.ErrInvalidCategory, http.StatusBadRequest, "invalid_category"},
+		{"não existe", valid, ledger.ErrNotFound, http.StatusNotFound, "not_found"},
+		{"conflito", valid, store.ErrConflict, http.StatusConflict, "conflict"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, svc := setup(t)
+			svc.actErr = tt.err
+			w := do(r, http.MethodPut, "/api/expenses", tt.body)
+			assert.Equal(t, tt.status, w.Code)
+			assert.JSONEq(t, fmt.Sprintf(`{"error":%q}`, tt.code), w.Body.String())
+		})
+	}
+}
+
+func TestDelete(t *testing.T) {
+	r, svc := setup(t)
+	w := do(r, http.MethodPost, "/api/expenses/delete", `{"id":"occ#streaming@2026-12-18","scope":"this_and_following"}`)
+	assert.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+	assert.Empty(t, w.Body.String())
+	assert.Equal(t, []string{"occ#streaming@2026-12-18:this_and_following"}, svc.deletes)
+}
+
+func TestDeleteErrors(t *testing.T) {
+	tests := []struct {
+		name   string
+		body   string
+		err    error
+		status int
+		code   string
+	}{
+		{"sem JSON", "", nil, http.StatusUnsupportedMediaType, "unsupported_media_type"},
+		{"alcance", `{"id":"sofa"}`, domain.ErrInvalidScope, http.StatusBadRequest, "invalid_scope"},
+		{"não existe", `{"id":"x"}`, ledger.ErrNotFound, http.StatusNotFound, "not_found"},
+		{"conflito", `{"id":"gas"}`, store.ErrConflict, http.StatusConflict, "conflict"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, svc := setup(t)
+			svc.actErr = tt.err
+			w := do(r, http.MethodPost, "/api/expenses/delete", tt.body)
+			assert.Equal(t, tt.status, w.Code)
+			assert.JSONEq(t, fmt.Sprintf(`{"error":%q}`, tt.code), w.Body.String())
+		})
+	}
 }

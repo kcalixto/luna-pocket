@@ -115,6 +115,8 @@ func (stubExpenses) Reserve(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"route
 func (stubExpenses) Pay(c *gin.Context)     { c.JSON(http.StatusOK, gin.H{"route": "pay"}) }
 func (stubExpenses) Undo(c *gin.Context)    { c.JSON(http.StatusOK, gin.H{"route": "undo"}) }
 func (stubExpenses) Balance(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"route": "balance"}) }
+func (stubExpenses) Edit(c *gin.Context)    { c.JSON(http.StatusOK, gin.H{"route": "edit"}) }
+func (stubExpenses) Delete(c *gin.Context)  { c.JSON(http.StatusOK, gin.H{"route": "delete"}) }
 
 func TestRouterWithAuth(t *testing.T) {
 	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, Categories: stubCategories{}, Expenses: stubExpenses{}})
@@ -149,6 +151,10 @@ func TestRouterWithAuth(t *testing.T) {
 		{"desfazer com sessão", http.MethodPost, "/api/expenses/undo", true, http.StatusOK},
 		{"saldo exige sessão", http.MethodGet, "/api/balance", false, http.StatusUnauthorized},
 		{"saldo com sessão", http.MethodGet, "/api/balance", true, http.StatusOK},
+		{"editar exige sessão", http.MethodPut, "/api/expenses", false, http.StatusUnauthorized},
+		{"editar com sessão", http.MethodPut, "/api/expenses", true, http.StatusOK},
+		{"excluir exige sessão", http.MethodPost, "/api/expenses/delete", false, http.StatusUnauthorized},
+		{"excluir com sessão", http.MethodPost, "/api/expenses/delete", true, http.StatusOK},
 		{"rota desconhecida sem sessão é 401", http.MethodGet, "/api/nao-existe", false, http.StatusUnauthorized},
 		{"rota desconhecida com sessão é 404", http.MethodGet, "/api/nao-existe", true, http.StatusNotFound},
 	}

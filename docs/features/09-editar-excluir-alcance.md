@@ -94,10 +94,11 @@ Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as 
 | Método e rota | Entrada | Saída | Erros |
 |---|---|---|---|
 | `PUT /api/expenses` | `{id, scope, amount, date, name, description, category_id, responsible_user_id}` | `200 {expense}`: a despesa editada (com o ID novo, se era fantasma) | os `400` da criação (`invalid_amount`, `invalid_name`, `invalid_description`, `invalid_date`, `invalid_responsible`, `invalid_category`), `400 invalid_scope`, `400 invalid_body`, `404 not_found`, `409 conflict`, `415`, `401` |
-| `POST /api/expenses/delete` | `{id, scope}` | `200 {count}`: quantas despesas saíram | `400 invalid_scope`, `400 invalid_body`, `404 not_found`, `409 conflict`, `415`, `401` |
+| `POST /api/expenses/delete` | `{id, scope}` | `204` | `400 invalid_scope`, `400 invalid_body`, `404 not_found`, `409 conflict`, `415`, `401` |
 
 - O `id` pode ser de fantasma (`<recurring_id>@AAAA-MM-DD`). Se a ocorrência já foi gravada, vale a gravada (como na 08).
 - O `scope` é obrigatório na fixa e na parcelada; na única, qualquer valor (ou nenhum) serve.
+- Excluir responde `204` sem corpo (mudança na implementação, 2026-12-17). O `{count}` previsto não tinha número honesto: numa fixa, "esta e as próximas" leva fantasmas sem fim, e o front não usa o número.
 
 ## Dados
 - Nenhum atributo novo. A edição regrava itens `EXPENSE` e `RECURRING#EXPENSE` com versão.
@@ -147,7 +148,8 @@ Hoje = 16/12/2026; base `seed.json`, saldo inicial R$ 837,40.
 - [ ] Excluir uma despesa paga estorna a separação e o pagamento: o saldo não muda no total (+pago −separado).
 - [ ] Excluir o Sofá (parcela 3/10, dez) com "Esta e todas as próximas não finalizadas" leva a 3 e a 4 (pendentes). Se a 4 estiver separada, ela fica.
 - [ ] Editar o Streaming de dezembro "Só esta" para R$ 60,00: dezembro vira 6000 e janeiro continua 5590. A ocorrência é gravada como `occ#streaming@2026-12-18`.
-- [ ] Editar o Streaming de dezembro "Esta e as próximas" para R$ 60,00: dezembro e janeiro viram 6000. O Aluguel (fixa desde antes) editado em dezembro do mesmo jeito deixa novembro como estava. O modelo antigo termina em 17/12; o novo começa em 18/12.
+- [ ] Editar o Streaming de dezembro "Esta e as próximas" para R$ 60,00: dezembro é a 1ª ocorrência, então o modelo muda no lugar, e dezembro e janeiro viram 6000.
+- [ ] Editar o Streaming de janeiro "Esta e as próximas" para R$ 60,00: o modelo antigo termina em 17/01/2027 e o novo começa em 18/01; dezembro continua 5590, e janeiro e fevereiro viram 6000. (Todas as fixas do seed começam em dezembro, por isso o exemplo da divisão é janeiro.)
 - [ ] Editar "esta e as próximas" com uma registrada seguinte (excluída ou separada) repontá-la ao modelo novo: a lista não mostra fantasma duplicada nem ressuscita a excluída.
 - [ ] Editar a parcela 3/10 do Sofá "Esta e as próximas" para R$ 400,00 muda a 3 e a 4; as anteriores não mudam.
 - [ ] Editar não lança transação e não muda o saldo.

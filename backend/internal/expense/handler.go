@@ -1,5 +1,6 @@
 // Package expense expõe a despesa por HTTP: lançar e a lista "Contas a pagar"
-// (feature 07); separar, pagar, desfazer e o saldo (feature 08). A regra fica
+// (feature 07); separar, pagar, desfazer e o saldo (feature 08); editar e
+// excluir com alcance (feature 09). A regra fica
 // no ledger e no domínio; aqui só a borda.
 package expense
 
@@ -26,6 +27,8 @@ type Service interface {
 	Pay(ctx context.Context, expenseID string, amount int64) (domain.ExpenseView, error)
 	Undo(ctx context.Context, expenseID string) (domain.ExpenseView, error)
 	Balance(ctx context.Context) (int64, error)
+	EditExpense(ctx context.Context, expenseID string, scope domain.Scope, in domain.ExpenseEdit) (domain.ExpenseView, error)
+	DeleteExpense(ctx context.Context, expenseID string, scope domain.Scope) error
 }
 
 // Handler expõe as rotas de despesa (atrás da sessão).
@@ -228,6 +231,59 @@ func (h *Handler) Undo(c *gin.Context) {
 	respond(c, v, err)
 }
 
+type editJSON struct {
+	ID                string `json:"id"`
+	Scope             string `json:"scope"`
+	Amount            int64  `json:"amount"`
+	Date              string `json:"date"`
+	Name              string `json:"name"`
+	Description       string `json:"description"`
+	CategoryID        string `json:"category_id"`
+	ResponsibleUserID string `json:"responsible_user_id"`
+}
+
+type deleteJSON struct {
+	ID    string `json:"id"`
+	Scope string `json:"scope"`
+}
+
+// Edit atende PUT /api/expenses: edita com o alcance e devolve {expense}, a
+// despesa editada (com o ID novo, se era fantasma). Qualquer um dos dois edita.
+func (h *Handler) Edit(c *gin.Context) {
+	var in editJSON
+	if !bind(c, &in) {
+		return
+	}
+	var date domain.Date
+	if in.Date != "" {
+		d, err := domain.ParseDate(in.Date)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_date"})
+			return
+		}
+		date = d
+	}
+	v, err := h.svc.EditExpense(c.Request.Context(), in.ID, domain.Scope(in.Scope), domain.ExpenseEdit{
+		Amount: in.Amount, Date: date, Name: in.Name, Description: in.Description,
+		CategoryID: in.CategoryID, ResponsibleUserID: in.ResponsibleUserID,
+	})
+	respond(c, v, err)
+}
+
+// Delete atende POST /api/expenses/delete: exclui com o alcance (204).
+// Qualquer um dos dois exclui; o que foi separado e pago volta por estorno.
+func (h *Handler) Delete(c *gin.Context) {
+	var in deleteJSON
+	if !bind(c, &in) {
+		return
+	}
+	if err := h.svc.DeleteExpense(c.Request.Context(), in.ID, domain.Scope(in.Scope)); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // Balance atende GET /api/balance: o saldo materializado.
 func (h *Handler) Balance(c *gin.Context) {
 	b, err := h.svc.Balance(c.Request.Context())
@@ -271,6 +327,7 @@ var badRequests = []struct {
 	{domain.ErrInvalidName, "invalid_name"},
 	{domain.ErrInvalidDescription, "invalid_description"},
 	{domain.ErrInvalidInstallments, "invalid_installments"},
+	{domain.ErrInvalidScope, "invalid_scope"},
 	{ledger.ErrInvalidResponsible, "invalid_responsible"},
 	{ledger.ErrInvalidCategory, "invalid_category"},
 	{ledger.ErrInvalidUser, "invalid_user"},

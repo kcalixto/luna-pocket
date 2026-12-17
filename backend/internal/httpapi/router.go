@@ -35,6 +35,8 @@ type Expenses interface {
 	Pay(c *gin.Context)
 	Undo(c *gin.Context)
 	Balance(c *gin.Context)
+	Edit(c *gin.Context)
+	Delete(c *gin.Context)
 }
 
 // Config carrega o que o router precisa saber do ambiente. É injetada pelo
@@ -98,6 +100,8 @@ func NewRouter(cfg Config) *gin.Engine {
 		private.POST("/expenses/reserve", exp.Reserve)
 		private.POST("/expenses/pay", exp.Pay)
 		private.POST("/expenses/undo", exp.Undo)
+		private.PUT("/expenses", exp.Edit)
+		private.POST("/expenses/delete", exp.Delete)
 		private.GET("/balance", exp.Balance)
 	}
 
