@@ -30,6 +30,9 @@ type DeletePlan struct {
 // demais); registered são as despesas que podem ser afetadas (fantasmas e as
 // de outra série ou modelo são ignoradas). O alvo registrado sempre sai.
 func PlanDeleteExpense(target ExpenseView, scope Scope, tpl *Recurring, registered []ExpenseView) (DeletePlan, error) {
+	if target.Frequency != FrequencySingle && scope != ScopeOnlyThis && scope != ScopeThisAndFollowing {
+		return DeletePlan{}, ErrInvalidScope
+	}
 	var plan DeletePlan
 	following := scope == ScopeThisAndFollowing
 	if following && target.RecurringID != "" && tpl == nil {

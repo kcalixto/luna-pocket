@@ -221,11 +221,107 @@ func (s *Service) act(ctx context.Context, expenseID string, do func(domain.Expe
 	return domain.ViewExpense(entry, domain.NewLedger(append(st.txs, tx)), st.today), nil
 }
 
+// EditExpense edita a despesa com o alcance pedido, num Commit só e sem
+// transação: editar não mexe no saldo. As despesas e os modelos lidos vão com
+// a versão (os novos, com 0) e a categoria vai travada, como ao lançar.
+// Devolve a despesa editada (com o ID novo, se era fantasma).
+func (s *Service) EditExpense(ctx context.Context, expenseID string, scope domain.Scope, in domain.ExpenseEdit) (domain.ExpenseView, error) {
+	st, err := s.load(ctx)
+	if err != nil {
+		return domain.ExpenseView{}, fmt.Errorf("editar %s: %w", expenseID, err)
+	}
+	target, _, err := st.find(expenseID)
+	if err != nil {
+		return domain.ExpenseView{}, fmt.Errorf("editar %s: %w", expenseID, err)
+	}
+	plan, err := domain.PlanEditExpense(target, scope, st.template(target), st.expenses, in, s.opt.NewID)
+	if err != nil {
+		return domain.ExpenseView{}, fmt.Errorf("editar %s: %w", expenseID, err)
+	}
+	if !slices.Contains(s.opt.Users, in.ResponsibleUserID) {
+		return domain.ExpenseView{}, fmt.Errorf("editar %s: %w", expenseID, ErrInvalidResponsible)
+	}
+	cat, err := s.liveCategory(ctx, in.CategoryID)
+	if err != nil {
+		return domain.ExpenseView{}, fmt.Errorf("editar %s: %w", expenseID, err)
+	}
+	c := store.Change{Categories: []store.CategoryWrite{{Category: cat.Value, Version: cat.Version}}}
+	for _, e := range plan.Entries {
+		c.Entries = append(c.Entries, store.EntryWrite{Kind: store.KindExpense, Entry: e, Version: st.versions[e.ID]})
+	}
+	for _, r := range plan.Recurring {
+		c.Recurring = append(c.Recurring, store.RecurringWrite{Kind: store.KindExpense, Recurring: r, Version: st.recVersions[r.ID]})
+	}
+	if err := s.store.Commit(ctx, c); err != nil {
+		return domain.ExpenseView{}, fmt.Errorf("editar %s: %w", expenseID, err)
+	}
+	return domain.ViewExpense(plan.Target, st.ledger, st.today), nil
+}
+
+// DeleteExpense exclui a despesa com o alcance pedido, num Commit só: as
+// registradas são marcadas como excluídas (nada é apagado), a fantasma ganha
+// a exceção, o modelo é encerrado e cada separação ou pagamento vivo ganha o
+// estorno ("rev#<original>"), com o saldo na mesma escrita.
+func (s *Service) DeleteExpense(ctx context.Context, expenseID string, scope domain.Scope) error {
+	st, err := s.load(ctx)
+	if err != nil {
+		return fmt.Errorf("excluir %s: %w", expenseID, err)
+	}
+	target, _, err := st.find(expenseID)
+	if err != nil {
+		return fmt.Errorf("excluir %s: %w", expenseID, err)
+	}
+	views := st.registeredViews()
+	plan, err := domain.PlanDeleteExpense(domain.ViewExpense(target, st.ledger, st.today), scope, st.template(target), views)
+	if err != nil {
+		return fmt.Errorf("excluir %s: %w", expenseID, err)
+	}
+	var c store.Change
+	for _, id := range plan.DeleteIDs {
+		for _, v := range views {
+			if v.ID != id {
+				continue
+			}
+			e := v.Entry
+			e.Deleted = true
+			c.Entries = append(c.Entries, store.EntryWrite{Kind: store.KindExpense, Entry: e, Version: st.versions[id]})
+			for _, tx := range domain.DeleteExpense(v, st.today, s.opt.NewID) {
+				tx.ID = "rev#" + tx.ReversesID
+				c.Transactions = append(c.Transactions, tx)
+			}
+		}
+	}
+	if plan.Exception != nil {
+		c.Entries = append(c.Entries, store.EntryWrite{Kind: store.KindExpense, Entry: *plan.Exception})
+	}
+	if plan.Close != nil {
+		c.Recurring = []store.RecurringWrite{{Kind: store.KindExpense, Recurring: *plan.Close, Version: st.recVersions[plan.Close.ID]}}
+	}
+	if err := s.store.Commit(ctx, c); err != nil {
+		return fmt.Errorf("excluir %s: %w", expenseID, err)
+	}
+	return nil
+}
+
+// template é o modelo da fixa (nil nas demais, ou se não achar).
+func (st *state) template(e domain.Entry) *domain.Recurring {
+	if e.RecurringID == "" {
+		return nil
+	}
+	for _, r := range st.expRec {
+		if r.ID == e.RecurringID {
+			return &r
+		}
+	}
+	return nil
+}
+
 // state é tudo o que foi lido para uma operação.
 type state struct {
 	today          domain.Date
 	expenses       []domain.Entry
 	versions       map[string]int
+	recVersions    map[string]int // modelos de despesa
 	incomes        []domain.Entry
 	expRec, incRec []domain.Recurring
 	withdrawals    []domain.Withdrawal
@@ -234,7 +330,7 @@ type state struct {
 }
 
 func (s *Service) load(ctx context.Context) (*state, error) {
-	st := &state{today: clock.Today(s.opt.Now()), versions: map[string]int{}}
+	st := &state{today: clock.Today(s.opt.Now()), versions: map[string]int{}, recVersions: map[string]int{}}
 	exp, err := s.store.Entries(ctx, store.KindExpense)
 	if err != nil {
 		return nil, fmt.Errorf("carregando despesas: %w", err)
@@ -258,6 +354,7 @@ func (s *Service) load(ctx context.Context) (*state, error) {
 		for _, v := range rec {
 			if k == store.KindExpense {
 				st.expRec = append(st.expRec, v.Value)
+				st.recVersions[v.Value.ID] = v.Version
 			} else {
 				st.incRec = append(st.incRec, v.Value)
 			}

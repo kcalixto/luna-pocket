@@ -18,7 +18,9 @@ type fakeStore struct {
 	mu        sync.Mutex
 	entries   map[string]store.Versioned[domain.Entry] // kind|id
 	recurring map[store.Kind][]domain.Recurring
-	cats      []domain.Category
+	// recVersion: versão de cada modelo (1 se ausente)
+	recVersion map[string]int
+	cats       []domain.Category
 	// catVersion: versão de cada categoria (1 se ausente)
 	catVersion map[string]int
 	// beforeCommit, se definido, roda antes de o Commit conferir as versões
@@ -41,6 +43,7 @@ func newFake(d seed.Data) *fakeStore {
 		wds:        d.Withdrawals,
 		cats:       d.Categories,
 		catVersion: map[string]int{},
+		recVersion: map[string]int{},
 		txs:        map[string]domain.Transaction{},
 	}
 	for _, e := range d.Expenses {
@@ -91,9 +94,16 @@ func (f *fakeStore) Recurring(_ context.Context, k store.Kind) ([]store.Versione
 	defer f.mu.Unlock()
 	var out []store.Versioned[domain.Recurring]
 	for _, r := range f.recurring[k] {
-		out = append(out, store.Versioned[domain.Recurring]{Value: r, Version: 1})
+		out = append(out, store.Versioned[domain.Recurring]{Value: r, Version: f.recVersionOf(r.ID)})
 	}
 	return out, nil
+}
+
+func (f *fakeStore) recVersionOf(id string) int {
+	if v, ok := f.recVersion[id]; ok {
+		return v
+	}
+	return 1
 }
 
 func (f *fakeStore) Withdrawals(context.Context) ([]store.Versioned[domain.Withdrawal], error) {
@@ -140,13 +150,12 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 		}
 	}
 	for _, w := range c.Recurring {
-		if w.Version != 0 {
-			return errors.New("fakeStore: editar modelo ainda não implementado")
-		}
+		exists := false
 		for _, r := range f.recurring[w.Kind] {
-			if r.ID == w.Recurring.ID {
-				return fmt.Errorf("%w: %s", store.ErrConflict, r.ID)
-			}
+			exists = exists || r.ID == w.Recurring.ID
+		}
+		if (w.Version == 0 && exists) || (w.Version > 0 && (!exists || f.recVersionOf(w.Recurring.ID) != w.Version)) {
+			return fmt.Errorf("%w: %s", store.ErrConflict, w.Recurring.ID)
 		}
 	}
 	seen := map[string]bool{}
@@ -171,7 +180,18 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 		f.entries[string(w.Kind)+"|"+w.Entry.ID] = store.Versioned[domain.Entry]{Value: w.Entry, Version: w.Version + 1}
 	}
 	for _, w := range c.Recurring {
-		f.recurring[w.Kind] = append(f.recurring[w.Kind], w.Recurring)
+		recs := append([]domain.Recurring(nil), f.recurring[w.Kind]...)
+		replaced := false
+		for i := range recs {
+			if recs[i].ID == w.Recurring.ID {
+				recs[i], replaced = w.Recurring, true
+			}
+		}
+		if !replaced {
+			recs = append(recs, w.Recurring)
+		}
+		f.recurring[w.Kind] = recs
+		f.recVersion[w.Recurring.ID] = w.Version + 1
 	}
 	for _, w := range c.Categories {
 		f.catVersion[w.Category.ID] = w.Version + 1
