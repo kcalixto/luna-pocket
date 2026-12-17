@@ -16,7 +16,7 @@ func Reserve(v ExpenseView, userID string, amount int64, date Date, newID IDFunc
 	if v.Status != StatusPending {
 		return Transaction{}, ErrNotPending
 	}
-	if amount <= 0 {
+	if amount <= 0 || amount > MaxAmount {
 		return Transaction{}, ErrInvalidAmount
 	}
 	return Transaction{ID: newID(), Kind: KindReservation, Delta: amount, Date: date, UserID: userID, ExpenseID: v.ID}, nil
@@ -28,7 +28,7 @@ func Pay(v ExpenseView, amount int64, date Date, newID IDFunc) (Transaction, err
 	if v.Status != StatusReserved {
 		return Transaction{}, ErrNotReserved
 	}
-	if amount <= 0 {
+	if amount <= 0 || amount > MaxAmount {
 		return Transaction{}, ErrInvalidAmount
 	}
 	return Transaction{ID: newID(), Kind: KindPayment, Delta: -amount, Date: date, ExpenseID: v.ID}, nil

@@ -38,6 +38,10 @@ func TestReserve(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrNotPending)
 	_, err = domain.Reserve(byKey(t, vs, "luz"), "userA", 0, today, seqIDs())
 	assert.ErrorIs(t, err, domain.ErrInvalidAmount)
+	_, err = domain.Reserve(byKey(t, vs, "luz"), "userA", domain.MaxAmount+1, today, seqIDs())
+	assert.ErrorIs(t, err, domain.ErrInvalidAmount, "acima do teto")
+	_, err = domain.Reserve(byKey(t, vs, "luz"), "userA", domain.MaxAmount, today, seqIDs())
+	assert.NoError(t, err, "o teto vale")
 }
 
 func TestPay(t *testing.T) {
@@ -64,6 +68,8 @@ func TestPay(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrNotReserved)
 	_, err = domain.Pay(byKey(t, vs, "gas"), -1, today, seqIDs())
 	assert.ErrorIs(t, err, domain.ErrInvalidAmount)
+	_, err = domain.Pay(byKey(t, vs, "gas"), domain.MaxAmount+1, today, seqIDs())
+	assert.ErrorIs(t, err, domain.ErrInvalidAmount, "acima do teto")
 }
 
 func TestUndoGoesBackOneStep(t *testing.T) {

@@ -23,19 +23,20 @@ func validNewExpense() domain.NewExpense {
 }
 
 func TestPlanExpenseSingle(t *testing.T) {
-	plan, err := domain.PlanExpense(validNewExpense(), seqIDs())
+	plan, err := domain.PlanExpense(validNewExpense(), today, seqIDs())
 	require.NoError(t, err)
 	assert.Nil(t, plan.Recurring)
 	assert.Equal(t, []domain.Entry{{
 		ID: "novo-1", Date: domain.MustDate("2026-12-18"), Name: "Luz", Description: "Conta de luz",
 		Frequency: domain.FrequencySingle, CategoryID: "casa", Amount: 21000, ResponsibleUserID: "userA",
+		CreatedAt: today,
 	}}, plan.Entries)
 }
 
 func TestPlanExpenseSingleIgnoresInstallments(t *testing.T) {
 	in := validNewExpense()
 	in.Installments = 99
-	plan, err := domain.PlanExpense(in, seqIDs())
+	plan, err := domain.PlanExpense(in, today, seqIDs())
 	require.NoError(t, err)
 	require.Len(t, plan.Entries, 1)
 	assert.Nil(t, plan.Entries[0].Installment)
@@ -44,7 +45,7 @@ func TestPlanExpenseSingleIgnoresInstallments(t *testing.T) {
 func TestPlanExpenseFixed(t *testing.T) {
 	in := validNewExpense()
 	in.Frequency = domain.FrequencyFixed
-	plan, err := domain.PlanExpense(in, seqIDs())
+	plan, err := domain.PlanExpense(in, today, seqIDs())
 	require.NoError(t, err)
 	assert.Empty(t, plan.Entries)
 	assert.Equal(t, &domain.Recurring{
@@ -59,7 +60,7 @@ func TestPlanExpenseInstallmentSplitsTheTotal(t *testing.T) {
 	in.Amount = 10000
 	in.Installments = 3
 	in.Date = domain.MustDate("2026-12-15")
-	plan, err := domain.PlanExpense(in, seqIDs())
+	plan, err := domain.PlanExpense(in, today, seqIDs())
 	require.NoError(t, err)
 	assert.Nil(t, plan.Recurring)
 	require.Len(t, plan.Entries, 3)
@@ -78,6 +79,7 @@ func TestPlanExpenseInstallmentSplitsTheTotal(t *testing.T) {
 		assert.Equal(t, "Luz", e.Name)
 		assert.Equal(t, "casa", e.CategoryID)
 		assert.Equal(t, "userA", e.ResponsibleUserID)
+		assert.Equal(t, today, e.CreatedAt, "toda parcela nasce hoje")
 		assert.False(t, ids[e.ID], "ID repetido: %s", e.ID)
 		ids[e.ID] = true
 	}
@@ -88,7 +90,7 @@ func TestPlanExpenseInstallmentAnchorsOnTheDay(t *testing.T) {
 	in.Frequency = domain.FrequencyInstallment
 	in.Installments = 4
 	in.Date = domain.MustDate("2027-01-31")
-	plan, err := domain.PlanExpense(in, seqIDs())
+	plan, err := domain.PlanExpense(in, today, seqIDs())
 	require.NoError(t, err)
 	var got []string
 	for _, e := range plan.Entries {
@@ -103,7 +105,7 @@ func TestPlanExpenseInstallmentLimits(t *testing.T) {
 		in.Frequency = domain.FrequencyInstallment
 		in.Amount = 100000
 		in.Installments = n
-		plan, err := domain.PlanExpense(in, seqIDs())
+		plan, err := domain.PlanExpense(in, today, seqIDs())
 		require.NoError(t, err, "%d parcelas", n)
 		assert.Len(t, plan.Entries, n)
 	}
@@ -144,7 +146,7 @@ func TestPlanExpenseRejectsInvalid(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			in := validNewExpense()
 			tt.change(&in)
-			_, err := domain.PlanExpense(in, seqIDs())
+			_, err := domain.PlanExpense(in, today, seqIDs())
 			assert.ErrorIs(t, err, tt.want)
 		})
 	}
@@ -155,6 +157,6 @@ func TestPlanExpenseAcceptsTheLimits(t *testing.T) {
 	in.Amount = domain.MaxAmount
 	in.Name = strings.Repeat("á", 60)
 	in.Description = strings.Repeat("é", 200)
-	_, err := domain.PlanExpense(in, seqIDs())
+	_, err := domain.PlanExpense(in, today, seqIDs())
 	assert.NoError(t, err)
 }

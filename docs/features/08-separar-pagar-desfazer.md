@@ -1,6 +1,6 @@
 # 08 · Separar, pagar e desfazer
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Na Home, separar o dinheiro de uma conta (é o pagamento de fato), pagar o que foi separado e desfazer um passo por vez, vendo antes o efeito no saldo. O toque na linha abre o **Detalhe** da despesa, com o passo a passo do ciclo.

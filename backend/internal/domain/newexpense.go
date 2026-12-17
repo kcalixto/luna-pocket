@@ -38,8 +38,9 @@ type ExpensePlan struct {
 }
 
 // PlanExpense valida a despesa nova e monta o que gravar. Não confere
-// categoria nem responsável (precisam do estado); isso fica no ledger.
-func PlanExpense(in NewExpense, newID IDFunc) (ExpensePlan, error) {
+// categoria nem responsável (precisam do estado); isso fica no ledger. A única
+// e as parcelas nascem com CreatedAt = today; o modelo da fixa não tem.
+func PlanExpense(in NewExpense, today Date, newID IDFunc) (ExpensePlan, error) {
 	name := strings.TrimSpace(in.Name)
 	desc := strings.TrimSpace(in.Description)
 	switch {
@@ -58,6 +59,7 @@ func PlanExpense(in NewExpense, newID IDFunc) (ExpensePlan, error) {
 	base := Entry{
 		Date: in.Date, Name: name, Description: desc, Frequency: in.Frequency,
 		CategoryID: in.CategoryID, Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID,
+		CreatedAt: today,
 	}
 	switch in.Frequency {
 	case FrequencyFixed:

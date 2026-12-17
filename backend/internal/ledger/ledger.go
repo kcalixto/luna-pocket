@@ -112,7 +112,7 @@ func (s *Service) Bills(ctx context.Context, userID string, m domain.Month) ([]d
 // só, sem transação nem saldo: lançar não mexe no saldo. Devolve quantos
 // itens foram gravados (1, ou as N parcelas).
 func (s *Service) CreateExpense(ctx context.Context, in domain.NewExpense) (int, error) {
-	plan, err := domain.PlanExpense(in, s.opt.NewID)
+	plan, err := domain.PlanExpense(in, clock.Today(s.opt.Now()), s.opt.NewID)
 	if err != nil {
 		return 0, fmt.Errorf("nova despesa: %w", err)
 	}

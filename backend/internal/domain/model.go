@@ -48,6 +48,10 @@ type Entry struct {
 	// ResponsibleUserID é a intenção de quem vai pagar (ou de quem é a receita).
 	ResponsibleUserID string
 
+	// CreatedAt é o dia em que a despesa foi lançada (feature 08). Zero nas
+	// anteriores, nas do seed e nas ocorrências de fixa.
+	CreatedAt Date
+
 	// RecurringID e OccurrenceDate ligam a ocorrência ao modelo fixo. A
 	// ocorrência registrada substitui a fantasma de mesma OccurrenceDate.
 	RecurringID    string

@@ -4,7 +4,7 @@ import "errors"
 
 // Erros de regra. Os handlers da API traduzem cada um para uma resposta 4xx.
 var (
-	ErrInvalidAmount       = errors.New("valor deve ser maior que zero")
+	ErrInvalidAmount       = errors.New("valor deve ser de R$ 0,01 a R$ 10.000.000,00")
 	ErrInvalidInstallments = errors.New("número de parcelas inválido")
 	ErrNotPending          = errors.New("só despesa pendente pode ser separada")
 	ErrNotReserved         = errors.New("separe antes de pagar")
