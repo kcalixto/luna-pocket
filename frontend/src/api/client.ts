@@ -5,10 +5,14 @@ export async function apiGet(path: string): Promise<Response> {
 }
 
 export async function apiPost(path: string, body?: unknown): Promise<Response> {
+  return apiSend('POST', path, body)
+}
+
+export async function apiSend(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<Response> {
   return fetch(`/api${path}`, {
-    method: 'POST',
+    method,
     credentials: 'same-origin',
-    // JSON sempre: a API recusa outro tipo no login (proteção contra CSRF)
+    // JSON sempre: a API recusa outro tipo nas escritas (proteção contra CSRF)
     headers: { accept: 'application/json', 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })

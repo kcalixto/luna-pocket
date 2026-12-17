@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { logout } from '../api/auth'
 import BarraSuperior from '../componentes/BarraSuperior'
+import Categorias from './ajustes/Categorias'
 
 type Props = { onSair: () => void }
 
-// Por ora só o Sair. Perfil chega na 06 e categorias na 05.
+// Categorias e Sair. O perfil chega na 06.
 export default function Ajustes({ onSair }: Props) {
   const [erro, setErro] = useState(false)
   const [saindo, setSaindo] = useState(false)
@@ -33,6 +34,7 @@ export default function Ajustes({ onSair }: Props) {
     <>
       <BarraSuperior titulo="Ajustes" />
       <div className="ajustes">
+        <Categorias />
         <button type="button" className="botao-secundario botao-sair" onClick={sair} disabled={saindo}>
           <LogOut size={20} aria-hidden="true" />
           Sair

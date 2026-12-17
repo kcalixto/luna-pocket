@@ -4,31 +4,11 @@ import { useEffect } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { json, mockApi } from './test-api'
 
 const userA = { id: 'userA', name: 'UserA', color: '#8E7CFF' }
 const userB = { id: 'userB', name: 'UserB', color: '#F28DB2' }
 const meA = { user: userA, users: [userA, userB], today: '2026-12-16' }
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-
-// responde por rota (uma lista vira sequência: cada chamada pega a próxima
-// resposta, e a última se repete); o que não estiver aqui falha o teste
-type Resposta = () => Response | Promise<Response>
-function mockApi(routes: Record<string, Resposta | Resposta[]>) {
-  const chamadas: Record<string, number> = {}
-  const fetchMock = vi.fn<typeof fetch>((input, init) => {
-    const key = `${init?.method ?? 'GET'} ${String(input)}`
-    const route = routes[key]
-    if (!route) throw new Error(`rota não esperada: ${key}`)
-    const lista = Array.isArray(route) ? route : [route]
-    const i = chamadas[key] ?? 0
-    chamadas[key] = i + 1
-    return Promise.resolve(lista[Math.min(i, lista.length - 1)]!())
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 let caminho = ''
 function Localizacao() {
@@ -157,6 +137,7 @@ describe('App: casca', () => {
 
   it('Sair em Ajustes volta ao Login', async () => {
     const fetchMock = mockApi({
+      'GET /api/categories': () => json(200, []),
       'GET /api/me': () => json(200, meA),
       'POST /api/logout': () => new Response(null, { status: 204 }),
     })
@@ -169,6 +150,7 @@ describe('App: casca', () => {
 
   it('avisa quando não deu para sair e continua dentro', async () => {
     mockApi({
+      'GET /api/categories': () => json(200, []),
       'GET /api/me': () => json(200, meA),
       'POST /api/logout': () => json(500, { error: 'internal' }),
     })
@@ -223,6 +205,7 @@ describe('App: retomada e erros', () => {
 
   it('depois de sair em Ajustes, o próximo login cai na Home', async () => {
     mockApi({
+      'GET /api/categories': () => json(200, []),
       'GET /api/me': () => json(200, meA),
       'POST /api/logout': () => new Response(null, { status: 204 }),
     })

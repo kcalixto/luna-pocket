@@ -384,3 +384,189 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 .estado-vazio { display: flex; flex-direction: column; align-items: center; padding: 32px 24px; text-align: center; }
 .estado-vazio-frase { margin: 0; font-size: 15px; font-weight: 700; }
 .estado-vazio-dica { margin: 6px 0 0; font-size: 13px; color: var(--luna-texto-2); }
+
+/* ── Ladrilho (ícone de categoria) ── */
+.ladrilho {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: var(--luna-raio-ladrilho);
+}
+
+/* ── Ajustes: seções ── */
+.ajustes-secao { display: flex; flex-direction: column; gap: 12px; }
+.secao-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; }
+.secao-titulo { margin: 0; font-size: 18px; font-weight: 800; }
+.secao-contagem { font-weight: 600; color: var(--luna-texto-2); }
+.botao-nova {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--luna-linha);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--luna-texto);
+  font: 800 15px var(--luna-fonte-app);
+  cursor: pointer;
+}
+.esqueleto-lista { height: 240px; border-radius: var(--luna-raio-cartao); }
+.aviso-erro { display: flex; flex-direction: column; gap: 10px; color: var(--luna-perigo); font-weight: 700; font-size: 14px; }
+.aviso-erro p { margin: 0; }
+
+.lista-categorias {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--luna-linha);
+  border-radius: var(--luna-raio-cartao);
+  background: var(--luna-superficie);
+  overflow: hidden;
+}
+.lista-categorias li + li { border-top: 1px solid var(--luna-linha); }
+.linha-categoria {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--luna-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.linha-categoria-texto { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.linha-categoria-texto strong { font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.linha-categoria-texto span { font-size: 13px; color: var(--luna-texto-2); }
+.linha-categoria-seta { flex: none; color: var(--luna-texto-3); }
+
+/* ── Formulários em folha ── */
+fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
+.campo { display: flex; flex-direction: column; gap: 8px; }
+.campo legend { padding: 0; margin-bottom: 8px; }
+.campo-texto {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: var(--luna-raio-campo);
+  border: 1px solid var(--luna-linha);
+  background: var(--luna-superficie-2);
+  color: var(--luna-texto);
+  font: 700 17px var(--luna-fonte-app);
+}
+.campo-texto[aria-invalid='true'] { border-color: var(--luna-perigo); }
+.form-categoria { display: flex; flex-direction: column; gap: 18px; }
+.previa-categoria { display: flex; align-items: center; gap: 14px; font-size: 18px; font-weight: 800; overflow-wrap: anywhere; }
+
+.grade-cores { display: flex; flex-wrap: wrap; gap: 10px; }
+.opcao-cor {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--luna-noite);
+  cursor: pointer;
+}
+.opcao-cor:has(input:checked) { box-shadow: 0 0 0 3px var(--luna-superficie), 0 0 0 5px var(--luna-luar); }
+.grade-icones { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+.opcao-icone {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border: 1px solid var(--luna-linha);
+  border-radius: var(--luna-raio-ladrilho);
+  color: var(--luna-texto-2);
+  cursor: pointer;
+}
+.opcao-icone:has(input:checked) { border-width: 2px; background: var(--luna-superficie-2); }
+.opcao-cor:has(input:focus-visible),
+.opcao-icone:has(input:focus-visible),
+.destino:has(input:focus-visible) { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+
+.botao-perigo,
+.botao-perigo-cheio,
+.botao-contorno,
+.botao-bloqueado {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: var(--luna-raio-campo);
+  font: 800 15px var(--luna-fonte-app);
+  cursor: pointer;
+}
+.botao-perigo { border: 1px solid color-mix(in srgb, var(--luna-perigo) 45%, transparent); background: transparent; color: var(--luna-perigo); }
+.botao-perigo-cheio { border: 0; background: var(--luna-perigo); color: var(--luna-noite); }
+.botao-perigo-cheio:disabled { opacity: 0.55; cursor: default; }
+.botao-contorno { border: 1px solid var(--luna-linha); background: transparent; color: var(--luna-texto); }
+.botao-bloqueado { border: 1px dashed var(--luna-linha); background: var(--luna-superficie-2); color: var(--luna-texto-3); cursor: default; }
+.botoes-lado { display: flex; gap: 12px; }
+.botao-perigo:focus-visible,
+.botao-perigo-cheio:focus-visible,
+.botao-contorno:focus-visible,
+.botao-nova:focus-visible,
+.linha-categoria:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+.campo-ajuda.centro { margin: -8px 0 0; text-align: center; }
+
+/* ── Excluir categoria ── */
+.aviso-laranja {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--luna-atrasada) 45%, transparent);
+  border-radius: var(--luna-raio-campo);
+  background: color-mix(in srgb, var(--luna-atrasada) 10%, var(--luna-superficie));
+  font-size: 15px;
+  line-height: 1.45;
+}
+.aviso-laranja svg { flex: none; color: var(--luna-atrasada); margin-top: 2px; }
+.etapas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.etapas li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1px dashed var(--luna-linha);
+  border-radius: var(--luna-raio-campo);
+  color: var(--luna-texto-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+.etapas li[aria-current='step'] { border-style: solid; border-color: var(--luna-luar); background: var(--luna-superficie-2); color: var(--luna-texto); font-weight: 800; }
+.etapa-numero {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.etapas li[aria-current='step'] .etapa-numero { border-color: var(--luna-luar); background: var(--luna-luar); color: var(--luna-noite); }
+.destinos { display: flex; flex-direction: column; gap: 10px; }
+.destino {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 8px 14px;
+  border: 1px solid var(--luna-linha);
+  border-radius: var(--luna-raio-campo);
+  cursor: pointer;
+}
+.destino:has(input:checked) { border-color: var(--luna-luar); background: var(--luna-superficie-2); }
+.destino-nome { flex: 1; font-size: 16px; font-weight: 700; }
+.destino-radio { width: 24px; height: 24px; margin: 0; accent-color: var(--luna-luar); }
