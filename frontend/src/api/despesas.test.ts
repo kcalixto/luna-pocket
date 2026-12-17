@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, mockApi } from '../test-api'
-import { type NovaDespesa, contasAPagar, desfazer, lancarDespesa, pagar, saldo, separar } from './despesas'
+import { type EdicaoDespesa, type NovaDespesa, contasAPagar, desfazer, editarDespesa, excluirDespesa, lancarDespesa, pagar, saldo, separar } from './despesas'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -103,5 +103,59 @@ describe('saldo', () => {
     mockApi({ 'GET /api/balance': [() => json(500, {}), () => Promise.reject(new TypeError('offline'))] })
     expect(await saldo()).toBeNull()
     expect(await saldo()).toBeNull()
+  })
+})
+
+const edicao: EdicaoDespesa = {
+  amount: 6000,
+  date: '2026-12-18',
+  name: 'Streaming',
+  description: '',
+  category_id: 'lazer',
+  responsible_user_id: 'userA',
+}
+
+const corpo = (fetchMock: ReturnType<typeof mockApi>) => JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))
+
+describe('editarDespesa', () => {
+  it('manda PUT com o id, o alcance e os campos, e devolve a despesa', async () => {
+    const fetchMock = mockApi({ 'PUT /api/expenses': () => json(200, { expense: { id: 'occ#streaming@2026-12-18', amount: 6000 } }) })
+    const r = await editarDespesa('streaming@2026-12-18', 'only_this', edicao)
+    expect(r).toEqual({ ok: true, despesa: { id: 'occ#streaming@2026-12-18', amount: 6000 } })
+    expect(corpo(fetchMock)).toEqual({ id: 'streaming@2026-12-18', scope: 'only_this', ...edicao })
+  })
+
+  it('erros de campo, 409, 404 e o resto', async () => {
+    const casos: [Response, string][] = [
+      [json(400, { error: 'invalid_category' }), 'invalid_category'],
+      [json(400, { error: 'invalid_amount' }), 'invalid_amount'],
+      [json(400, { error: 'invalid_name' }), 'invalid_name'],
+      [json(400, { error: 'invalid_date' }), 'invalid_date'],
+      [json(409, { error: 'conflict' }), 'conflito'],
+      [json(404, { error: 'not_found' }), 'not_found'],
+      [json(400, { error: 'invalid_scope' }), 'falha'],
+      [json(500, { error: 'internal' }), 'falha'],
+    ]
+    for (const [res, erro] of casos) {
+      mockApi({ 'PUT /api/expenses': () => res })
+      expect(await editarDespesa('luz', undefined, edicao)).toEqual({ ok: false, erro })
+    }
+  })
+})
+
+describe('excluirDespesa', () => {
+  it('manda o id e o alcance; 204 é ok', async () => {
+    const fetchMock = mockApi({ 'POST /api/expenses/delete': () => new Response(null, { status: 204 }) })
+    expect(await excluirDespesa('sofa', 'this_and_following')).toEqual({ ok: true })
+    expect(corpo(fetchMock)).toEqual({ id: 'sofa', scope: 'this_and_following' })
+  })
+
+  it('409 vira conflito, 404 not_found, o resto falha', async () => {
+    mockApi({ 'POST /api/expenses/delete': () => json(409, { error: 'conflict' }) })
+    expect(await excluirDespesa('gas')).toEqual({ ok: false, erro: 'conflito' })
+    mockApi({ 'POST /api/expenses/delete': () => json(404, { error: 'not_found' }) })
+    expect(await excluirDespesa('gas')).toEqual({ ok: false, erro: 'not_found' })
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(() => Promise.reject(new TypeError('offline'))))
+    expect(await excluirDespesa('gas')).toEqual({ ok: false, erro: 'falha' })
   })
 })

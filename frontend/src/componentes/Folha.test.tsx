@@ -28,6 +28,34 @@ async function abrir() {
 }
 
 describe('Folha', () => {
+  it('centro (diálogo de alcance): cartão no meio, sem alça nem x; Esc e véu ainda fecham', async () => {
+    const onFechar = vi.fn<() => void>()
+    const user = userEvent.setup()
+    render(
+      <Folha titulo="Salvar alterações?" centro onFechar={onFechar}>
+        <button type="button">Cancelar</button>
+      </Folha>,
+    )
+    const dialogo = screen.getByRole('dialog', { name: 'Salvar alterações?' })
+    expect(dialogo).toHaveClass('folha-centro')
+    expect(screen.queryByRole('button', { name: 'Fechar' })).not.toBeInTheDocument()
+    expect(dialogo.querySelector('.folha-alca')).toBeNull()
+    await user.keyboard('{Escape}')
+    expect(onFechar).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByTestId('veu'))
+    expect(onFechar).toHaveBeenCalledTimes(2)
+  })
+
+  it('acoes (Detalhe.png): os botões do cabeçalho tomam o lugar do x', () => {
+    render(
+      <Folha titulo="Gás" acoes={<button type="button">Editar</button>} onFechar={() => {}}>
+        <p>corpo</p>
+      </Folha>,
+    )
+    expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fechar' })).not.toBeInTheDocument()
+  })
+
   it('é um diálogo modal com o título como nome, e o foco entra nele', async () => {
     await abrir()
     const dialogo = screen.getByRole('dialog', { name: 'Novo lançamento' })

@@ -1,21 +1,28 @@
 import { AlignLeft, Calculator, Calendar, ChevronRight, Minus, PenLine, Plus, Tag, UserRound } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useId, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
-import { type Frequencia, type NovaDespesa, lancarDespesa } from '../../api/despesas'
+import { type Alcance, type DespesaConta, type Frequencia, type NovaDespesa, editarDespesa, lancarDespesa } from '../../api/despesas'
 import Folha from '../../componentes/Folha'
 import OpcoesPessoa from '../../componentes/OpcoesPessoa'
 import Ladrilho from '../../componentes/Ladrilho'
 import { formatarReais } from '../../dinheiro'
 import Calculadora from './Calculadora'
+import DialogoAlcance from './DialogoAlcance'
 import EscolherCategoria from './EscolherCategoria'
+import { mensagemErro, opcoesEdicao, subtituloEdicao } from './textos'
 
 type Props = {
   eu: User
   users: User[]
   today: string // AAAA-MM-DD do /api/me
-  onSalvo: () => void
+  // modo edição (feature 09): vem preenchido, a frequência fica travada e,
+  // na fixa ou parcelada, salvar pergunta o alcance
+  despesa?: DespesaConta
+  // a despesa e a categoria como ficaram (só na edição)
+  onSalvo: (despesa?: DespesaConta, categoria?: Categoria) => void
   onFechar: () => void
+  onDesatualizada?: () => void // edição com 409/404: a lista de trás recarrega
 }
 
 const FREQUENCIAS: { valor: Frequencia; nome: string }[] = [
@@ -38,17 +45,24 @@ const FALHA = 'Não deu para salvar. Tente de novo.'
 
 type Erros = { valor?: string; nome?: string; categoria?: string; data?: string; geral?: string }
 
+const TRAVADA = { single: 'Única', fixed: 'Fixa', installment: 'Parcelada' } as const
+
 // Nova despesa (04-telas.md, FormDespesa): valor pela calculadora,
-// frequência, parcelas, data, nome, descrição, categoria e responsável.
-export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Props) {
-  const [valor, setValor] = useState(0)
-  const [frequencia, setFrequencia] = useState<Frequencia>('single')
+// frequência, parcelas, data, nome, descrição, categoria e responsável. Com
+// `despesa`, é o "Editar despesa" (feature 09).
+export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFechar, onDesatualizada }: Props) {
+  const editando = despesa !== undefined
+  const [valor, setValor] = useState(despesa?.amount ?? 0)
+  const [frequencia, setFrequencia] = useState<Frequencia>(despesa?.frequency ?? 'single')
   const [parcelas, setParcelas] = useState(MIN_PARCELAS)
-  const [data, setData] = useState(today)
-  const [nome, setNome] = useState('')
-  const [descricao, setDescricao] = useState('')
+  const [data, setData] = useState(despesa?.date ?? today)
+  const [nome, setNome] = useState(despesa?.name ?? '')
+  const [descricao, setDescricao] = useState(despesa?.description ?? '')
   const [categoria, setCategoria] = useState<Categoria | null>(null)
-  const [responsavel, setResponsavel] = useState(eu.id)
+  const [responsavel, setResponsavel] = useState(despesa?.responsible_user_id ?? eu.id)
+  const [perguntando, setPerguntando] = useState(false)
+  // a categoria da despesa editada é achada quando a lista chega
+  const categoriaInicial = useRef(despesa?.category_id)
   const [categorias, setCategorias] = useState<Categoria[] | null | undefined>(undefined)
   const [calculando, setCalculando] = useState(false)
   const [escolhendo, setEscolhendo] = useState(false)
@@ -64,7 +78,10 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
   useEffect(() => {
     let ativo = true
     void listarCategorias().then((c) => {
-      if (ativo) setCategorias(c)
+      if (!ativo) return
+      setCategorias(c)
+      const inicial = c?.find((x) => x.id === categoriaInicial.current)
+      if (inicial) setCategoria(inicial)
     })
     return () => {
       ativo = false
@@ -72,6 +89,7 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
   }, [])
 
   const parcelada = frequencia === 'installment'
+  const rotuloValor = parcelada ? (editando ? 'VALOR DA PARCELA' : 'VALOR TOTAL') : 'VALOR'
   const repete = frequencia !== 'single'
   const dia = Number(data.slice(8, 10))
   const limpar = (campo: keyof Erros) => setErros((e) => ({ ...e, [campo]: undefined, geral: undefined }))
@@ -86,6 +104,11 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
     if (data === '') novos.data = SEM_DATA
     setErros(novos)
     if (Object.keys(novos).length > 0 || !categoria) return
+    if (despesa) {
+      if (despesa.frequency === 'single') void gravarEdicao(despesa, categoria, undefined)
+      else setPerguntando(true)
+      return
+    }
 
     const dados: NovaDespesa = {
       frequency: frequencia,
@@ -104,7 +127,37 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
       onSalvo()
       return
     }
-    switch (r.erro) {
+    mostrarErro(r.erro)
+  }
+
+  // Edição: os erros sempre voltam para o formulário (o diálogo de alcance fecha)
+  async function gravarEdicao(d: DespesaConta, cat: Categoria, alcance: Alcance | undefined): Promise<null> {
+    setSalvando(true)
+    const r = await editarDespesa(d.id, alcance, {
+      amount: valor,
+      date: data,
+      name: nome.trim(),
+      description: descricao.trim(),
+      category_id: cat.id,
+      responsible_user_id: responsavel,
+    })
+    setSalvando(false)
+    if (r.ok) {
+      onSalvo(r.despesa, cat)
+      return null
+    }
+    setPerguntando(false)
+    if (r.erro === 'conflito' || r.erro === 'not_found') {
+      setErros({ geral: mensagemErro(r.erro, 'salvar') })
+      onDesatualizada?.()
+      return null
+    }
+    mostrarErro(r.erro)
+    return null
+  }
+
+  function mostrarErro(erro: string) {
+    switch (erro) {
       case 'invalid_amount':
         setErros({ valor: SEM_VALOR })
         break
@@ -125,7 +178,7 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
   }
 
   return (
-    <Folha titulo="Nova despesa" alta onFechar={onFechar}>
+    <Folha titulo={editando ? 'Editar despesa' : 'Nova despesa'} alta onFechar={onFechar}>
       <form className="form-despesa" onSubmit={salvar} noValidate>
         <div className="campo">
           <button
@@ -134,9 +187,9 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
             aria-describedby={erros.valor ? ids.erroValor : undefined}
             onClick={() => setCalculando(true)}
           >
-            <span className="bloco-valor-rotulo">{parcelada ? 'VALOR TOTAL' : 'VALOR'}</span>
+            <span className="bloco-valor-rotulo">{rotuloValor}</span>
             <span className="bloco-valor-numero">{formatarReais(valor)}</span>
-            {parcelada && (
+            {parcelada && !editando && (
               <span className="bloco-valor-parcela">
                 {parcelas}× de <strong>{formatarReais(Math.floor(valor / parcelas))}</strong>
               </span>
@@ -153,26 +206,36 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
           )}
         </div>
 
-        <fieldset className="campo">
-          <legend className="campo-rotulo forte">Frequência</legend>
-          <div className="segmentado">
-            {FREQUENCIAS.map((f) => (
-              <label key={f.valor} className="segmentado-item">
-                <input
-                  type="radio"
-                  name="frequencia"
-                  className="visualmente-oculto"
-                  value={f.valor}
-                  checked={frequencia === f.valor}
-                  onChange={() => setFrequencia(f.valor)}
-                />
-                {f.nome}
-              </label>
-            ))}
+        {despesa ? (
+          <div className="campo">
+            <span className="campo-rotulo forte">Frequência</span>
+            <p className="frequencia-travada" data-testid="frequencia-travada">
+              {TRAVADA[despesa.frequency]}
+              {despesa.installment && ` · ${despesa.installment.n}/${despesa.installment.of}`}
+            </p>
           </div>
-        </fieldset>
+        ) : (
+          <fieldset className="campo">
+            <legend className="campo-rotulo forte">Frequência</legend>
+            <div className="segmentado">
+              {FREQUENCIAS.map((f) => (
+                <label key={f.valor} className="segmentado-item">
+                  <input
+                    type="radio"
+                    name="frequencia"
+                    className="visualmente-oculto"
+                    value={f.valor}
+                    checked={frequencia === f.valor}
+                    onChange={() => setFrequencia(f.valor)}
+                  />
+                  {f.nome}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
-        {parcelada && (
+        {parcelada && !editando && (
           <div className="cartao-parcelas">
             <div className="cartao-parcelas-texto">
               <strong>Parcelas</strong>
@@ -209,7 +272,7 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
             <Calendar size={22} className="linha-campo-icone" aria-hidden="true" />
             <div className="linha-campo-corpo">
               <label className="linha-campo-rotulo" htmlFor={ids.data}>
-                {parcelada ? 'Data da 1ª parcela' : 'Data'}
+                {parcelada && !editando ? 'Data da 1ª parcela' : 'Data'}
               </label>
               <input
                 id={ids.data}
@@ -327,7 +390,7 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
             </p>
           )}
           <button type="submit" className="botao-primario" disabled={salvando}>
-            Salvar despesa
+            {editando ? 'Salvar alterações' : 'Salvar despesa'}
           </button>
         </div>
       </form>
@@ -335,13 +398,23 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
       {calculando && (
         <Calculadora
           valor={valor}
-          subtitulo={parcelada ? 'Valor total da despesa' : 'Valor da despesa'}
+          subtitulo={editando && parcelada ? 'Valor da parcela' : parcelada ? 'Valor total da despesa' : 'Valor da despesa'}
           onUsar={(c) => {
             setValor(c)
             limpar('valor')
             setCalculando(false)
           }}
           onFechar={() => setCalculando(false)}
+        />
+      )}
+      {perguntando && despesa && categoria && (
+        <DialogoAlcance
+          titulo="Salvar alterações?"
+          subtitulo={subtituloEdicao(despesa)}
+          opcoes={opcoesEdicao(despesa)}
+          rotulo="Salvar"
+          enviar={(alcance) => gravarEdicao(despesa, categoria, alcance)}
+          onFechar={() => setPerguntando(false)}
         />
       )}
       {escolhendo && (

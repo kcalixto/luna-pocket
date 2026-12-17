@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from './client'
+import { apiGet, apiPost, apiSend } from './client'
 
 export type Frequencia = 'single' | 'fixed' | 'installment'
 
@@ -121,5 +121,45 @@ export async function saldo(): Promise<number | null> {
     return typeof body.balance === 'number' ? body.balance : null
   } catch {
     return null
+  }
+}
+
+// Alcance de editar e excluir numa fixa ou parcelada (na única não vai).
+export type Alcance = 'only_this' | 'this_and_following'
+
+// O que o formulário "Editar despesa" manda. Na parcelada, amount é a parcela.
+export type EdicaoDespesa = Omit<NovaDespesa, 'frequency' | 'installments'>
+
+export type ErroEdicao = 'invalid_amount' | 'invalid_name' | 'invalid_category' | 'invalid_date' | 'not_found' | 'conflito' | 'falha'
+export type ResultadoEdicao = { ok: true; despesa: DespesaConta } | { ok: false; erro: ErroEdicao }
+
+const CAMPOS: readonly string[] = ['invalid_amount', 'invalid_name', 'invalid_category', 'invalid_date']
+
+// Devolve a despesa editada (com o ID novo, se era fantasma).
+export async function editarDespesa(id: string, alcance: Alcance | undefined, dados: EdicaoDespesa): Promise<ResultadoEdicao> {
+  try {
+    const res = await apiSend('PUT', '/expenses', { id, scope: alcance, ...dados })
+    const body = (await res.json().catch(() => ({}))) as { expense?: DespesaConta; error?: string }
+    if (res.ok && body.expense) return { ok: true, despesa: body.expense }
+    if (res.status === 409) return { ok: false, erro: 'conflito' }
+    if (res.status === 404) return { ok: false, erro: 'not_found' }
+    if (body.error && CAMPOS.includes(body.error)) return { ok: false, erro: body.error as ErroEdicao }
+    return { ok: false, erro: 'falha' }
+  } catch {
+    return { ok: false, erro: 'falha' }
+  }
+}
+
+export type ResultadoExclusao = { ok: true } | { ok: false; erro: 'not_found' | 'conflito' | 'falha' }
+
+export async function excluirDespesa(id: string, alcance?: Alcance): Promise<ResultadoExclusao> {
+  try {
+    const res = await apiPost('/expenses/delete', { id, scope: alcance })
+    if (res.ok) return { ok: true }
+    if (res.status === 409) return { ok: false, erro: 'conflito' }
+    if (res.status === 404) return { ok: false, erro: 'not_found' }
+    return { ok: false, erro: 'falha' }
+  } catch {
+    return { ok: false, erro: 'falha' }
   }
 }

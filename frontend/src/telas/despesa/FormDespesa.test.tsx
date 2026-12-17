@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import type { DespesaConta } from '../../api/despesas'
 import { json, mockApi } from '../../test-api'
 import FormDespesa from './FormDespesa'
 
@@ -200,5 +201,127 @@ describe('EscolherCategoria sem categorias', () => {
     expect(within(folha).getByText('Não deu para carregar as categorias.')).toBeInTheDocument()
     await user.click(within(folha).getByRole('button', { name: 'Tentar de novo' }))
     expect(await within(folha).findByRole('button', { name: 'Móveis' })).toBeInTheDocument()
+  })
+})
+
+describe('FormDespesa em modo edição', () => {
+  const LAZER = { id: 'lazer', name: 'Lazer', color: '#FFB86B', icon: 'clapperboard', count: 1 }
+  const STREAMING: DespesaConta = {
+    id: 'streaming@2026-12-18',
+    name: 'Streaming',
+    description: '',
+    date: '2026-12-18',
+    frequency: 'fixed' as const,
+    category_id: 'lazer',
+    amount: 5590,
+    responsible_user_id: 'userA',
+    status: 'pending' as const,
+    overdue: false,
+    effective_user_id: 'userA',
+    effective_amount: 5590,
+  }
+  const SOFA = { ...STREAMING, id: 'sofa', name: 'Sofá', frequency: 'installment' as const, category_id: 'moveis', amount: 45000, date: '2026-12-15', installment: { n: 3, of: 10 } }
+  const LUZ = { ...STREAMING, id: 'luz', name: 'Luz', frequency: 'single' as const, category_id: 'moradia', amount: 21000, date: '2026-12-10', responsible_user_id: 'userB' }
+
+  function editar(d: DespesaConta, rotas: Rotas = {}) {
+    const fetchMock = mockApi({
+      'GET /api/categories': () => json(200, [...CATEGORIAS, LAZER]),
+      'PUT /api/expenses': () => json(200, { expense: { ...d, name: 'Editada' } }),
+      ...rotas,
+    })
+    const onSalvo = vi.fn<(despesa?: DespesaConta, categoria?: { id: string }) => void>()
+    const onFechar = vi.fn<() => void>()
+    const onDesatualizada = vi.fn<() => void>()
+    render(<FormDespesa eu={userA} users={[userA, userB]} today="2026-12-16" despesa={d} onSalvo={onSalvo} onFechar={onFechar} onDesatualizada={onDesatualizada} />)
+    return { user: userEvent.setup(), fetchMock, onSalvo, onDesatualizada }
+  }
+
+  const edicao = () => screen.getByRole('dialog', { name: 'Editar despesa' })
+  const enviadoPut = (fetchMock: ReturnType<typeof mockApi>) => {
+    const chamada = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    return chamada ? JSON.parse(String(chamada[1]!.body)) : undefined
+  }
+
+  it('vem preenchido, com a frequência só para leitura e "Salvar alterações"', async () => {
+    editar(LUZ)
+    const f = edicao()
+    expect(within(f).getByRole('button', { name: /VALOR/ })).toHaveTextContent('R$ 210,00')
+    expect(within(f).getByLabelText('Nome')).toHaveValue('Luz')
+    expect(within(f).getByLabelText('Data')).toHaveValue('2026-12-10')
+    expect(within(f).queryByRole('radio', { name: 'Fixa' })).not.toBeInTheDocument()
+    expect(within(f).getByTestId('frequencia-travada')).toHaveTextContent('Única')
+    expect(within(f).getByRole('radio', { name: /UserB/ })).toBeChecked()
+    expect(await within(f).findByRole('button', { name: /Categoria.*Moradia/ })).toBeInTheDocument()
+    expect(within(f).getByRole('button', { name: 'Salvar alterações' })).toBeInTheDocument()
+  })
+
+  it('única: salva direto, sem alcance', async () => {
+    const { user, fetchMock, onSalvo } = editar(LUZ)
+    await within(edicao()).findByRole('button', { name: /Categoria.*Moradia/ })
+    await user.clear(within(edicao()).getByLabelText('Nome'))
+    await user.type(within(edicao()).getByLabelText('Nome'), 'Energia')
+    await user.click(within(edicao()).getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('dialog', { name: 'Salvar alterações?' })).not.toBeInTheDocument()
+    expect(enviadoPut(fetchMock)).toEqual({
+      id: 'luz',
+      amount: 21000,
+      date: '2026-12-10',
+      name: 'Energia',
+      description: '',
+      category_id: 'moradia',
+      responsible_user_id: 'userB',
+    })
+    expect(onSalvo.mock.calls[0]![0]).toMatchObject({ name: 'Editada' })
+    expect(onSalvo.mock.calls[0]![1]).toMatchObject({ id: 'moradia' })
+  })
+
+  it('fixa (Alcance.png): pergunta onde aplicar, com "Só esta" marcada', async () => {
+    const { user, fetchMock, onSalvo } = editar(STREAMING)
+    await within(edicao()).findByRole('button', { name: /Categoria.*Lazer/ })
+    await user.click(within(edicao()).getByRole('button', { name: 'Salvar alterações' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Salvar alterações?' })
+    expect(dialogo).toHaveTextContent('“Streaming” é uma despesa fixa. Onde aplicar a mudança?')
+    expect(within(dialogo).getByRole('radio', { name: /Só esta/ })).toBeChecked()
+    expect(dialogo).toHaveTextContent('Muda apenas dezembro/2026.')
+    expect(dialogo).toHaveTextContent('Dezembro em diante. As anteriores ficam como estão.')
+    expect(enviadoPut(fetchMock)).toBeUndefined()
+
+    await user.click(within(dialogo).getByRole('radio', { name: /Esta e as próximas/ }))
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalledTimes(1))
+    expect(enviadoPut(fetchMock)).toMatchObject({ id: 'streaming@2026-12-18', scope: 'this_and_following' })
+  })
+
+  it('parcelada: "VALOR DA PARCELA", sem o contador, e o alcance fala da parcela', async () => {
+    const { user } = editar(SOFA)
+    const f = edicao()
+    expect(within(f).getByRole('button', { name: /VALOR DA PARCELA/ })).toHaveTextContent('R$ 450,00')
+    expect(within(f).queryByTestId('parcelas')).not.toBeInTheDocument()
+    expect(within(f).getByTestId('frequencia-travada')).toHaveTextContent('Parcelada · 3/10')
+    await within(f).findByRole('button', { name: /Categoria.*Móveis/ })
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Salvar alterações?' })
+    expect(dialogo).toHaveTextContent('“Sofá” é uma despesa parcelada. Onde aplicar a mudança?')
+    expect(dialogo).toHaveTextContent('Muda apenas a parcela 3/10.')
+    expect(dialogo).toHaveTextContent('Da parcela 3/10 em diante. As anteriores ficam como estão.')
+  })
+
+  it('categoria excluída no meio: o diálogo fecha e o formulário pede outra', async () => {
+    const { user, onSalvo } = editar(STREAMING, { 'PUT /api/expenses': () => json(400, { error: 'invalid_category' }) })
+    await within(edicao()).findByRole('button', { name: /Categoria.*Lazer/ })
+    await user.click(within(edicao()).getByRole('button', { name: 'Salvar alterações' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Salvar alterações?' })).getByRole('button', { name: 'Salvar' }))
+    expect(await within(edicao()).findByText('Essa categoria foi excluída. Escolha outra.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Salvar alterações?' })).not.toBeInTheDocument()
+    expect(onSalvo).not.toHaveBeenCalled()
+  })
+
+  it('409: avisa no formulário e pede a recarga de trás', async () => {
+    const { user, onDesatualizada } = editar(LUZ, { 'PUT /api/expenses': () => json(409, { error: 'conflict' }) })
+    await within(edicao()).findByRole('button', { name: /Categoria.*Moradia/ })
+    await user.click(within(edicao()).getByRole('button', { name: 'Salvar alterações' }))
+    expect(await within(edicao()).findByRole('alert')).toHaveTextContent('Essa despesa mudou enquanto você olhava. Feche e abra de novo.')
+    expect(onDesatualizada).toHaveBeenCalledTimes(1)
   })
 })

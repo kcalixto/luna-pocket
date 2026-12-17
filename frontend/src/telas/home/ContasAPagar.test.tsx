@@ -176,6 +176,21 @@ describe('ContasAPagar', () => {
     expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2)
   })
 
+  it('excluir pelo Detalhe fecha o Detalhe e recarrega a lista', async () => {
+    const depois = DEZEMBRO.filter((_, i) => i !== 0)
+    const { user, fetchMock } = montar({
+      'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, depois)],
+      'POST /api/expenses/delete': () => new Response(null, { status: 204 }),
+    })
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await user.click(within(linhas()[0]!).getByRole('button', { name: /^Luz/ }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Luz' })).getByRole('button', { name: 'Excluir' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Excluir “Luz”?' })).getByRole('button', { name: 'Excluir' }))
+    await waitFor(() => expect(linhas()).toHaveLength(4))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2)
+  })
+
   it('mês vazio: o EstadoVazio com o "+"', async () => {
     const { user, onNovo } = montar({ 'GET /api/bills?month=2026-12': () => json(200, []) })
     expect(await screen.findByText('Nada lançado em dezembro.')).toBeInTheDocument()

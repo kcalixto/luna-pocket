@@ -71,7 +71,15 @@ export default function ContasAPagar({ mes, eu, users, versao, onNovo }: Props) 
   const folha = aberta && (
     <>
       {aberta.tipo === 'detalhe' && (
-        <Detalhe despesa={aberta.despesa} categoria={aberta.categoria} eu={eu} users={users} onMudou={tentarDeNovo} onFechar={() => setAberta(null)} />
+        <Detalhe
+          despesa={aberta.despesa}
+          categoria={aberta.categoria}
+          eu={eu}
+          users={users}
+          onMudou={tentarDeNovo}
+          onExcluida={() => concluir(aberta)}
+          onFechar={() => setAberta(null)}
+        />
       )}
       {aberta.tipo === 'separar' && (
         <Separar

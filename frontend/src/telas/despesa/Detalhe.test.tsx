@@ -12,8 +12,11 @@ function montar(d: DespesaConta, rotas: Rotas = {}) {
   const fetchMock = mockApi({ 'GET /api/balance': () => json(200, { balance: 83740 }), ...rotas })
   const onMudou = vi.fn<() => void>()
   const onFechar = vi.fn<() => void>()
-  render(<Detalhe despesa={d} categoria={CONTAS_DA_CASA} eu={userA} users={[userA, userB]} onMudou={onMudou} onFechar={onFechar} />)
-  return { user: userEvent.setup(), fetchMock, onMudou, onFechar }
+  const onExcluida = vi.fn<() => void>()
+  render(
+    <Detalhe despesa={d} categoria={CONTAS_DA_CASA} eu={userA} users={[userA, userB]} onMudou={onMudou} onExcluida={onExcluida} onFechar={onFechar} />,
+  )
+  return { user: userEvent.setup(), fetchMock, onMudou, onFechar, onExcluida }
 }
 
 const detalhe = (nome = 'Gás') => screen.getByRole('dialog', { name: nome })
@@ -35,8 +38,10 @@ describe('Detalhe', () => {
     expect(within(detalhe()).getByRole('button', { name: 'Pagar R$ 130,00' })).toBeInTheDocument()
     expect(within(detalhe()).getByRole('button', { name: 'Desfazer separação' })).toBeInTheDocument()
     expect(detalhe()).toHaveTextContent('Volta para Pendente e tira R$ 130,00 do saldo.')
-    // editar e excluir chegam na 09
-    expect(within(detalhe()).queryByRole('button', { name: /Editar|Excluir/ })).not.toBeInTheDocument()
+    // Detalhe.png: lápis e lixeira no lugar do x
+    expect(within(detalhe()).getByRole('button', { name: 'Editar' })).toBeInTheDocument()
+    expect(within(detalhe()).getByRole('button', { name: 'Excluir' })).toBeInTheDocument()
+    expect(within(detalhe()).queryByRole('button', { name: 'Fechar' })).not.toBeInTheDocument()
   })
 
   it('a pendente sem data de criação: "é responsável", Separar e sem Desfazer', () => {
@@ -113,5 +118,44 @@ describe('Detalhe', () => {
     await user.click(within(detalhe()).getByRole('button', { name: 'Desfazer separação' }))
     expect(await within(detalhe()).findByRole('alert')).toHaveTextContent('Não deu para desfazer. Tente de novo.')
     expect(onMudou).not.toHaveBeenCalled()
+  })
+
+  it('Editar abre o formulário empilhado; salvar mostra a despesa nova (e a categoria nova) e recarrega a lista', async () => {
+    const MORADIA = { id: 'moradia', name: 'Moradia', color: '#7C9CFF', icon: 'house', count: 2 }
+    const { user, onMudou, fetchMock } = montar(despesa({ overdue: false }), {
+      'GET /api/categories': () => json(200, [CONTAS_DA_CASA, MORADIA]),
+      'PUT /api/expenses': () => json(200, { expense: despesa({ overdue: false, name: 'Energia', amount: 22000, effective_amount: 22000, category_id: 'moradia' }) }),
+    })
+    await user.click(within(detalhe('Luz')).getByRole('button', { name: 'Editar' }))
+    const form = screen.getByRole('dialog', { name: 'Editar despesa' })
+    await user.click(await within(form).findByRole('button', { name: /Categoria.*Contas da casa/ }))
+    await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Moradia' }))
+    await user.click(within(form).getByRole('button', { name: 'Salvar alterações' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar despesa' })).not.toBeInTheDocument())
+    const d = detalhe('Energia')
+    expect(within(d).getByTestId('detalhe-valor')).toHaveTextContent('R$ 220,00')
+    expect(d).toHaveTextContent('Moradia · única')
+    expect(onMudou).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true)
+  })
+
+  it('Excluir abre a confirmação; excluir avisa o pai', async () => {
+    const { user, onExcluida } = montar(despesa({ overdue: false }), {
+      'POST /api/expenses/delete': () => new Response(null, { status: 204 }),
+    })
+    await user.click(within(detalhe('Luz')).getByRole('button', { name: 'Excluir' }))
+    const confirmar = screen.getByRole('dialog', { name: 'Excluir “Luz”?' })
+    await user.click(within(confirmar).getByRole('button', { name: 'Excluir' }))
+    await waitFor(() => expect(onExcluida).toHaveBeenCalledTimes(1))
+  })
+
+  it('Cancelar a exclusão volta ao Detalhe', async () => {
+    const { user, onExcluida } = montar(despesa({ overdue: false }))
+    await user.click(within(detalhe('Luz')).getByRole('button', { name: 'Excluir' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Excluir “Luz”?' })).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog', { name: 'Excluir “Luz”?' })).not.toBeInTheDocument()
+    expect(detalhe('Luz')).toBeInTheDocument()
+    expect(onExcluida).not.toHaveBeenCalled()
   })
 })

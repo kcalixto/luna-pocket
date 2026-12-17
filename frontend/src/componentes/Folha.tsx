@@ -10,6 +10,11 @@ type Props = {
   alta?: boolean
   // à esquerda do título (o ladrilho no Detalhe da despesa)
   icone?: ReactNode
+  // botões do cabeçalho no lugar do x (lápis e lixeira no Detalhe.png);
+  // Esc, véu e voltar continuam fechando
+  acoes?: ReactNode
+  // diálogo no meio da tela (Alcance.png): sem alça nem x, o Cancelar fecha
+  centro?: boolean
   children: ReactNode
 }
 
@@ -58,7 +63,7 @@ function aoVoltar() {
 // de verdade: foco preso dentro, Esc/véu/x fecham e o foco volta a quem abriu.
 // Empilha (a calculadora abre sobre o formulário) e entra no histórico: o
 // voltar do Android fecha a folha de cima em vez de trocar de tela.
-export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone, children }: Props) {
+export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone, acoes, centro = false, children }: Props) {
   const tituloId = useId()
   const ref = useRef<HTMLDialogElement>(null)
   const camadaRef = useRef<HTMLDivElement>(null)
@@ -133,8 +138,8 @@ export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone
   return createPortal(
     <div ref={camadaRef} className="folha-camada">
       <div className="folha-veu" data-testid="veu" onClick={() => fechar.current()} aria-hidden="true" />
-      <dialog ref={ref} open className={alta ? 'folha folha-alta' : 'folha'} aria-modal="true" aria-labelledby={tituloId}>
-        <div className="folha-alca" aria-hidden="true" />
+      <dialog ref={ref} open className={centro ? 'folha folha-centro' : alta ? 'folha folha-alta' : 'folha'} aria-modal="true" aria-labelledby={tituloId}>
+        {!centro && <div className="folha-alca" aria-hidden="true" />}
         <header className="folha-cabecalho">
           <div className={icone ? 'folha-cabecalho-com-icone' : undefined}>
             {icone}
@@ -145,9 +150,15 @@ export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone
               {subtitulo && <p className="folha-subtitulo">{subtitulo}</p>}
             </div>
           </div>
-          <button type="button" className="botao-icone" aria-label="Fechar" onClick={() => fechar.current()}>
-            <X size={22} aria-hidden="true" />
-          </button>
+          {acoes ? (
+            <div className="folha-acoes">{acoes}</div>
+          ) : (
+            !centro && (
+              <button type="button" className="botao-icone" aria-label="Fechar" onClick={() => fechar.current()}>
+                <X size={22} aria-hidden="true" />
+              </button>
+            )
+          )}
         </header>
         {children}
       </dialog>

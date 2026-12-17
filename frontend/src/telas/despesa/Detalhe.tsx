@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Undo2 } from 'lucide-react'
+import { Check, CircleAlert, Pencil, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { User } from '../../api/auth'
 import type { Categoria } from '../../api/categorias'
@@ -7,6 +7,8 @@ import Avatar from '../../componentes/Avatar'
 import Folha from '../../componentes/Folha'
 import Ladrilho from '../../componentes/Ladrilho'
 import { dataCurta, formatarReais } from '../../dinheiro'
+import ExcluirDespesa from './ExcluirDespesa'
+import FormDespesa from './FormDespesa'
 import Pagar from './Pagar'
 import Separar from './Separar'
 import { mensagemErro, nomeComParcela } from './textos'
@@ -16,7 +18,8 @@ type Props = {
   categoria?: Categoria
   eu: User
   users: User[]
-  onMudou: () => void // separou, pagou ou desfez: a lista de trás recarrega
+  onMudou: () => void // separou, pagou, desfez ou editou: a lista de trás recarrega
+  onExcluida: () => void // quem abriu fecha o Detalhe e recarrega
   onFechar: () => void
 }
 
@@ -25,10 +28,12 @@ const ORDEM = { pending: 0, reserved: 1, paid: 2 } as const
 
 // Detalhe da despesa (Detalhe.png, 05-fluxos.md): o passo a passo do ciclo,
 // o botão do próximo passo e o Desfazer. Depois de agir, continua aberto com a
-// despesa que a API devolveu (decisão do dono: é o desfazer rápido).
-export default function Detalhe({ despesa, categoria, eu, users, onMudou, onFechar }: Props) {
+// despesa que a API devolveu (decisão do dono: é o desfazer rápido). O lápis
+// e a lixeira (feature 09) editam e excluem com o alcance.
+export default function Detalhe({ despesa, categoria, eu, users, onMudou, onExcluida, onFechar }: Props) {
   const [d, setD] = useState(despesa)
-  const [acao, setAcao] = useState<'separar' | 'pagar' | null>(null)
+  const [cat, setCat] = useState(categoria)
+  const [acao, setAcao] = useState<'separar' | 'pagar' | 'editar' | 'excluir' | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [desfazendo, setDesfazendo] = useState(false)
   // depois de agir, o botão tocado some: o foco vai para o passo a passo,
@@ -96,13 +101,28 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onFech
 
   const icone = (
     <span className="ladrilho-com-selo">
-      <Ladrilho cor={categoria?.color ?? '#8790AD'} icone={categoria?.icon ?? 'ellipsis'} />
+      <Ladrilho cor={cat?.color ?? '#8790AD'} icone={cat?.icon ?? 'ellipsis'} />
       {efetiva && <Avatar nome={efetiva.name} cor={efetiva.color} tamanho={20} className="selo-avatar" decorativo />}
     </span>
   )
 
   return (
-    <Folha titulo={nomeComParcela(d)} subtitulo={`${categoria?.name ?? 'Sem categoria'} · ${FREQUENCIA[d.frequency]}`} icone={icone} onFechar={onFechar}>
+    <Folha
+      titulo={nomeComParcela(d)}
+      subtitulo={`${cat?.name ?? 'Sem categoria'} · ${FREQUENCIA[d.frequency]}`}
+      icone={icone}
+      acoes={
+        <>
+          <button type="button" className="botao-icone botao-circulo" aria-label="Editar" onClick={() => setAcao('editar')}>
+            <Pencil size={20} aria-hidden="true" />
+          </button>
+          <button type="button" className="botao-icone botao-circulo" aria-label="Excluir" onClick={() => setAcao('excluir')}>
+            <Trash2 size={20} aria-hidden="true" />
+          </button>
+        </>
+      }
+      onFechar={onFechar}
+    >
       <div className="detalhe">
         <div className="detalhe-topo">
           <strong className="detalhe-valor" data-testid="detalhe-valor">
@@ -185,6 +205,21 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onFech
 
       {acao === 'separar' && <Separar despesa={d} eu={eu} users={users} onFeito={mudou} onFechar={() => setAcao(null)} onDesatualizada={onMudou} />}
       {acao === 'pagar' && <Pagar despesa={d} onFeito={mudou} onFechar={() => setAcao(null)} onDesatualizada={onMudou} />}
+      {acao === 'editar' && (
+        <FormDespesa
+          eu={eu}
+          users={users}
+          today={d.date}
+          despesa={d}
+          onSalvo={(nova, c) => {
+            if (c) setCat(c)
+            if (nova) mudou(nova)
+          }}
+          onFechar={() => setAcao(null)}
+          onDesatualizada={onMudou}
+        />
+      )}
+      {acao === 'excluir' && <ExcluirDespesa despesa={d} onExcluida={onExcluida} onDesatualizada={onMudou} onFechar={() => setAcao(null)} />}
     </Folha>
   )
 }
