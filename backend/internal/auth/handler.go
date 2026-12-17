@@ -61,7 +61,8 @@ func (h *Handler) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"user": toJSON(user)})
 }
 
-// Me atende GET /api/me: o usuário da sessão e os dois usuários.
+// Me atende GET /api/me: o usuário da sessão, os dois usuários e o "hoje"
+// (AAAA-MM-DD em São Paulo), de onde o front tira o mês atual.
 func (h *Handler) Me(c *gin.Context) {
 	users, err := h.svc.Users(c.Request.Context())
 	if err != nil {
@@ -73,7 +74,7 @@ func (h *Handler) Me(c *gin.Context) {
 	for _, u := range users {
 		list = append(list, toJSON(u))
 	}
-	c.JSON(http.StatusOK, gin.H{"user": toJSON(CurrentUser(c)), "users": list})
+	c.JSON(http.StatusOK, gin.H{"user": toJSON(CurrentUser(c)), "users": list, "today": h.svc.Today().String()})
 }
 
 // Logout atende POST /api/logout: encerra a sessão e apaga o cookie.

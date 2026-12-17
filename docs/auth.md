@@ -17,6 +17,7 @@ Login só por senha; a senha diz quem está entrando. Regras no `CLAUDE.md` da r
 | Segredo de origem | [`router.go:71`](../backend/internal/httpapi/router.go) | `X-Luna-Origin`; detalhe em [`infra.md`](infra.md#segredo-de-origem-x-luna-origin) |
 | Usuários | [`backend/scripts/seed-users.sh`](../backend/scripts/seed-users.sh) | grava nome e cor; uma vez por stage |
 | Tela | [`Login.tsx:17`](../frontend/src/telas/Login.tsx) | textos de erro em [`Login.tsx:8`](../frontend/src/telas/Login.tsx) |
+| Hoje do app | [`service.go`](../backend/internal/auth/service.go) (`Today`) | `/api/me` devolve `today` (AAAA-MM-DD em São Paulo); o front tira o mês atual daí |
 | Abertura do app | [`App.tsx:9`](../frontend/src/App.tsx) | `/api/me` decide entre Login e casca |
 
 ## Por que é assim

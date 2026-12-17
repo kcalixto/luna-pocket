@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -94,7 +95,8 @@ func TestMeAndLogout(t *testing.T) {
 	w := do(r, http.MethodGet, "/api/me", "", map[string]string{"Cookie": cookie})
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"user":{"id":"userB","name":"UserB","color":"#F28DB2"},
-		"users":[{"id":"userA","name":"UserA","color":"#8E7CFF"},{"id":"userB","name":"UserB","color":"#F28DB2"}]}`, w.Body.String())
+		"users":[{"id":"userA","name":"UserA","color":"#8E7CFF"},{"id":"userB","name":"UserB","color":"#F28DB2"}],
+		"today":"2026-12-16"}`, w.Body.String())
 
 	w = do(r, http.MethodPost, "/api/logout", "", map[string]string{"Cookie": cookie})
 	assert.Equal(t, http.StatusNoContent, w.Code)
@@ -132,4 +134,24 @@ func TestRequireSession(t *testing.T) {
 			assert.JSONEq(t, `{"error":"unauthorized"}`, w.Body.String())
 		})
 	}
+}
+
+// O "hoje" do app é o dia civil em São Paulo: 23h30 de 16/12 lá já é 17/12
+// em UTC, e o /api/me tem que dizer 16.
+func TestMeTodayIsSaoPauloCivilDay(t *testing.T) {
+	f := newFixture(t)
+	r := engine(auth.NewHandler(f.svc))
+	cookie := strings.Split(login(t, r, "senha-da-a", nil).Header().Get("Set-Cookie"), ";")[0]
+
+	*f.now = time.Date(2026, 12, 17, 2, 30, 0, 0, time.UTC) // 23h30 de 16/12 em São Paulo
+	w := do(r, http.MethodGet, "/api/me", "", map[string]string{"Cookie": cookie})
+	require.Equal(t, http.StatusOK, w.Code)
+	var body struct{ Today string }
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, "2026-12-16", body.Today)
+
+	*f.now = time.Date(2026, 12, 17, 3, 0, 0, 0, time.UTC) // meia-noite em São Paulo
+	w = do(r, http.MethodGet, "/api/me", "", map[string]string{"Cookie": cookie})
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, "2026-12-17", body.Today)
 }

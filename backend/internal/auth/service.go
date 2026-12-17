@@ -13,6 +13,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/kcalixto/luna-pocket/backend/internal/clock"
 	"github.com/kcalixto/luna-pocket/backend/internal/domain"
 )
 
@@ -113,6 +114,12 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 		return fmt.Errorf("logout: %w", err)
 	}
 	return nil
+}
+
+// Today é o "hoje" do app (dia civil em São Paulo). O front recebe pronto no
+// /api/me e não calcula fuso nem data atual (ADR 0004).
+func (s *Service) Today() domain.Date {
+	return clock.Today(s.opt.Now())
 }
 
 // Users devolve os dois usuários (para o seletor de home).
