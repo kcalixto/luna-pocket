@@ -31,6 +31,10 @@ type Categories interface {
 type Expenses interface {
 	Create(c *gin.Context)
 	Bills(c *gin.Context)
+	Reserve(c *gin.Context)
+	Pay(c *gin.Context)
+	Undo(c *gin.Context)
+	Balance(c *gin.Context)
 }
 
 // Config carrega o que o router precisa saber do ambiente. É injetada pelo
@@ -91,6 +95,10 @@ func NewRouter(cfg Config) *gin.Engine {
 	if exp := cfg.Expenses; exp != nil {
 		private.POST("/expenses", exp.Create)
 		private.GET("/bills", exp.Bills)
+		private.POST("/expenses/reserve", exp.Reserve)
+		private.POST("/expenses/pay", exp.Pay)
+		private.POST("/expenses/undo", exp.Undo)
+		private.GET("/balance", exp.Balance)
 	}
 
 	// sem sessão, nem a existência de uma rota é revelada: 401 antes do 404

@@ -29,6 +29,64 @@ type stubService struct {
 	created   []domain.NewExpense
 	createErr error
 	billsUser string
+	actErr    error
+	actions   []string // "reserve:<id>:<user>:<amount>", "pay:<id>:<amount>", "undo:<id>"
+	balance   int64
+}
+
+// act aplica a ação do domínio sobre o seed, como o ledger faz (fantasma
+// gravada com o ID occ#...), e devolve a despesa depois dela.
+func (s *stubService) act(id string, do func(domain.ExpenseView) (domain.Transaction, error)) (domain.ExpenseView, error) {
+	if s.actErr != nil {
+		return domain.ExpenseView{}, s.actErr
+	}
+	all := domain.OccurrencesBetween(s.data.ExpenseRecurring, s.data.Expenses, domain.MustMonth("2026-01"), domain.MustMonth("2027-12"))
+	for _, e := range all {
+		if e.ID != id {
+			continue
+		}
+		if e.IsGhost() {
+			e = domain.Materialize(e)
+		}
+		tx, err := do(domain.ViewExpense(e, domain.NewLedger(s.data.Transactions), today))
+		if err != nil {
+			return domain.ExpenseView{}, err
+		}
+		if e.ID != id { // fantasma gravada agora
+			s.data.Expenses = append(s.data.Expenses, e)
+		}
+		s.data.Transactions = append(s.data.Transactions, tx)
+		return domain.ViewExpense(e, domain.NewLedger(s.data.Transactions), today), nil
+	}
+	return domain.ExpenseView{}, ledger.ErrNotFound
+}
+
+func (s *stubService) Reserve(_ context.Context, id, userID string, amount int64) (domain.ExpenseView, error) {
+	s.actions = append(s.actions, fmt.Sprintf("reserve:%s:%s:%d", id, userID, amount))
+	return s.act(id, func(v domain.ExpenseView) (domain.Transaction, error) {
+		return domain.Reserve(v, userID, amount, today, func() string { return "tx-novo-r" })
+	})
+}
+
+func (s *stubService) Pay(_ context.Context, id string, amount int64) (domain.ExpenseView, error) {
+	s.actions = append(s.actions, fmt.Sprintf("pay:%s:%d", id, amount))
+	return s.act(id, func(v domain.ExpenseView) (domain.Transaction, error) {
+		return domain.Pay(v, amount, today, func() string { return "tx-novo-p" })
+	})
+}
+
+func (s *stubService) Undo(_ context.Context, id string) (domain.ExpenseView, error) {
+	s.actions = append(s.actions, "undo:"+id)
+	return s.act(id, func(v domain.ExpenseView) (domain.Transaction, error) {
+		return domain.Undo(v, today, func() string { return "tx-novo-u" })
+	})
+}
+
+func (s *stubService) Balance(context.Context) (int64, error) {
+	if s.actErr != nil {
+		return 0, s.actErr
+	}
+	return s.balance, nil
 }
 
 func (s *stubService) CreateExpense(_ context.Context, in domain.NewExpense) (int, error) {
@@ -66,6 +124,10 @@ func setup(t *testing.T) (*gin.Engine, *stubService) {
 	r := gin.New()
 	r.POST("/api/expenses", h.Create)
 	r.GET("/api/bills", h.Bills)
+	r.POST("/api/expenses/reserve", h.Reserve)
+	r.POST("/api/expenses/pay", h.Pay)
+	r.POST("/api/expenses/undo", h.Undo)
+	r.GET("/api/balance", h.Balance)
 	return r, svc
 }
 
@@ -168,7 +230,8 @@ func TestBillsOnSeed(t *testing.T) {
 	gas, _ := json.Marshal(got[1]["expense"])
 	assert.JSONEq(t, `{"id":"gas","name":"Gás","description":"","date":"2026-12-14","frequency":"single",
 		"category_id":"contas","amount":13000,"responsible_user_id":"userB","status":"reserved","overdue":true,
-		"effective_user_id":"userA","effective_amount":13000}`, string(gas))
+		"effective_user_id":"userA","effective_amount":13000,
+		"reservation":{"user_id":"userA","amount":13000,"date":"2026-12-13"}}`, string(gas))
 
 	sofa := got[2]["expense"]
 	assert.Equal(t, map[string]any{"n": float64(3), "of": float64(10)}, sofa["installment"])
@@ -188,4 +251,122 @@ func TestBillsInvalidMonth(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code, q)
 		assert.JSONEq(t, `{"error":"invalid_month"}`, w.Body.String(), q)
 	}
+}
+
+// expenseOf lê o {expense} da resposta das ações.
+func expenseOf(t *testing.T, w *httptest.ResponseRecorder) map[string]any {
+	t.Helper()
+	var out struct {
+		Expense map[string]any `json:"expense"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out), w.Body.String())
+	require.NotNil(t, out.Expense, w.Body.String())
+	return out.Expense
+}
+
+func TestReserve(t *testing.T) {
+	r, svc := setup(t)
+	w := do(r, http.MethodPost, "/api/expenses/reserve", `{"id":"luz","amount":21000,"user_id":"userB"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{"reserve:luz:userB:21000"}, svc.actions)
+	e := expenseOf(t, w)
+	assert.Equal(t, "reserved", e["status"])
+	assert.Equal(t, "userB", e["effective_user_id"], "a pessoa efetiva é quem separou")
+	assert.Equal(t, map[string]any{"user_id": "userB", "amount": float64(21000), "date": "2026-12-16"}, e["reservation"])
+	assert.NotContains(t, e, "payment")
+}
+
+// A fantasma vem com o ID da lista e volta gravada como occ#.
+func TestReserveGhost(t *testing.T) {
+	r, svc := setup(t)
+	w := do(r, http.MethodPost, "/api/expenses/reserve", `{"id":"streaming@2026-12-18","amount":5590,"user_id":"userA"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{"reserve:streaming@2026-12-18:userA:5590"}, svc.actions)
+	assert.Equal(t, "occ#streaming@2026-12-18", expenseOf(t, w)["id"])
+
+	// e o occ# serve para pagar depois
+	w = do(r, http.MethodPost, "/api/expenses/pay", `{"id":"occ#streaming@2026-12-18","amount":5590}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "pay:occ#streaming@2026-12-18:5590", svc.actions[1])
+}
+
+func TestPayAndUndo(t *testing.T) {
+	r, svc := setup(t)
+	// o Gás é de UserB, separado por UserA: UserA paga, e pagar mais que o separado vale
+	w := do(r, http.MethodPost, "/api/expenses/pay", `{"id":"gas","amount":15000}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	e := expenseOf(t, w)
+	assert.Equal(t, "paid", e["status"])
+	assert.Equal(t, float64(15000), e["effective_amount"])
+	assert.Equal(t, map[string]any{"amount": float64(15000), "date": "2026-12-16"}, e["payment"])
+
+	w = do(r, http.MethodPost, "/api/expenses/undo", `{"id":"gas"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	e = expenseOf(t, w)
+	assert.Equal(t, "reserved", e["status"])
+	assert.NotContains(t, e, "payment")
+	assert.Equal(t, []string{"pay:gas:15000", "undo:gas"}, svc.actions)
+}
+
+func TestCreatedAtInTheJSON(t *testing.T) {
+	r, svc := setup(t)
+	for i := range svc.data.Expenses {
+		if svc.data.Expenses[i].ID == "luz" {
+			svc.data.Expenses[i].CreatedAt = domain.MustDate("2026-12-01")
+		}
+	}
+	w := do(r, http.MethodPost, "/api/expenses/reserve", `{"id":"luz","amount":21000,"user_id":"userA"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "2026-12-01", expenseOf(t, w)["created_at"])
+
+	w = do(r, http.MethodPost, "/api/expenses/pay", `{"id":"internet","amount":12000}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.NotContains(t, expenseOf(t, w), "created_at", "sem data, sem o campo")
+}
+
+func TestActionErrors(t *testing.T) {
+	tests := []struct {
+		name     string
+		path     string
+		body     string
+		err      error
+		want     int
+		wantBody string
+	}{
+		{"separar sem JSON", "/api/expenses/reserve", "", nil, http.StatusUnsupportedMediaType, `{"error":"unsupported_media_type"}`},
+		{"separar JSON quebrado", "/api/expenses/reserve", `{`, nil, http.StatusBadRequest, `{"error":"invalid_body"}`},
+		{"pagar sem JSON", "/api/expenses/pay", "", nil, http.StatusUnsupportedMediaType, `{"error":"unsupported_media_type"}`},
+		{"desfazer sem JSON", "/api/expenses/undo", "", nil, http.StatusUnsupportedMediaType, `{"error":"unsupported_media_type"}`},
+		{"sem id", "/api/expenses/undo", `{}`, nil, http.StatusNotFound, `{"error":"not_found"}`},
+		{"valor", "/api/expenses/reserve", `{"id":"luz","amount":0,"user_id":"userA"}`, nil, http.StatusBadRequest, `{"error":"invalid_amount"}`},
+		{"valor acima do teto", "/api/expenses/pay", `{"id":"gas","amount":1000000001}`, nil, http.StatusBadRequest, `{"error":"invalid_amount"}`},
+		{"usuário", "/api/expenses/reserve", `{"id":"luz","amount":1,"user_id":"userC"}`, ledger.ErrInvalidUser, http.StatusBadRequest, `{"error":"invalid_user"}`},
+		{"não existe", "/api/expenses/undo", `{"id":"nada"}`, nil, http.StatusNotFound, `{"error":"not_found"}`},
+		{"já separada", "/api/expenses/reserve", `{"id":"gas","amount":1,"user_id":"userA"}`, nil, http.StatusConflict, `{"error":"not_pending"}`},
+		{"pagar pendente", "/api/expenses/pay", `{"id":"luz","amount":1}`, nil, http.StatusConflict, `{"error":"not_reserved"}`},
+		{"nada a desfazer", "/api/expenses/undo", `{"id":"luz"}`, nil, http.StatusConflict, `{"error":"nothing_to_undo"}`},
+		{"conflito", "/api/expenses/undo", `{"id":"luz"}`, store.ErrConflict, http.StatusConflict, `{"error":"conflict"}`},
+		{"falha", "/api/expenses/undo", `{"id":"luz"}`, fmt.Errorf("dynamo caiu"), http.StatusInternalServerError, `{"error":"internal"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, svc := setup(t)
+			svc.actErr = tt.err
+			w := do(r, http.MethodPost, tt.path, tt.body)
+			assert.Equal(t, tt.want, w.Code)
+			assert.JSONEq(t, tt.wantBody, w.Body.String())
+		})
+	}
+}
+
+func TestBalance(t *testing.T) {
+	r, svc := setup(t)
+	svc.balance = 83740
+	w := do(r, http.MethodGet, "/api/balance", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"balance":83740}`, w.Body.String())
+
+	svc.actErr = fmt.Errorf("dynamo caiu")
+	w = do(r, http.MethodGet, "/api/balance", "")
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
 }

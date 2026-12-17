@@ -1,5 +1,6 @@
-// Package expense expõe a despesa por HTTP: lançar (feature 07) e a lista
-// "Contas a pagar". A regra fica no ledger e no domínio; aqui só a borda.
+// Package expense expõe a despesa por HTTP: lançar e a lista "Contas a pagar"
+// (feature 07); separar, pagar, desfazer e o saldo (feature 08). A regra fica
+// no ledger e no domínio; aqui só a borda.
 package expense
 
 import (
@@ -21,6 +22,10 @@ const maxBody = 1 << 12 // 4 KiB
 type Service interface {
 	CreateExpense(ctx context.Context, in domain.NewExpense) (int, error)
 	Bills(ctx context.Context, userID string, m domain.Month) ([]domain.Bill, error)
+	Reserve(ctx context.Context, expenseID, userID string, amount int64) (domain.ExpenseView, error)
+	Pay(ctx context.Context, expenseID string, amount int64) (domain.ExpenseView, error)
+	Undo(ctx context.Context, expenseID string) (domain.ExpenseView, error)
+	Balance(ctx context.Context) (int64, error)
 }
 
 // Handler expõe as rotas de despesa (atrás da sessão).
@@ -91,6 +96,20 @@ type expenseJSON struct {
 	Overdue           bool             `json:"overdue"`
 	EffectiveUserID   string           `json:"effective_user_id"`
 	EffectiveAmount   int64            `json:"effective_amount"`
+	Reservation       *reservationJSON `json:"reservation,omitempty"`
+	Payment           *paymentJSON     `json:"payment,omitempty"`
+	CreatedAt         string           `json:"created_at,omitempty"`
+}
+
+type reservationJSON struct {
+	UserID string `json:"user_id"`
+	Amount int64  `json:"amount"`
+	Date   string `json:"date"`
+}
+
+type paymentJSON struct {
+	Amount int64  `json:"amount"`
+	Date   string `json:"date"`
 }
 
 type withdrawalJSON struct {
@@ -115,10 +134,16 @@ func toExpenseJSON(v domain.ExpenseView) *expenseJSON {
 		ID: v.ID, Name: v.Name, Description: v.Description, Date: v.Date.String(),
 		Frequency: string(v.Frequency), CategoryID: v.CategoryID, Amount: v.Amount,
 		ResponsibleUserID: v.ResponsibleUserID, Status: string(v.Status), Overdue: v.Overdue,
-		EffectiveUserID: v.EffectiveUserID, EffectiveAmount: v.EffectiveAmount,
+		EffectiveUserID: v.EffectiveUserID, EffectiveAmount: v.EffectiveAmount, CreatedAt: v.CreatedAt.String(),
 	}
 	if v.Installment != nil {
 		j.Installment = &installmentJSON{N: v.Installment.N, Of: v.Installment.Of}
+	}
+	if r := v.Reservation; r != nil {
+		j.Reservation = &reservationJSON{UserID: r.UserID, Amount: r.Amount, Date: r.Date.String()}
+	}
+	if p := v.Payment; p != nil {
+		j.Payment = &paymentJSON{Amount: p.Amount, Date: p.Date.String()}
 	}
 	return j
 }
@@ -155,6 +180,72 @@ func (h *Handler) Bills(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
+// O ID da despesa vai no corpo, não na URL: o de uma fixa já gravada tem "#"
+// (occ#<modelo>@<data>), e o "#" decodificado no caminho viraria fragmento.
+type reserveJSON struct {
+	ID     string `json:"id"`
+	Amount int64  `json:"amount"`
+	UserID string `json:"user_id"`
+}
+
+type payJSON struct {
+	ID     string `json:"id"`
+	Amount int64  `json:"amount"`
+}
+
+type undoJSON struct {
+	ID string `json:"id"`
+}
+
+// Reserve atende POST /api/expenses/reserve: separa e devolve {expense}. O id
+// pode ser de fantasma; a resposta traz o ID gravado (occ#...).
+func (h *Handler) Reserve(c *gin.Context) {
+	var in reserveJSON
+	if !bind(c, &in) {
+		return
+	}
+	v, err := h.svc.Reserve(c.Request.Context(), in.ID, in.UserID, in.Amount)
+	respond(c, v, err)
+}
+
+// Pay atende POST /api/expenses/pay. Qualquer um dos dois pode pagar.
+func (h *Handler) Pay(c *gin.Context) {
+	var in payJSON
+	if !bind(c, &in) {
+		return
+	}
+	v, err := h.svc.Pay(c.Request.Context(), in.ID, in.Amount)
+	respond(c, v, err)
+}
+
+// Undo atende POST /api/expenses/undo: volta um passo.
+func (h *Handler) Undo(c *gin.Context) {
+	var in undoJSON
+	if !bind(c, &in) {
+		return
+	}
+	v, err := h.svc.Undo(c.Request.Context(), in.ID)
+	respond(c, v, err)
+}
+
+// Balance atende GET /api/balance: o saldo materializado.
+func (h *Handler) Balance(c *gin.Context) {
+	b, err := h.svc.Balance(c.Request.Context())
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"balance": b})
+}
+
+func respond(c *gin.Context, v domain.ExpenseView, err error) {
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"expense": toExpenseJSON(v)})
+}
+
 // bind exige JSON (um formulário de outro site não manda JSON sem preflight)
 // e lê o corpo com limite.
 func bind(c *gin.Context, dst any) bool {
@@ -182,6 +273,17 @@ var badRequests = []struct {
 	{domain.ErrInvalidInstallments, "invalid_installments"},
 	{ledger.ErrInvalidResponsible, "invalid_responsible"},
 	{ledger.ErrInvalidCategory, "invalid_category"},
+	{ledger.ErrInvalidUser, "invalid_user"},
+}
+
+var conflicts = []struct {
+	err  error
+	code string
+}{
+	{domain.ErrNotPending, "not_pending"},
+	{domain.ErrNotReserved, "not_reserved"},
+	{domain.ErrNothingToUndo, "nothing_to_undo"},
+	{store.ErrConflict, "conflict"},
 }
 
 func fail(c *gin.Context, err error) {
@@ -191,8 +293,14 @@ func fail(c *gin.Context, err error) {
 			return
 		}
 	}
-	if errors.Is(err, store.ErrConflict) {
-		c.JSON(http.StatusConflict, gin.H{"error": "conflict"})
+	for _, b := range conflicts {
+		if errors.Is(err, b.err) {
+			c.JSON(http.StatusConflict, gin.H{"error": b.code})
+			return
+		}
+	}
+	if errors.Is(err, ledger.ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not_found"})
 		return
 	}
 	slog.ErrorContext(c.Request.Context(), "despesa falhou", "err", err)

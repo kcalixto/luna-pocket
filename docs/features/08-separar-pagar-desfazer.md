@@ -6,7 +6,7 @@
 Na Home, separar o dinheiro de uma conta (é o pagamento de fato), pagar o que foi separado e desfazer um passo por vez, vendo antes o efeito no saldo. O toque na linha abre o **Detalhe** da despesa, com o passo a passo do ciclo.
 
 ## Escopo
-- `POST /api/expenses/:id/reserve`, `/pay` e `/undo`, sobre o `ledger.Reserve`/`Pay`/`Undo` que já existem (a regra e a gravação vêm testadas desde a 02).
+- `POST /api/expenses/reserve`, `/pay` e `/undo`, sobre o `ledger.Reserve`/`Pay`/`Undo` que já existem (a regra e a gravação vêm testadas desde a 02).
 - `GET /api/balance`, para a prévia do saldo nas folhas.
 - O `expense` da API ganha `reservation`, `payment` e `created_at`.
 - A despesa passa a gravar `created_at` a partir desta feature (decisão do dono, 2026-12-17).
@@ -65,12 +65,13 @@ Na Home, separar o dinheiro de uma conta (é o pagamento de fato), pagar o que f
 ## Contrato da API (tudo atrás de sessão)
 | Método e rota | Entrada | Saída | Erros |
 |---|---|---|---|
-| `POST /api/expenses/:id/reserve` | `{amount, user_id}` | `200 {expense}` | `400 invalid_amount`, `400 invalid_user`, `400 invalid_body`, `404 not_found`, `409 not_pending`, `409 conflict`, `415`, `401` |
-| `POST /api/expenses/:id/pay` | `{amount}` | `200 {expense}` | `400 invalid_amount`, `400 invalid_body`, `404 not_found`, `409 not_reserved`, `409 conflict`, `415`, `401` |
-| `POST /api/expenses/:id/undo` | | `200 {expense}` | `404 not_found`, `409 nothing_to_undo`, `409 conflict`, `401` |
+| `POST /api/expenses/reserve` | `{id, amount, user_id}` | `200 {expense}` | `400 invalid_amount`, `400 invalid_user`, `400 invalid_body`, `404 not_found`, `409 not_pending`, `409 conflict`, `415`, `401` |
+| `POST /api/expenses/pay` | `{id, amount}` | `200 {expense}` | `400 invalid_amount`, `400 invalid_body`, `404 not_found`, `409 not_reserved`, `409 conflict`, `415`, `401` |
+| `POST /api/expenses/undo` | `{id}` | `200 {expense}` | `400 invalid_body`, `404 not_found`, `409 nothing_to_undo`, `409 conflict`, `415`, `401` |
 | `GET /api/balance` | | `200 {balance}` (centavos, o saldo materializado) | `401` |
 
-- O `:id` pode ser de fantasma (`<recurring_id>@AAAA-MM-DD`, como a lista devolve). O `id` vai por segmento de URL: o front usa `encodeURIComponent`.
+- O `id` pode ser de fantasma (`<recurring_id>@AAAA-MM-DD`, como a lista devolve).
+- O `id` vai **no corpo**, não na URL (mudança na implementação, 2026-12-17). O de uma fixa já gravada tem `#` (`occ#streaming@2026-12-18`), e não há garantia de que o API Gateway entregue o `%23` sem decodificar: o `#` cortaria o caminho e a ação daria 404.
 - O `expense` (o mesmo da lista da 07) ganha:
   - `reservation`: `{user_id, amount, date}` ou ausente;
   - `payment`: `{amount, date}` ou ausente;
