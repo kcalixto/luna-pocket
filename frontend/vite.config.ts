@@ -77,6 +77,13 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
+    server: {
+      deps: {
+        // ESM com imports sem extensão: o Node puro não resolve, então o
+        // vitest passa o pacote pelo Vite (como o build faz)
+        inline: ['animal-avatar-generator'],
+      },
+    },
     env: {
       // datas exibidas são locais: fixa o fuso pra suíte não depender da máquina
       TZ: 'America/Sao_Paulo',
