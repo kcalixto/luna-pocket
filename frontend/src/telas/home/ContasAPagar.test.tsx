@@ -35,10 +35,20 @@ function despesa(d: Partial<DespesaConta> & Pick<DespesaConta, 'id' | 'name' | '
 // GET /api/bills?month=2026-12 de UserA sobre o seed (internal/expense)
 const DEZEMBRO: Conta[] = [
   despesa({ id: 'luz', name: 'Luz', date: '2026-12-10', overdue: true, amount: 21000, effective_amount: 21000 }),
-  despesa({ id: 'gas', name: 'Gás', date: '2026-12-14', overdue: true, status: 'reserved', responsible_user_id: 'userB', amount: 13000, effective_amount: 13000 }),
+  despesa({
+    id: 'gas',
+    name: 'Gás',
+    date: '2026-12-14',
+    overdue: true,
+    status: 'reserved',
+    responsible_user_id: 'userB',
+    amount: 13000,
+    effective_amount: 13000,
+    reservation: { user_id: 'userA', amount: 13000, date: '2026-12-13' },
+  }),
   despesa({ id: 'sofa', name: 'Sofá', date: '2026-12-15', overdue: true, frequency: 'installment', category_id: 'moveis', installment: { n: 3, of: 10 }, amount: 45000, effective_amount: 45000 }),
   despesa({ id: 'streaming@2026-12-18', name: 'Streaming', date: '2026-12-18', frequency: 'fixed', category_id: 'lazer', amount: 5590, effective_amount: 5590 }),
-  despesa({ id: 'internet', name: 'Internet', date: '2026-12-20', status: 'reserved', amount: 12000, effective_amount: 12000 }),
+  despesa({ id: 'internet', name: 'Internet', date: '2026-12-20', status: 'reserved', amount: 12000, effective_amount: 12000, reservation: { user_id: 'userA', amount: 12000, date: '2026-12-02' } }),
   {
     kind: 'withdrawal',
     withdrawal: { id: 'farmacia', date: '2026-12-02', description: 'Farmácia', category_id: 'contas', amount: 20000, responsible_user_id: 'userA', repaid: 15000, remaining: 5000 },
@@ -48,7 +58,7 @@ const DEZEMBRO: Conta[] = [
 function montar(rotas: Parameters<typeof mockApi>[0], props: Partial<Parameters<typeof ContasAPagar>[0]> = {}) {
   const fetchMock = mockApi({ 'GET /api/categories': () => json(200, CATEGORIAS), ...rotas })
   const onNovo = vi.fn<() => void>()
-  const r = render(<ContasAPagar mes="2026-12" users={[userA, userB]} versao={0} onNovo={onNovo} {...props} />)
+  const r = render(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={0} onNovo={onNovo} {...props} />)
   return { ...r, fetchMock, onNovo, user: userEvent.setup() }
 }
 
@@ -86,7 +96,54 @@ describe('ContasAPagar', () => {
     const gas = linhas()[1]!
     expect(gas).toHaveTextContent('R$ 130,00')
     expect(within(gas).getByRole('img', { name: 'Conta para UserA' })).toBeInTheDocument()
-    expect(within(gas).queryByRole('button')).not.toBeInTheDocument() // pílulas só na 08
+  })
+
+  it('a pílula do próximo passo: Separar na pendente, Pagar na separada', async () => {
+    montar({ 'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO) })
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    const [luz, gas, , , internet] = linhas()
+    expect(within(luz!).getByRole('button', { name: 'Separar Luz' })).toHaveTextContent('Separar')
+    expect(within(gas!).getByRole('button', { name: 'Pagar Gás' })).toHaveTextContent('Pagar')
+    expect(within(internet!).getByRole('button', { name: 'Pagar Internet' })).toHaveClass('pilula-pagar')
+    // o resto da linha é outro botão (nunca um dentro do outro), que abre o Detalhe
+    expect(within(luz!).getByRole('button', { name: /^Luz/ })).not.toContainElement(within(luz!).getByRole('button', { name: 'Separar Luz' }))
+  })
+
+  it('separar pela pílula: a folha abre direto, fecha ao confirmar e a lista recarrega', async () => {
+    const luzSeparada = { ...(DEZEMBRO[0] as { expense: DespesaConta }).expense, status: 'reserved' as const }
+    const depois = [{ kind: 'expense', expense: luzSeparada }, ...DEZEMBRO.slice(1)]
+    const { user, fetchMock } = montar({
+      'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, depois)],
+      'GET /api/balance': () => json(200, { balance: 83740 }),
+      'POST /api/expenses/reserve': () => json(200, { expense: luzSeparada }),
+    })
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await user.click(within(linhas()[0]!).getByRole('button', { name: 'Separar Luz' }))
+    const folha = screen.getByRole('dialog', { name: 'Separar dinheiro' })
+    expect(await within(folha).findByTestId('previa-saldo')).toHaveTextContent(/R\$ 1\.047,40/)
+    await user.click(within(folha).getByRole('button', { name: 'Separar R$\u00a0210,00' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Separar dinheiro' })).not.toBeInTheDocument())
+    expect(await within(linhas()[0]!).findByRole('button', { name: 'Pagar Luz' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2)
+  })
+
+  it('o toque na linha abre o Detalhe; desfazer nele recarrega a lista e o Detalhe continua aberto', async () => {
+    const gas = (DEZEMBRO[1] as { expense: DespesaConta }).expense
+    const gasPendente = { ...gas, status: 'pending' as const, effective_user_id: 'userB' }
+    const depois = DEZEMBRO.filter((_, i) => i !== 1)
+    const { user, fetchMock } = montar({
+      'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, depois)],
+      'POST /api/expenses/undo': () => json(200, { expense: gasPendente }),
+    })
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await user.click(within(linhas()[1]!).getByRole('button', { name: /^Gás/ }))
+    const detalhe = screen.getByRole('dialog', { name: 'Gás' })
+    await user.click(within(detalhe).getByRole('button', { name: 'Desfazer separação' }))
+    // o Gás passou a contar para UserB: sai da lista de UserA, e o Detalhe fica
+    await waitFor(() => expect(linhas()).toHaveLength(4))
+    expect(screen.getByRole('dialog', { name: 'Gás' })).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: 'Gás' })).getByRole('button', { name: 'Separar R$\u00a0130,00' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2)
   })
 
   it('mês vazio: o EstadoVazio com o "+"', async () => {
@@ -114,9 +171,9 @@ describe('ContasAPagar', () => {
       'GET /api/bills?month=2027-01': () => json(200, []),
     })
     await waitFor(() => expect(linhas()).toHaveLength(5))
-    rerender(<ContasAPagar mes="2027-01" users={[userA, userB]} versao={0} onNovo={vi.fn<() => void>()} />)
+    rerender(<ContasAPagar mes="2027-01" eu={userA} users={[userA, userB]} versao={0} onNovo={vi.fn<() => void>()} />)
     expect(await screen.findByText('Nada lançado em janeiro.')).toBeInTheDocument()
-    rerender(<ContasAPagar mes="2027-01" users={[userA, userB]} versao={1} onNovo={vi.fn<() => void>()} />)
+    rerender(<ContasAPagar mes="2027-01" eu={userA} users={[userA, userB]} versao={1} onNovo={vi.fn<() => void>()} />)
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2027-01')).toHaveLength(2))
   })
 })

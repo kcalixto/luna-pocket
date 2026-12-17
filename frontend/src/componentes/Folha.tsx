@@ -8,6 +8,8 @@ type Props = {
   onFechar: () => void
   // "alta": formulário que ocupa a tela (FormDespesa), com o x à esquerda
   alta?: boolean
+  // à esquerda do título (o ladrilho no Detalhe da despesa)
+  icone?: ReactNode
   children: ReactNode
 }
 
@@ -56,7 +58,7 @@ function aoVoltar() {
 // de verdade: foco preso dentro, Esc/véu/x fecham e o foco volta a quem abriu.
 // Empilha (a calculadora abre sobre o formulário) e entra no histórico: o
 // voltar do Android fecha a folha de cima em vez de trocar de tela.
-export default function Folha({ titulo, subtitulo, onFechar, alta = false, children }: Props) {
+export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone, children }: Props) {
   const tituloId = useId()
   const ref = useRef<HTMLDialogElement>(null)
   const camadaRef = useRef<HTMLDivElement>(null)
@@ -134,11 +136,14 @@ export default function Folha({ titulo, subtitulo, onFechar, alta = false, child
       <dialog ref={ref} open className={alta ? 'folha folha-alta' : 'folha'} aria-modal="true" aria-labelledby={tituloId}>
         <div className="folha-alca" aria-hidden="true" />
         <header className="folha-cabecalho">
-          <div>
-            <h2 id={tituloId} className="folha-titulo">
-              {titulo}
-            </h2>
-            {subtitulo && <p className="folha-subtitulo">{subtitulo}</p>}
+          <div className={icone ? 'folha-cabecalho-com-icone' : undefined}>
+            {icone}
+            <div>
+              <h2 id={tituloId} className="folha-titulo">
+                {titulo}
+              </h2>
+              {subtitulo && <p className="folha-subtitulo">{subtitulo}</p>}
+            </div>
           </div>
           <button type="button" className="botao-icone" aria-label="Fechar" onClick={() => fechar.current()}>
             <X size={22} aria-hidden="true" />

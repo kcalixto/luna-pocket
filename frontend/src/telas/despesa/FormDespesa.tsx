@@ -3,8 +3,8 @@ import { type FormEvent, useCallback, useEffect, useId, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
 import { type Frequencia, type NovaDespesa, lancarDespesa } from '../../api/despesas'
-import Avatar from '../../componentes/Avatar'
 import Folha from '../../componentes/Folha'
+import OpcoesPessoa from '../../componentes/OpcoesPessoa'
 import Ladrilho from '../../componentes/Ladrilho'
 import { formatarReais } from '../../dinheiro'
 import Calculadora from './Calculadora'
@@ -309,37 +309,15 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
             </div>
           </div>
 
-          {/* a legend precisa ser filha direta do fieldset para dar nome ao grupo;
-              a visível ao lado é só para os olhos */}
-          <fieldset className="linha-campo">
-            <legend className="visualmente-oculto">Responsável · quem pretende pagar</legend>
+          <div className="linha-campo">
             <UserRound size={22} className="linha-campo-icone" aria-hidden="true" />
             <div className="linha-campo-corpo">
               <span className="linha-campo-rotulo" aria-hidden="true">
                 Responsável · quem pretende pagar
               </span>
-              <div className="opcoes-pessoa">
-                {users.map((u) => (
-                  <label
-                    key={u.id}
-                    className="opcao-pessoa"
-                    style={responsavel === u.id ? { borderColor: u.color, background: `${u.color}2E` } : undefined}
-                  >
-                    <input
-                      type="radio"
-                      name="responsavel"
-                      className="visualmente-oculto"
-                      value={u.id}
-                      checked={responsavel === u.id}
-                      onChange={() => setResponsavel(u.id)}
-                    />
-                    <Avatar nome={u.name} cor={u.color} tamanho={28} decorativo />
-                    {u.name}
-                  </label>
-                ))}
-              </div>
+              <OpcoesPessoa nome="responsavel" legenda="Responsável · quem pretende pagar" users={users} valor={responsavel} onMudar={setResponsavel} />
             </div>
-          </fieldset>
+          </div>
         </div>
 
         <div className="barra-salvar">

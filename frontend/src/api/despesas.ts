@@ -26,10 +26,14 @@ export type DespesaConta = {
   amount: number
   responsible_user_id: string
   installment?: { n: number; of: number }
-  status: 'pending' | 'reserved'
+  // a lista da Home nunca traz paga; a resposta das ações pode trazer
+  status: 'pending' | 'reserved' | 'paid'
   overdue: boolean
   effective_user_id: string
   effective_amount: number
+  reservation?: { user_id: string; amount: number; date: string }
+  payment?: { amount: number; date: string }
+  created_at?: string // só nas lançadas a partir da feature 08
 }
 
 export type SaqueConta = {
@@ -70,6 +74,51 @@ export async function contasAPagar(mes: string): Promise<Conta[] | null> {
     const res = await apiGet(`/bills?month=${encodeURIComponent(mes)}`)
     if (!res.ok) return null
     return (await res.json()) as Conta[]
+  } catch {
+    return null
+  }
+}
+
+// 409 (o estado mudou, ou outra ação chegou antes) vira "conflito": a tela pede
+// para fechar e abrir de novo
+export type ErroAcao = 'invalid_amount' | 'not_found' | 'conflito' | 'falha'
+export type ResultadoAcao = { ok: true; despesa: DespesaConta } | { ok: false; erro: ErroAcao }
+
+// O id vai no corpo, não na URL: o de uma fixa já gravada tem "#" (occ#...).
+async function agir(caminho: string, corpo: Record<string, unknown>): Promise<ResultadoAcao> {
+  try {
+    const res = await apiPost(caminho, corpo)
+    const body = (await res.json().catch(() => ({}))) as { expense?: DespesaConta; error?: string }
+    if (res.ok && body.expense) return { ok: true, despesa: body.expense }
+    if (res.status === 409) return { ok: false, erro: 'conflito' }
+    if (res.status === 404) return { ok: false, erro: 'not_found' }
+    if (body.error === 'invalid_amount') return { ok: false, erro: 'invalid_amount' }
+    return { ok: false, erro: 'falha' }
+  } catch {
+    return { ok: false, erro: 'falha' }
+  }
+}
+
+export function separar(id: string, valor: number, userId: string): Promise<ResultadoAcao> {
+  return agir('/expenses/reserve', { id, amount: valor, user_id: userId })
+}
+
+export function pagar(id: string, valor: number): Promise<ResultadoAcao> {
+  return agir('/expenses/pay', { id, amount: valor })
+}
+
+export function desfazer(id: string): Promise<ResultadoAcao> {
+  return agir('/expenses/undo', { id })
+}
+
+// O saldo materializado, para a prévia das folhas. null quando falha: a
+// prévia some e a ação continua possível.
+export async function saldo(): Promise<number | null> {
+  try {
+    const res = await apiGet('/balance')
+    if (!res.ok) return null
+    const body = (await res.json()) as { balance?: unknown }
+    return typeof body.balance === 'number' ? body.balance : null
   } catch {
     return null
   }

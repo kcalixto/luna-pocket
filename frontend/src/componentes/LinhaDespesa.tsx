@@ -2,37 +2,59 @@ import type { User } from '../api/auth'
 import type { Categoria } from '../api/categorias'
 import type { DespesaConta } from '../api/despesas'
 import { dataCurta, formatarReais } from '../dinheiro'
+import { nomeComParcela } from '../telas/despesa/textos'
 import Avatar from './Avatar'
 import Ladrilho from './Ladrilho'
 import MarcadorEstado from './MarcadorEstado'
 
-type Props = { despesa: DespesaConta; categoria?: Categoria; pessoa?: User }
+type Props = {
+  despesa: DespesaConta
+  categoria?: Categoria
+  pessoa?: User
+  onAbrir: () => void // o Detalhe
+  onAcao: () => void // Separar (pendente) ou Pagar (separada)
+}
 
-const ESTADO = { pending: 'Pendente', reserved: 'Separada' } as const
+const ESTADO = { pending: 'Pendente', reserved: 'Separada', paid: 'Paga' } as const
 
-// Linha de despesa (03-design-system.md): ladrilho com o selo da pessoa
-// efetiva, nome (" · 3/10" na parcela), meta com o estado e o vencimento, e
-// o valor efetivo. Tudo derivado vem pronto da API (ADR 0004); a pílula do
-// próximo passo chega na feature 08.
-export default function LinhaDespesa({ despesa: d, categoria, pessoa }: Props) {
-  const nome = d.installment ? `${d.name} · ${d.installment.n}/${d.installment.of}` : d.name
+// Linha de despesa (03-design-system.md, Main.png): ladrilho com o selo da
+// pessoa efetiva, nome (" · 3/10" na parcela), meta com o estado e o
+// vencimento, o valor efetivo e a pílula do próximo passo. Tudo derivado vem
+// pronto da API (ADR 0004). O corpo e a pílula são botões irmãos.
+export default function LinhaDespesa({ despesa: d, categoria, pessoa, onAbrir, onAcao }: Props) {
+  const nome = nomeComParcela(d)
+  const meta = `${ESTADO[d.status]} · ${d.overdue ? 'venceu' : 'vence'} ${dataCurta(d.date)}`
   return (
     <div className="linha-despesa">
-      <span className="ladrilho-com-selo">
-        <Ladrilho cor={categoria?.color ?? '#8790AD'} icone={categoria?.icon ?? 'ellipsis'} />
-        {pessoa && <Avatar nome={pessoa.name} cor={pessoa.color} tamanho={20} rotulo={`Conta para ${pessoa.name}`} className="selo-avatar" />}
-      </span>
-      <span className="linha-despesa-texto">
-        <strong className="linha-despesa-nome">{nome}</strong>
-        <span className={d.overdue ? 'linha-despesa-meta atrasada' : 'linha-despesa-meta'}>
-          {/* o texto ao lado já diz o estado: a forma fica só para os olhos */}
-          <span className="marcador-linha" aria-hidden="true">
-            <MarcadorEstado estado={d.status} atrasada={d.overdue} />
-          </span>
-          {ESTADO[d.status]} · {d.overdue ? 'venceu' : 'vence'} {dataCurta(d.date)}
+      <button type="button" className="linha-despesa-corpo" aria-label={`${nome}: ${meta}${pessoa ? `, conta para ${pessoa.name}` : ''}`} onClick={onAbrir}>
+        <span className="ladrilho-com-selo">
+          <Ladrilho cor={categoria?.color ?? '#8790AD'} icone={categoria?.icon ?? 'ellipsis'} />
+          {pessoa && <Avatar nome={pessoa.name} cor={pessoa.color} tamanho={20} rotulo={`Conta para ${pessoa.name}`} className="selo-avatar" />}
         </span>
+        <span className="linha-despesa-texto">
+          <strong className="linha-despesa-nome">{nome}</strong>
+          <span className={d.overdue ? 'linha-despesa-meta atrasada' : 'linha-despesa-meta'}>
+            {/* o texto ao lado já diz o estado: a forma fica só para os olhos */}
+            <span className="marcador-linha" aria-hidden="true">
+              <MarcadorEstado estado={d.status} atrasada={d.overdue} />
+            </span>
+            {meta}
+          </span>
+        </span>
+      </button>
+      <span className="linha-despesa-lado">
+        <span className="linha-despesa-valor">{formatarReais(d.effective_amount)}</span>
+        {d.status === 'pending' && (
+          <button type="button" className="pilula pilula-separar" aria-label={`Separar ${nome}`} onClick={onAcao}>
+            Separar
+          </button>
+        )}
+        {d.status === 'reserved' && (
+          <button type="button" className="pilula pilula-pagar" aria-label={`Pagar ${nome}`} onClick={onAcao}>
+            Pagar
+          </button>
+        )}
       </span>
-      <span className="linha-despesa-valor">{formatarReais(d.effective_amount)}</span>
     </div>
   )
 }

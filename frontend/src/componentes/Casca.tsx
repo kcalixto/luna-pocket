@@ -31,7 +31,7 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
             path="/"
             element={
               <Mensal {...propsMes}>
-                <ContasAPagar mes={mes} users={me.users} versao={versao} onNovo={() => setNovo(true)} />
+                <ContasAPagar mes={mes} eu={me.user} users={me.users} versao={versao} onNovo={() => setNovo(true)} />
               </Mensal>
             }
           />
