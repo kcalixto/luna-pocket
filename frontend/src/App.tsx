@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { type LoginFailure, type Me, me, type User } from './api/auth'
 import Carregando from './componentes/Carregando'
 import Casca from './componentes/Casca'
@@ -15,6 +15,9 @@ type Estado = { tipo: 'carregando' } | { tipo: 'anonimo'; aviso?: LoginFailure }
 export default function App() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' })
   const dentro = estado.tipo === 'dentro'
+  // sobe a cada perfil salvo: um /api/me que saiu antes chega com o perfil
+  // velho e é descartado
+  const perfilVersao = useRef(0)
 
   const entrou = useCallback(async () => {
     const m = await me()
@@ -24,6 +27,7 @@ export default function App() {
   // perfil salvo em Ajustes: troca o usuário e o item dele na lista, sem
   // perguntar de novo ao /api/me (o resto do app já mostra o avatar novo)
   const perfilSalvo = useCallback((u: User) => {
+    perfilVersao.current += 1
     setEstado((e) =>
       e.tipo === 'dentro' ? { tipo: 'dentro', me: { ...e.me, user: u, users: e.me.users.map((x) => (x.id === u.id ? u : x)) } } : e,
     )
@@ -46,8 +50,9 @@ export default function App() {
       if (document.visibilityState !== 'visible') return
       // sem resposta (sem conexão ou sessão caída) não derruba a tela: a
       // próxima ação pede o login se a sessão tiver mesmo caído
+      const versao = perfilVersao.current
       void me().then((m) => {
-        if (ativo && m) setEstado({ tipo: 'dentro', me: m })
+        if (ativo && m && versao === perfilVersao.current) setEstado({ tipo: 'dentro', me: m })
       })
     }
     document.addEventListener('visibilitychange', voltou)

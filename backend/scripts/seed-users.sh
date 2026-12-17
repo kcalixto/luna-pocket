@@ -30,6 +30,10 @@ USERS=(
 )
 
 colors="$(cd "$(dirname "$0")" && pwd)/../internal/auth/colors.json"
+if ! jq -e '.colors | length > 0' "$colors" >/dev/null 2>&1; then
+  echo "não deu para ler a paleta em $colors; nada foi gravado" >&2
+  exit 1
+fi
 for entry in "${USERS[@]}"; do
   IFS='|' read -r id _ color <<<"$entry"
   if ! jq -e --arg c "$color" '.colors | index($c)' "$colors" >/dev/null; then

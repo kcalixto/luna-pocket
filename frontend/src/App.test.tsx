@@ -30,6 +30,20 @@ function abrir(rota = '/') {
 
 const abas = () => screen.getByRole('navigation', { name: 'Abas' })
 
+const leiturasDoMe = () => vi.mocked(fetch).mock.calls.filter(([url, init]) => url === '/api/me' && !init?.method).length
+
+// Volta ao app. O ouvinte de visibilitychange nasce num efeito depois da
+// primeira tela: o evento se repete até o /api/me sair de novo, senão o
+// teste corre contra o efeito.
+async function voltarAoApp() {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  const antes = leiturasDoMe()
+  await waitFor(() => {
+    if (leiturasDoMe() === antes) document.dispatchEvent(new Event('visibilitychange'))
+    expect(leiturasDoMe()).toBeGreaterThan(antes)
+  })
+}
+
 describe('App: entrada', () => {
   it('enquanto pergunta quem está dentro, mostra o carregando', () => {
     mockApi({ 'GET /api/me': () => new Promise<Response>(() => {}) })
@@ -150,7 +164,7 @@ describe('App: casca', () => {
 
   it('salvar o perfil em Ajustes muda o avatar na Gestão sem recarregar', async () => {
     const lua = { id: 'userA', name: 'Lua', color: '#5FD4C4' }
-    const fetchMock = mockApi({
+    mockApi({
       'GET /api/categories': () => json(200, []),
       'GET /api/me': () => json(200, meA),
       'PUT /api/me': () => json(200, { user: lua }),
@@ -167,7 +181,7 @@ describe('App: casca', () => {
     expect(screen.getByRole('img', { name: 'Lua' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'UserB' })).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'UserA' })).not.toBeInTheDocument()
-    expect(fetchMock.mock.calls.filter(([url, init]) => url === '/api/me' && !init?.method)).toHaveLength(1) // sem recarregar
+    expect(leiturasDoMe()).toBe(1) // sem recarregar
   })
 
   it('avisa quando não deu para sair e continua dentro', async () => {
@@ -190,11 +204,35 @@ describe('App: retomada e erros', () => {
     abrir()
     expect(await screen.findByRole('button', { name: 'Dezembro 2026' })).toBeInTheDocument()
 
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-    await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
+    await voltarAoApp()
     expect(await screen.findByRole('button', { name: 'Janeiro 2027' })).toBeInTheDocument()
+  })
+
+  it('um /api/me da retomada que chega depois do salvar não desfaz o perfil', async () => {
+    const lua = { id: 'userA', name: 'Lua', color: '#8E7CFF' }
+    let responderVelho: (r: Response) => void = () => {}
+    mockApi({
+      'GET /api/categories': () => json(200, []),
+      'GET /api/me': [() => json(200, meA), () => new Promise<Response>((r) => (responderVelho = r))],
+      'PUT /api/me': () => json(200, { user: lua }),
+    })
+    abrir('/ajustes')
+    const user = userEvent.setup()
+    const nome = await screen.findByLabelText('Nome')
+
+    // volta ao app: o GET sai e fica pendurado (lido antes do salvar)
+    await voltarAoApp()
+    await user.clear(nome)
+    await user.type(nome, 'Lua')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Salvar' })).not.toBeInTheDocument())
+
+    await act(async () => {
+      responderVelho(json(200, meA))
+    })
+    expect(nome).toHaveValue('Lua')
+    await user.click(within(abas()).getByRole('link', { name: 'Gestão' }))
+    expect(screen.getByRole('img', { name: 'Lua' })).toBeInTheDocument()
   })
 
   it('voltar ao app sem conexão não derruba a sessão', async () => {
@@ -205,10 +243,7 @@ describe('App: retomada e erros', () => {
     )
     abrir()
     expect(await screen.findByRole('button', { name: 'Dezembro 2026' })).toBeInTheDocument()
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-    await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
+    await voltarAoApp()
     expect(screen.getByRole('button', { name: 'Dezembro 2026' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Sua senha')).not.toBeInTheDocument()
   })

@@ -113,4 +113,34 @@ describe('Ajustes: Meu perfil', () => {
     expect(onSalvo).not.toHaveBeenCalled()
     expect(within(cartao()).getByRole('button', { name: 'Salvar' })).toBeEnabled()
   })
+
+  it('o erro do nome fica junto do campo e some quando a pessoa mexe', async () => {
+    mockApi({ 'PUT /api/me': () => json(409, { error: 'name_taken' }) })
+    abrir()
+    const user = userEvent.setup()
+    const nome = within(cartao()).getByLabelText('Nome')
+    await user.clear(nome)
+    await user.type(nome, 'userb')
+    await user.click(within(cartao()).getByRole('button', { name: 'Salvar' }))
+    const alerta = await within(cartao()).findByRole('alert')
+    expect(nome.closest('.campo')).toContainElement(alerta)
+
+    // desfaz: o Salvar some e o aviso não pode ficar preso na tela
+    await user.clear(nome)
+    await user.type(nome, 'UserA')
+    expect(within(cartao()).queryByRole('alert')).not.toBeInTheDocument()
+    expect(nome).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  it('a falha fica junto do botão e some ao trocar a cor', async () => {
+    mockApi({ 'PUT /api/me': () => json(500, { error: 'internal' }) })
+    abrir()
+    const user = userEvent.setup()
+    await user.click(within(cartao()).getByRole('radio', { name: 'Azul' }))
+    await user.click(within(cartao()).getByRole('button', { name: 'Salvar' }))
+    const alerta = await within(cartao()).findByRole('alert')
+    expect(within(cartao()).getByLabelText('Nome').closest('.campo')).not.toContainElement(alerta)
+    await user.click(within(cartao()).getByRole('radio', { name: 'Lavanda' }))
+    expect(within(cartao()).queryByRole('alert')).not.toBeInTheDocument()
+  })
 })

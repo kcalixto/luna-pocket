@@ -38,6 +38,11 @@ export default function Perfil({ eu, outro, onSalvo }: Props) {
     }
   }
   const mudou = limpo !== eu.name || cor !== eu.color
+  // mexer no nome ou na cor tira o aviso: ele falava do que foi enviado
+  function limparErro() {
+    setErro('')
+    setNomeInvalido(false)
+  }
   const exibido = limpo || eu.name
 
   async function salvar(e: FormEvent) {
@@ -95,13 +100,21 @@ export default function Perfil({ eu, outro, onSalvo }: Props) {
             maxLength={40}
             autoComplete="off"
             aria-invalid={nomeInvalido}
-            aria-describedby={erro ? `${dicaId} ${erroId}` : dicaId}
-            onChange={(e) => setNome(e.target.value)}
+            aria-describedby={nomeInvalido ? `${dicaId} ${erroId}` : dicaId}
+            onChange={(e) => {
+              setNome(e.target.value)
+              limparErro()
+            }}
           />
           <span id={dicaId} className="perfil-dica">
             <Info size={14} aria-hidden="true" />
             Mudar o nome troca o animal do avatar, de propósito.
           </span>
+          {erro && nomeInvalido && (
+            <p id={erroId} className="campo-erro" role="alert">
+              {erro}
+            </p>
+          )}
         </div>
 
         <fieldset className="campo">
@@ -109,7 +122,11 @@ export default function Perfil({ eu, outro, onSalvo }: Props) {
           <div className="grade-cores">
             {CORES_PERFIL.map((c) => (
               <label key={c} className="opcao-cor" style={{ background: c }}>
-                <input type="radio" name="cor-perfil" className="visualmente-oculto" value={c} checked={cor === c} onChange={() => setCor(c)} aria-label={nomeDaCorPerfil(c)} />
+                <input type="radio" name="cor-perfil" className="visualmente-oculto" value={c} checked={cor === c} onChange={() => {
+                    setCor(c)
+                    limparErro()
+                  }}
+                  aria-label={nomeDaCorPerfil(c)} />
                 {cor === c && <Check size={22} strokeWidth={3} aria-hidden="true" />}
               </label>
             ))}
@@ -117,15 +134,15 @@ export default function Perfil({ eu, outro, onSalvo }: Props) {
           <span className="perfil-dica">Vocês dois podem usar a mesma cor.</span>
         </fieldset>
 
-        {erro && (
-          <p id={erroId} className="campo-erro" role="alert">
-            {erro}
-          </p>
-        )}
         {mudou && (
           <button type="submit" className="botao-primario" disabled={salvando}>
             Salvar
           </button>
+        )}
+        {erro && !nomeInvalido && (
+          <p className="campo-erro" role="alert">
+            {erro}
+          </p>
         )}
       </form>
     </section>
