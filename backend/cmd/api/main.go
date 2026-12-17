@@ -5,6 +5,8 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -21,7 +23,10 @@ import (
 
 	"github.com/kcalixto/luna-pocket/backend/internal/auth"
 	"github.com/kcalixto/luna-pocket/backend/internal/category"
+	"github.com/kcalixto/luna-pocket/backend/internal/domain"
+	"github.com/kcalixto/luna-pocket/backend/internal/expense"
 	"github.com/kcalixto/luna-pocket/backend/internal/httpapi"
+	"github.com/kcalixto/luna-pocket/backend/internal/ledger"
 	"github.com/kcalixto/luna-pocket/backend/internal/store"
 )
 
@@ -38,14 +43,44 @@ func wire(ctx context.Context, cfg *httpapi.Config, table string) error {
 		return err
 	}
 	db := dynamodb.NewFromConfig(awsCfg)
+	authStore := auth.NewStore(db, table)
 	cfg.Auth = auth.NewHandler(auth.NewService(
-		auth.NewStore(db, table),
+		authStore,
 		auth.NewSSMPasswords(ssm.NewFromConfig(awsCfg), cfg.Stage, time.Now),
 		auth.Options{},
 	))
-	cfg.Categories = category.NewHandler(category.New(store.New(db, table), newCategoryID))
+	st := store.New(db, table)
+	cfg.Categories = category.NewHandler(category.New(st, newCategoryID))
+	// os user_id são imutáveis (só nascem no seed-users.sh): lidos uma vez na partida
+	users, err := loadUserIDs(ctx, authStore)
+	if err != nil {
+		return err
+	}
+	led := ledger.New(st, ledger.Options{Users: users, Now: time.Now, NewID: newID})
+	cfg.Expenses = expense.NewHandler(led, func(c *gin.Context) string { return auth.CurrentUser(c).ID })
 	return nil
 }
+
+// loadUserIDs lê os user_id do stage. Sem usuário, nada funciona: falha alto.
+func loadUserIDs(ctx context.Context, src interface {
+	Users(context.Context) ([]domain.User, error)
+}) ([]string, error) {
+	users, err := src.Users(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("carregando usuários: %w", err)
+	}
+	if len(users) == 0 {
+		return nil, errors.New("nenhum usuário no stage: rode scripts/seed-users.sh")
+	}
+	ids := make([]string, 0, len(users))
+	for _, u := range users {
+		ids = append(ids, u.ID)
+	}
+	return ids, nil
+}
+
+// newID gera os ids de lançamentos, séries, modelos e transações novos.
+func newID() string { return strings.ToLower(rand.Text()) }
 
 // newCategoryID gera o id de uma categoria nova (as do seed têm ids legíveis).
 func newCategoryID() string { return "cat_" + strings.ToLower(rand.Text()) }
