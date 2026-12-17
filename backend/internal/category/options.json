@@ -1,0 +1,13 @@
+{
+  "colors": ["#7C9CFF", "#4FC3D9", "#F5C46B", "#C79BFF", "#E58FD6", "#F59E8B", "#F28B8B", "#9BD27A", "#8BE0A4", "#8FD3FF"],
+  "icons": [
+    "house", "lightbulb", "zap", "droplets", "flame", "wifi", "smartphone", "wrench", "hammer", "sofa",
+    "shopping-cart", "shopping-bag", "utensils", "coffee", "pizza", "wine",
+    "car", "fuel", "bus", "bike", "plane",
+    "heart-pulse", "pill", "stethoscope", "dumbbell",
+    "paw-print", "baby", "graduation-cap", "book-open", "shirt", "scissors",
+    "tv", "film", "music", "gamepad-2", "party-popper", "gift", "cake",
+    "briefcase", "laptop", "wallet", "piggy-bank", "banknote", "credit-card", "receipt", "landmark",
+    "sprout", "sparkles", "hand-heart", "ellipsis"
+  ]
+}
