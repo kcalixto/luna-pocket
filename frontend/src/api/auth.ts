@@ -25,6 +25,8 @@ export async function login(password: string): Promise<LoginResult> {
     return { ok: false, reason: 'server' }
   }
   if (res.status === 401) return { ok: false, reason: 'wrong_password' }
+  // o backend hoje não limita tentativas (ADR 0006); o 429 fica tratado
+  // caso um limite (ou o throttling do API Gateway) volte a existir
   if (res.status === 429) return { ok: false, reason: 'too_many_attempts' }
   return { ok: false, reason: 'server' }
 }
