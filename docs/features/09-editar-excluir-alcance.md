@@ -1,6 +1,6 @@
 # 09 · Editar e excluir com alcance
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as duas ações perguntam o alcance: "só esta" ou "esta e as próximas" ao editar, "só esta ocorrência" ou "esta e todas as próximas não finalizadas" ao excluir.
@@ -151,22 +151,22 @@ Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as 
 
 ## Critérios de aceite
 Hoje = 16/12/2026; base `seed.json`, saldo inicial R$ 837,40.
-- [ ] Excluir "Streaming" (fantasma de dezembro) com "Esta e todas as próximas não finalizadas" remove dezembro e janeiro; o modelo termina em 17/12/2026 (`07-aceite.md`).
-- [ ] Excluir "Streaming" com "Só esta ocorrência" remove só dezembro; janeiro continua.
-- [ ] Excluir o Gás (separado por R$ 130,00 por UserA) leva o saldo de R$ 837,40 a R$ 707,40, com um estorno `rev#…` de −13000.
-- [ ] Excluir uma despesa paga estorna a separação e o pagamento: o saldo não muda no total (+pago −separado).
-- [ ] Excluir o Sofá (parcela 3/10, dez) com "Esta e todas as próximas não finalizadas" leva a 3 e a 4 (pendentes). Se a 4 estiver separada, ela fica.
-- [ ] Editar o Streaming de dezembro "Só esta" para R$ 60,00: dezembro vira 6000 e janeiro continua 5590. A ocorrência é gravada como `occ#streaming@2026-12-18`.
-- [ ] Editar o Streaming de dezembro "Esta e as próximas" para R$ 60,00: dezembro é a 1ª ocorrência, então o modelo muda no lugar, e dezembro e janeiro viram 6000.
-- [ ] Editar o Streaming de janeiro "Esta e as próximas" para R$ 60,00: o modelo antigo termina em 17/01/2027 e o novo começa em 18/01; dezembro continua 5590, e janeiro e fevereiro viram 6000. (Todas as fixas do seed começam em dezembro, por isso o exemplo da divisão é janeiro.)
-- [ ] Editar "esta e as próximas" com uma registrada seguinte (excluída ou separada) repontá-la ao modelo novo: a lista não mostra fantasma duplicada nem ressuscita a excluída.
-- [ ] Editar a parcela 3/10 do Sofá "Esta e as próximas" para R$ 400,00 muda a 3 e a 4; as anteriores não mudam.
-- [ ] Editar não lança transação e não muda o saldo.
-- [ ] Editar a Luz (única) ignora o alcance.
-- [ ] Categoria excluída na edição → `400 invalid_category`; alcance inválido na fixa → `400 invalid_scope`.
-- [ ] Versão mudada no meio → `409 conflict`.
-- [ ] As duas rotas sem sessão → `401`.
-- [ ] No front:
+- [x] Excluir "Streaming" (fantasma de dezembro) com "Esta e todas as próximas não finalizadas" remove dezembro e janeiro; o modelo termina em 17/12/2026 (`07-aceite.md`).
+- [x] Excluir "Streaming" com "Só esta ocorrência" remove só dezembro; janeiro continua.
+- [x] Excluir o Gás (separado por R$ 130,00 por UserA) leva o saldo de R$ 837,40 a R$ 707,40, com um estorno `rev#…` de −13000.
+- [x] Excluir uma despesa paga estorna a separação e o pagamento: o saldo não muda no total (+pago −separado).
+- [x] Excluir o Sofá (parcela 3/10, dez) com "Esta e todas as próximas não finalizadas" leva a 3 e a 4 (pendentes). Se a 4 estiver separada, ela fica.
+- [x] Editar o Streaming de dezembro "Só esta" para R$ 60,00: dezembro vira 6000 e janeiro continua 5590. A ocorrência é gravada como `occ#streaming@2026-12-18`.
+- [x] Editar o Streaming de dezembro "Esta e as próximas" para R$ 60,00: dezembro é a 1ª ocorrência, então o modelo muda no lugar, e dezembro e janeiro viram 6000.
+- [x] Editar o Streaming de janeiro "Esta e as próximas" para R$ 60,00: o modelo antigo termina em 17/01/2027 e o novo começa em 18/01; dezembro continua 5590, e janeiro e fevereiro viram 6000. (Todas as fixas do seed começam em dezembro, por isso o exemplo da divisão é janeiro.)
+- [x] Editar "esta e as próximas" com uma registrada seguinte (excluída ou separada) repontá-la ao modelo novo: a lista não mostra fantasma duplicada nem ressuscita a excluída.
+- [x] Editar a parcela 3/10 do Sofá "Esta e as próximas" para R$ 400,00 muda a 3 e a 4; as anteriores não mudam.
+- [x] Editar não lança transação e não muda o saldo.
+- [x] Editar a Luz (única) ignora o alcance.
+- [x] Categoria excluída na edição → `400 invalid_category`; alcance inválido na fixa → `400 invalid_scope`.
+- [x] Versão mudada no meio → `409 conflict`.
+- [x] As duas rotas sem sessão → `401`.
+- [x] No front:
   - lápis e lixeira no Detalhe;
   - o formulário de edição vem preenchido e com a frequência travada;
   - o diálogo de alcance aparece só na fixa e na parcelada, com "Só esta" / "Só esta ocorrência" marcadas;
@@ -202,6 +202,35 @@ Hoje = 16/12/2026; base `seed.json`, saldo inicial R$ 837,40.
   - separa e exclui uma despesa, conferindo o saldo;
   - exclui o Streaming "esta e todas as próximas não finalizadas".
 - `aws dynamodb query` confere o `end_date` do modelo, o modelo novo e as exceções `deleted`.
+
+## Resultado (2026-12-17)
+- CI `82fdf53` verde (test + deploy).
+- Sem cookie: `PUT /api/expenses` e `POST /api/expenses/delete` → `401`; `/api/health` e `/` → `200`.
+- O bundle de dev (`assets/index-Bh9CqiIx.js`) tem "Editar despesa", "Salvar alterações?", "Esta e todas as próximas não finalizadas" e o aviso do mesmo mês.
+- `BALANCE` de dev = 378156 (já não é o do seed: houve uso em dev depois da 08).
+- Prévia local com a API simulada (390 px):
+  - lápis e lixeira no Detalhe (`Detalhe.png`);
+  - "Excluir “Streaming”?" e "Salvar alterações?" iguais à `Alcance.png`, com "Só esta" / "Só esta ocorrência" marcadas;
+  - o voltar fecha só o diálogo;
+  - editar "só esta" volta ao Detalhe;
+  - excluir o Gás (separado) mostra a nota do saldo, fecha diálogo e Detalhe e recarrega a lista (3 contas);
+  - nenhuma entrada sobra no histórico.
+- **Falta o dono**: o roteiro de Verificação em dev no celular.
+
+### Revisão (code-reviewer)
+Sem violação das regras centrais. Corrigido:
+- **(alta)** fixa, "esta e as próximas" com a data em outro mês duplicava a série num mês e, na edição no lugar, fazia uma ação (até excluir com estorno) cair na despesa do mês seguinte → a data muda o dia, nunca o mês (`date_outside_month`);
+- **(alta)** a data pré-preenchida reancorava a série mesmo sem mudar (uma ocorrência movida à mão sumia, e o dia de todas mudava) → sem mudar a data, a regra e as datas ficam;
+- **(média)** separar uma fantasma enquanto o outro faz "esta e as próximas" duplicava o mês → gravar uma fantasma trava a versão do modelo;
+- **(baixa)** excluir "esta e as próximas" na 1ª ocorrência deixava um modelo vazio contando na categoria → não conta mais;
+- **(baixa)** spec alinhada com o código sobre onde aparece o erro da edição (no formulário);
+- testes novos: o voltar no diálogo, a separada repontada mantém a separação, categoria excluída na edição.
+
+Aceito e registrado:
+- o limite do dia 31 (Limites conhecidos);
+- o "todo dia N" tirado da data da ocorrência;
+- mais de 100 itens numa fixa muito antiga vira `500` (anotado em `docs/dados.md`);
+- sem `DialogoAlcance.test.tsx` próprio: ele é coberto pelos testes da edição e da exclusão.
 
 ## Perguntas em aberto
 Textos não desenhados, seguindo a recomendação até o dono dizer o contrário:
