@@ -86,6 +86,29 @@ func TestEntriesRoundTripWithPagination(t *testing.T) {
 	}
 }
 
+// created_at (feature 08) vai e volta; zero não grava o atributo, por isso o
+// golden do seed não muda.
+func TestEntryCreatedAt(t *testing.T) {
+	nova := domain.Entry{ID: "n", Date: domain.MustDate("2026-12-20"), Name: "Luz", Frequency: domain.FrequencySingle,
+		Amount: 100, CreatedAt: domain.MustDate("2026-12-17")}
+	velha := domain.Entry{ID: "v", Date: domain.MustDate("2026-12-20"), Name: "Gás", Frequency: domain.FrequencySingle, Amount: 100}
+	in := captureCommit(t, store.Change{Entries: []store.EntryWrite{
+		{Kind: store.KindExpense, Entry: nova}, {Kind: store.KindExpense, Entry: velha},
+	}})
+	items := putItems(in, "EXPENSE")
+	require.Len(t, items, 2)
+	assert.Equal(t, "2026-12-17", items[0]["created_at"].(*types.AttributeValueMemberS).Value)
+	assert.NotContains(t, items[1], "created_at")
+
+	db := &mockDB{}
+	queryReturns(db, "EXPENSE", items)
+	got, err := store.New(db, table).Entries(context.Background(), store.KindExpense)
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, nova, got[0].Value)
+	assert.Equal(t, velha, got[1].Value)
+}
+
 func TestRecurringWithdrawalsAndTransactionsRoundTrip(t *testing.T) {
 	data := loadSeed(t)
 	ended := domain.Recurring{ID: "fim", Amount: 100, StartDate: domain.MustDate("2026-01-10"), EndDate: domain.MustDate("2026-06-09")}

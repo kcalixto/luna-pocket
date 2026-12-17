@@ -26,6 +26,7 @@ type entryItem struct {
 	InstallmentN      int    `dynamodbav:"installment_n,omitempty"`
 	InstallmentOf     int    `dynamodbav:"installment_of,omitempty"`
 	Deleted           bool   `dynamodbav:"deleted,omitempty"`
+	CreatedAt         string `dynamodbav:"created_at,omitempty"`
 	Version           int    `dynamodbav:"version"`
 }
 
@@ -34,7 +35,8 @@ func entryFrom(k Kind, e domain.Entry, version int) entryItem {
 		PK: string(k), SK: e.ID, Date: e.Date.String(), Name: e.Name, Description: e.Description,
 		Frequency: string(e.Frequency), CategoryID: e.CategoryID, Amount: e.Amount,
 		ResponsibleUserID: e.ResponsibleUserID, RecurringID: e.RecurringID,
-		OccurrenceDate: e.OccurrenceDate.String(), SeriesID: e.SeriesID, Deleted: e.Deleted, Version: version,
+		OccurrenceDate: e.OccurrenceDate.String(), SeriesID: e.SeriesID, Deleted: e.Deleted,
+		CreatedAt: e.CreatedAt.String(), Version: version,
 	}
 	if e.Installment != nil {
 		it.InstallmentN, it.InstallmentOf = e.Installment.N, e.Installment.Of
@@ -51,11 +53,15 @@ func (it entryItem) toDomain() (domain.Entry, error) {
 	if err != nil {
 		return domain.Entry{}, err
 	}
+	created, err := parseDate(it.CreatedAt)
+	if err != nil {
+		return domain.Entry{}, err
+	}
 	e := domain.Entry{
 		ID: it.SK, Date: date, Name: it.Name, Description: it.Description,
 		Frequency: domain.Frequency(it.Frequency), CategoryID: it.CategoryID, Amount: it.Amount,
 		ResponsibleUserID: it.ResponsibleUserID, RecurringID: it.RecurringID, OccurrenceDate: occ,
-		SeriesID: it.SeriesID, Deleted: it.Deleted,
+		SeriesID: it.SeriesID, Deleted: it.Deleted, CreatedAt: created,
 	}
 	if it.InstallmentN > 0 {
 		e.Installment = &domain.Installment{N: it.InstallmentN, Of: it.InstallmentOf}
