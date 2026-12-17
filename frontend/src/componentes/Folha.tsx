@@ -28,6 +28,11 @@ let ouvindo = false
 let orfas = 0
 let devolucao: ReturnType<typeof setTimeout> | undefined
 
+// Há folha aberta? (o pwa.ts não procura versão nova com formulário aberto)
+export function haFolhaAberta(): boolean {
+  return pilha.length > 0
+}
+
 function devolver() {
   devolucao = undefined
   if (orfas === 0) return

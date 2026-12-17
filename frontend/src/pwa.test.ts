@@ -29,6 +29,20 @@ describe('registrarAtualizacoes', () => {
     expect(update).toHaveBeenCalledTimes(1)
   })
 
+  it('com uma folha aberta (formulário pela metade) não procura: a versão nova recarregaria a página', () => {
+    const register = vi.fn<RegisterSW>()
+    let aberta = true
+    registrarAtualizacoes(register, () => !aberta)
+    const update = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+    register.mock.calls[0]![0].onRegisteredSW!('/sw.js', { update } as unknown as ServiceWorkerRegistration)
+
+    visibilidade('visible')
+    expect(update).not.toHaveBeenCalled()
+    aberta = false
+    visibilidade('visible')
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
   it('sem registro (navegador sem service worker), não faz nada', () => {
     const register = vi.fn<RegisterSW>()
     registrarAtualizacoes(register)

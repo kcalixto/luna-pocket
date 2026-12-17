@@ -67,6 +67,30 @@ describe('Calculadora', () => {
     expect(onUsar).toHaveBeenCalledWith(5100)
   })
 
+  it('Enter num botão focado é o clique dele; fora dos botões, é o =', async () => {
+    const { user, onFechar } = montar()
+    tecla('7').focus()
+    await user.keyboard('{Enter}')
+    expect(visor()).toHaveTextContent('R$ 7,00')
+    screen.getByRole('button', { name: 'Fechar' }).focus()
+    await user.keyboard('{Enter}')
+    expect(onFechar).toHaveBeenCalled()
+  })
+
+  it('abre com o foco no visor, para o Enter calcular', async () => {
+    const { user } = montar()
+    expect(visor()).toHaveFocus()
+    await user.keyboard('2*3{Enter}')
+    expect(visor()).toHaveTextContent('R$ 6,00')
+  })
+
+  it('acima de R$ 10.000.000,00 (o teto de um lançamento) o Usar fica desabilitado', async () => {
+    const { user } = montar(1_000_000_000)
+    expect(screen.getByRole('button', { name: 'Usar R$\u00a010.000.000,00' })).toBeEnabled()
+    await user.keyboard('+1')
+    expect(screen.getByRole('button', { name: /^Usar/ })).toBeDisabled()
+  })
+
   it('Esc fecha sem usar', async () => {
     const { user, onUsar, onFechar } = montar(100)
     await user.keyboard('{Escape}')

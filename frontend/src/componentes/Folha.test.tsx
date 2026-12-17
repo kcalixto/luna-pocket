@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import Folha from './Folha'
+import Folha, { haFolhaAberta } from './Folha'
 
 function Teste() {
   const [aberta, setAberta] = useState(false)
@@ -44,6 +44,14 @@ describe('Folha', () => {
     await fechar(user)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Abrir' })).toHaveFocus()
+  })
+
+  it('haFolhaAberta acompanha a folha (o pwa.ts não procura versão nova com ela aberta)', async () => {
+    expect(haFolhaAberta()).toBe(false)
+    const user = await abrir()
+    expect(haFolhaAberta()).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(haFolhaAberta()).toBe(false)
   })
 
   it('clicar dentro da folha não fecha', async () => {

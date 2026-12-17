@@ -1,6 +1,6 @@
 import { Check, Delete } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { deCentavos, formatarExpressao, pressionar, resultadoEmCentavos } from '../../calculadora'
+import { VALOR_MAXIMO, deCentavos, formatarExpressao, pressionar, resultadoEmCentavos } from '../../calculadora'
 import Folha from '../../componentes/Folha'
 import { formatarReais } from '../../dinheiro'
 
@@ -67,16 +67,19 @@ function teclaDe(e: KeyboardEvent): string | null {
 // sobre o formulário. "Usar" devolve os centavos e fecha.
 export default function Calculadora({ valor, subtitulo, onUsar, onFechar }: Props) {
   const [expr, setExpr] = useState(() => deCentavos(valor))
-  const usarRef = useRef<HTMLButtonElement>(null)
+  const visorRef = useRef<HTMLOutputElement>(null)
   const centavos = resultadoEmCentavos(expr)
-  const valido = centavos !== null && centavos > 0
+  const valido = centavos !== null && centavos > 0 && centavos <= VALOR_MAXIMO
 
   useEffect(() => {
+    // a Folha (filha, efeito antes) põe o foco no "Fechar"; aqui ele vai
+    // para o visor, para o Enter do teclado físico calcular em vez de fechar
+    visorRef.current?.focus()
     function onKey(e: KeyboardEvent) {
       const t = teclaDe(e)
       if (!t) return
-      // Enter no "Usar" focado continua sendo o clique dele
-      if (e.key === 'Enter' && document.activeElement === usarRef.current) return
+      // Enter (e espaço) num botão focado continua sendo o clique dele
+      if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return
       e.preventDefault()
       setExpr((x) => pressionar(x, t))
     }
@@ -86,7 +89,7 @@ export default function Calculadora({ valor, subtitulo, onUsar, onFechar }: Prop
 
   return (
     <Folha titulo="Calculadora" subtitulo={subtitulo} onFechar={onFechar}>
-      <output className="calc-visor" data-testid="visor" aria-live="polite">
+      <output ref={visorRef} tabIndex={-1} className="calc-visor" data-testid="visor" aria-live="polite">
         <span className="calc-expressao">{formatarExpressao(expr)}</span>
         <span className="calc-resultado">{centavos === null ? '—' : formatarReais(centavos)}</span>
       </output>
@@ -103,7 +106,7 @@ export default function Calculadora({ valor, subtitulo, onUsar, onFechar }: Prop
           </button>
         ))}
       </div>
-      <button ref={usarRef} type="button" className="botao-primario botao-com-icone" disabled={!valido} onClick={() => valido && onUsar(centavos)}>
+      <button type="button" className="botao-primario botao-com-icone" disabled={!valido} onClick={() => valido && onUsar(centavos)}>
         <Check size={20} aria-hidden="true" />
         {valido ? `Usar ${formatarReais(centavos)}` : 'Usar'}
       </button>

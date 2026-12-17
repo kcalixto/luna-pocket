@@ -309,10 +309,15 @@ export default function FormDespesa({ eu, users, today, onSalvo, onFechar }: Pro
             </div>
           </div>
 
+          {/* a legend precisa ser filha direta do fieldset para dar nome ao grupo;
+              a visível ao lado é só para os olhos */}
           <fieldset className="linha-campo">
+            <legend className="visualmente-oculto">Responsável · quem pretende pagar</legend>
             <UserRound size={22} className="linha-campo-icone" aria-hidden="true" />
             <div className="linha-campo-corpo">
-              <legend className="linha-campo-rotulo">Responsável · quem pretende pagar</legend>
+              <span className="linha-campo-rotulo" aria-hidden="true">
+                Responsável · quem pretende pagar
+              </span>
               <div className="opcoes-pessoa">
                 {users.map((u) => (
                   <label

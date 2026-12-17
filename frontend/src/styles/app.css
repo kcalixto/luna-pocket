@@ -817,7 +817,9 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .linha-despesa-texto { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .linha-despesa-nome { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .linha-despesa-meta { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--luna-texto-2); }
-.linha-despesa-meta .marcador-estado { flex: none; }
+.marcador-linha { display: inline-flex; flex: none; }
+.calc-visor:focus { outline: none; }
+.calc-visor:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
 .linha-despesa-meta.atrasada { color: var(--luna-atrasada); }
 .linha-despesa-valor { flex: none; font-size: 15px; font-weight: 800; white-space: nowrap; }
 .contas-a-pagar + .estado-vazio, .casca-conteudo > .aviso-erro, .casca-conteudo > .esqueletos { padding: 8px 16px; }

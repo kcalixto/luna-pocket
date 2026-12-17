@@ -6,9 +6,10 @@ import './styles/tokens.css'
 import './styles/app.css'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App'
+import { haFolhaAberta } from './componentes/Folha'
 import { registrarAtualizacoes } from './pwa'
 
-registrarAtualizacoes(registerSW)
+registrarAtualizacoes(registerSW, () => !haFolhaAberta())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

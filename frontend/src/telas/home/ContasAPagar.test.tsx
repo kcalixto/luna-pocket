@@ -69,9 +69,11 @@ describe('ContasAPagar', () => {
     await waitFor(() => expect(linhas()).toHaveLength(5))
     const [luz, gas, , streaming, internet] = linhas()
     expect(luz).toHaveTextContent('Pendente · venceu 10/12')
-    expect(within(luz!).getByRole('img', { name: 'Pendente, atrasada' })).toBeInTheDocument()
+    // o texto já diz o estado: o marcador é só a forma, sem leitura dobrada
+    expect(within(luz!).queryByRole('img', { name: /Pendente/ })).not.toBeInTheDocument()
+    expect(luz!.querySelector('.marcador-estado circle')).toHaveAttribute('stroke', '#FF9F5A')
     expect(gas).toHaveTextContent('Separada · venceu 14/12')
-    expect(within(gas!).getByRole('img', { name: 'Separada, atrasada' })).toBeInTheDocument()
+    expect(gas!.querySelector('.marcador-estado path')).toHaveAttribute('fill', '#FF9F5A') // meia-lua laranja
     expect(gas!.querySelector('.linha-despesa-meta')).toHaveClass('atrasada')
     expect(streaming).toHaveTextContent('Pendente · vence 18/12')
     expect(streaming!.querySelector('.linha-despesa-meta')).not.toHaveClass('atrasada')

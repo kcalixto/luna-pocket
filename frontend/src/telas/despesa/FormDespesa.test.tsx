@@ -54,6 +54,7 @@ describe('FormDespesa', () => {
     expect(form()).toBeInTheDocument()
     expect(within(form()).getByLabelText('Data')).toHaveValue('2026-12-16')
     expect(within(form()).getByRole('radio', { name: 'Única' })).toBeChecked()
+    expect(within(form()).getByRole('group', { name: 'Responsável · quem pretende pagar' })).toBeInTheDocument()
     expect(within(form()).getByRole('radio', { name: 'UserA' })).toBeChecked()
     expect(within(form()).getByRole('radio', { name: 'UserB' })).not.toBeChecked()
     expect(within(form()).getByText('VALOR')).toBeInTheDocument()

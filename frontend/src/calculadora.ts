@@ -77,6 +77,10 @@ export function formatarExpressao(expr: string): string {
   return out || '0'
 }
 
+// Teto de um lançamento (R$ 10.000.000,00), o mesmo de domain.MaxAmount: a
+// API confere de novo; aqui é só para o Usar não aceitar um valor que ela recusaria.
+export const VALOR_MAXIMO = 1_000_000_000
+
 /** Resultado em centavos (arredondado); null se inválido (÷ 0). */
 export function resultadoEmCentavos(expr: string): number | null {
   const v = calcular(expr)

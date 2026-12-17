@@ -25,7 +25,10 @@ export default function LinhaDespesa({ despesa: d, categoria, pessoa }: Props) {
       <span className="linha-despesa-texto">
         <strong className="linha-despesa-nome">{nome}</strong>
         <span className={d.overdue ? 'linha-despesa-meta atrasada' : 'linha-despesa-meta'}>
-          <MarcadorEstado estado={d.status} atrasada={d.overdue} />
+          {/* o texto ao lado já diz o estado: a forma fica só para os olhos */}
+          <span className="marcador-linha" aria-hidden="true">
+            <MarcadorEstado estado={d.status} atrasada={d.overdue} />
+          </span>
           {ESTADO[d.status]} · {d.overdue ? 'venceu' : 'vence'} {dataCurta(d.date)}
         </span>
       </span>
