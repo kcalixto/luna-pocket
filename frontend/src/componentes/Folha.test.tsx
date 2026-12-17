@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import Folha from './Folha'
 
 function Teste() {
@@ -72,5 +72,107 @@ describe('Folha: foco preso', () => {
     ;(document.activeElement as HTMLElement).blur()
     await user.tab()
     expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
+  })
+})
+
+function Empilhadas() {
+  const [baixo, setBaixo] = useState(false)
+  const [cima, setCima] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setBaixo(true)}>
+        Abrir
+      </button>
+      {baixo && (
+        <Folha titulo="Nova despesa" onFechar={() => setBaixo(false)}>
+          <button type="button" onClick={() => setCima(true)}>
+            Calcular
+          </button>
+          {cima && (
+            <Folha titulo="Calculadora" onFechar={() => setCima(false)}>
+              <button type="button" onClick={() => setCima(false)}>
+                Usar
+              </button>
+            </Folha>
+          )}
+        </Folha>
+      )}
+    </>
+  )
+}
+
+async function abrirEmpilhadas() {
+  const user = userEvent.setup()
+  render(<Empilhadas />)
+  await user.click(screen.getByRole('button', { name: 'Abrir' }))
+  await user.click(screen.getByRole('button', { name: 'Calcular' }))
+  return user
+}
+
+const camadaDe = (nome: string) => screen.getByRole('dialog', { name: nome, hidden: true }).closest('.folha-camada')!
+
+describe('Folha: empilhadas', () => {
+  it('a de baixo fica inerte e volta a responder quando a de cima fecha', async () => {
+    const user = await abrirEmpilhadas()
+    expect(camadaDe('Nova despesa')).toHaveAttribute('inert')
+    expect(camadaDe('Calculadora')).not.toHaveAttribute('inert')
+    await user.click(screen.getByRole('button', { name: 'Usar' }))
+    expect(screen.queryByRole('dialog', { name: 'Calculadora' })).not.toBeInTheDocument()
+    expect(camadaDe('Nova despesa')).not.toHaveAttribute('inert')
+  })
+
+  it('Esc fecha só a de cima, e o foco volta para quem a abriu', async () => {
+    const user = await abrirEmpilhadas()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Calculadora' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Nova despesa' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Calcular' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('o véu de cima fecha só a de cima', async () => {
+    const user = await abrirEmpilhadas()
+    const veus = screen.getAllByTestId('veu')
+    await user.click(veus[veus.length - 1]!)
+    expect(screen.queryByRole('dialog', { name: 'Calculadora' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Nova despesa' })).toBeInTheDocument()
+  })
+})
+
+describe('Folha: voltar do navegador', () => {
+  it('abrir põe uma entrada no histórico, e o voltar fecha só a de cima', async () => {
+    const push = vi.spyOn(history, 'pushState')
+    await abrirEmpilhadas()
+    expect(push).toHaveBeenCalledTimes(2)
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Calculadora' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Nova despesa' })).toBeInTheDocument()
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('fechar pelo x consome a entrada do histórico sem fechar a folha de baixo', async () => {
+    const back = vi.mocked(history.back) // simulado em test-setup.ts
+    const user = await abrirEmpilhadas()
+    const fechar = screen.getAllByRole('button', { name: 'Fechar' })
+    await user.click(fechar[fechar.length - 1]!)
+    expect(back).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog', { name: 'Calculadora' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Nova despesa' })).toBeInTheDocument()
+  })
+
+  it('fechar pelo voltar não chama outro voltar', async () => {
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {})
+    await abrir()
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(back).not.toHaveBeenCalled()
   })
 })

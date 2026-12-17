@@ -11,11 +11,34 @@ type Props = {
 
 const FOCAVEIS = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
 
+// Folhas abertas, de baixo para cima. Só a de cima responde a Esc, Tab e ao
+// voltar do navegador; as de baixo ficam inertes.
+type Aberta = { camada: HTMLElement; fechar: () => void; naHistoria: boolean }
+const pilha: Aberta[] = []
+// voltas que a própria Folha pediu (fechou pelo x/Esc/véu): o popstate delas
+// não fecha nada
+let voltasIgnoradas = 0
+let ouvindo = false
+
+function aoVoltar() {
+  if (voltasIgnoradas > 0) {
+    voltasIgnoradas--
+    return
+  }
+  const topo = pilha[pilha.length - 1]
+  if (!topo) return
+  topo.naHistoria = false
+  topo.fechar()
+}
+
 // Folha (bottom sheet) do design system: véu, alça, título e fechar. Modal
 // de verdade: foco preso dentro, Esc/véu/x fecham e o foco volta a quem abriu.
+// Empilha (a calculadora abre sobre o formulário) e entra no histórico: o
+// voltar do Android fecha a folha de cima em vez de trocar de tela.
 export default function Folha({ titulo, subtitulo, onFechar, children }: Props) {
   const tituloId = useId()
   const ref = useRef<HTMLDialogElement>(null)
+  const camadaRef = useRef<HTMLDivElement>(null)
   const fechar = useRef(onFechar)
   useEffect(() => {
     fechar.current = onFechar
@@ -24,13 +47,27 @@ export default function Folha({ titulo, subtitulo, onFechar, children }: Props) 
   useEffect(() => {
     const anterior = document.activeElement as HTMLElement | null
     const folha = ref.current
+    const camada = camadaRef.current!
     // o resto do app fica inerte (nem toque, nem leitor de tela) enquanto a
     // folha está aberta; ela mora num portal fora do #root
     const raiz = document.getElementById('root')
     raiz?.setAttribute('inert', '')
+    const abaixo = pilha[pilha.length - 1]
+    abaixo?.camada.setAttribute('inert', '')
+    // mantém o state do roteador (idx) para ele não ver navegação
+    history.pushState({ ...(history.state as object | null), lunaFolha: pilha.length + 1 }, '')
+    const eu: Aberta = { camada, fechar: () => fechar.current(), naHistoria: true }
+    pilha.push(eu)
+    if (!ouvindo) {
+      // fica ligado para sempre: o popstate de um history.back() chega depois
+      // de a última folha sumir e ainda precisa descontar voltasIgnoradas
+      window.addEventListener('popstate', aoVoltar)
+      ouvindo = true
+    }
     folha?.querySelector<HTMLElement>(FOCAVEIS)?.focus()
 
     function onKey(e: KeyboardEvent) {
+      if (pilha[pilha.length - 1] !== eu) return
       if (e.key === 'Escape') {
         e.preventDefault()
         fechar.current()
@@ -55,13 +92,22 @@ export default function Folha({ titulo, subtitulo, onFechar, children }: Props) 
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
-      raiz?.removeAttribute('inert')
+      pilha.splice(pilha.indexOf(eu), 1)
+      if (eu.naHistoria) {
+        // fechou pelo x/Esc/véu/código: consome a entrada, senão o próximo
+        // voltar fica "morto"
+        voltasIgnoradas++
+        history.back()
+      }
+      const topo = pilha[pilha.length - 1]
+      if (topo) topo.camada.removeAttribute('inert')
+      else raiz?.removeAttribute('inert')
       anterior?.focus()
     }
   }, [])
 
   return createPortal(
-    <div className="folha-camada">
+    <div ref={camadaRef} className="folha-camada">
       <div className="folha-veu" data-testid="veu" onClick={() => fechar.current()} aria-hidden="true" />
       <dialog ref={ref} open className="folha" aria-modal="true" aria-labelledby={tituloId}>
         <div className="folha-alca" aria-hidden="true" />
