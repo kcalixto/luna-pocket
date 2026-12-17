@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Cria (ou atualiza) os dois usuários na tabela do stage. Uso único: em dev,
-# antes do seed-data.sh; em prd, uma vez antes do primeiro login.
+# Cria os dois usuários na tabela do stage. Uso único: em dev, antes do
+# seed-data.sh; em prd, uma vez antes do primeiro login.
 #
 #   ./scripts/seed-users.sh dev
+#
+# Usuário que já existe é pulado (attribute_not_exists): nome e cor mudam
+# pela tela de Ajustes (feature 06), e rodar de novo não pode apagar isso.
+# Recusa cor fora de internal/auth/colors.json: a API só aceita essas, e um
+# perfil fora da paleta ficaria sem cor marcada na tela.
 #
 # As senhas NÃO ficam aqui: são SecureString no SSM (ADR 0006), uma por
 # usuário, em /luna/<stage>/password/<user_id>. O script lembra o comando.
@@ -24,12 +29,28 @@ USERS=(
   "userB|UserB|#F28DB2"
 )
 
+colors="$(cd "$(dirname "$0")" && pwd)/../internal/auth/colors.json"
+for entry in "${USERS[@]}"; do
+  IFS='|' read -r id _ color <<<"$entry"
+  if ! jq -e --arg c "$color" '.colors | index($c)' "$colors" >/dev/null; then
+    echo "$id: cor $color fora da paleta (internal/auth/colors.json); nada foi gravado" >&2
+    exit 1
+  fi
+done
+
 for entry in "${USERS[@]}"; do
   IFS='|' read -r id name color <<<"$entry"
   item=$(jq -cn --arg id "$id" --arg name "$name" --arg color "$color" \
     '{pk: {S: "USER"}, sk: {S: $id}, name: {S: $name}, color: {S: $color}}')
-  aws dynamodb put-item --region sa-east-1 --table-name "$table" --item "$item"
-  echo "usuário $id ($name, $color) gravado em $table"
+  if err=$(aws dynamodb put-item --region sa-east-1 --table-name "$table" --item "$item" \
+    --condition-expression 'attribute_not_exists(pk)' 2>&1); then
+    echo "usuário $id ($name, $color) gravado em $table"
+  elif [[ "$err" == *ConditionalCheckFailed* ]]; then
+    echo "usuário $id já existe em $table: pulado (nome e cor mudam pela tela)"
+  else
+    echo "$err" >&2
+    exit 1
+  fi
 done
 
 echo
