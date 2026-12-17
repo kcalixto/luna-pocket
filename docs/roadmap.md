@@ -15,7 +15,7 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 | 06 | Perfil | Nome e cor do usuário em Ajustes (muda o avatar) | Ajustes | feita |
 | 07 | Despesa: lançar e listar | Formulário (única, fixa, parcelada) com a calculadora e lista "Contas a pagar" da Home | FormDespesa, NovoLancamento, Main, Calculadora | feita |
 | 08 | Separar, pagar e desfazer | Folhas de separar e pagar com valor sugerido; desfazer um passo por vez | Separar, Detalhe, `05-fluxos.md` | feita |
-| 09 | Editar e excluir com alcance | Diálogos "só esta" / "esta e as próximas" / "não finalizadas" | Alcance | spec |
+| 09 | Editar e excluir com alcance | Diálogos "só esta" / "esta e as próximas" / "não finalizadas" | Alcance | em andamento |
 | 10 | Receita | Formulário e folha de Receitas aberta por "A receber" | Receitas | — |
 | 11 | Saque e restituição | Formulário, restituição parcial, só leitura para a outra pessoa | Restituir | — |
 | 12 | Home completa | Card A pagar / A receber / Sobra / % da renda, rodapé, pílula de saldo, home da outra pessoa | Main, HomeOutro, `07-aceite.md` (Homes) | — |

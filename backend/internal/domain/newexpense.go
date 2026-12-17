@@ -41,19 +41,12 @@ type ExpensePlan struct {
 // categoria nem responsável (precisam do estado); isso fica no ledger. A única
 // e as parcelas nascem com CreatedAt = today; o modelo da fixa não tem.
 func PlanExpense(in NewExpense, today Date, newID IDFunc) (ExpensePlan, error) {
-	name := strings.TrimSpace(in.Name)
-	desc := strings.TrimSpace(in.Description)
-	switch {
-	case in.Frequency != FrequencySingle && in.Frequency != FrequencyFixed && in.Frequency != FrequencyInstallment:
+	if in.Frequency != FrequencySingle && in.Frequency != FrequencyFixed && in.Frequency != FrequencyInstallment {
 		return ExpensePlan{}, ErrInvalidFrequency
-	case in.Amount <= 0 || in.Amount > MaxAmount:
-		return ExpensePlan{}, ErrInvalidAmount
-	case in.Date.IsZero():
-		return ExpensePlan{}, ErrInvalidDate
-	case name == "" || utf8.RuneCountInString(name) > maxEntryName:
-		return ExpensePlan{}, ErrInvalidName
-	case utf8.RuneCountInString(desc) > maxEntryDesc:
-		return ExpensePlan{}, ErrInvalidDescription
+	}
+	name, desc, err := validateFields(in.Amount, in.Date, in.Name, in.Description)
+	if err != nil {
+		return ExpensePlan{}, err
 	}
 
 	base := Entry{
@@ -73,6 +66,23 @@ func PlanExpense(in NewExpense, today Date, newID IDFunc) (ExpensePlan, error) {
 		base.ID = newID()
 		return ExpensePlan{Entries: []Entry{base}}, nil
 	}
+}
+
+// validateFields confere o que lançar e editar têm em comum e devolve o nome
+// e a descrição sem espaços nas pontas.
+func validateFields(amount int64, date Date, name, desc string) (string, string, error) {
+	name, desc = strings.TrimSpace(name), strings.TrimSpace(desc)
+	switch {
+	case amount <= 0 || amount > MaxAmount:
+		return "", "", ErrInvalidAmount
+	case date.IsZero():
+		return "", "", ErrInvalidDate
+	case name == "" || utf8.RuneCountInString(name) > maxEntryName:
+		return "", "", ErrInvalidName
+	case utf8.RuneCountInString(desc) > maxEntryDesc:
+		return "", "", ErrInvalidDescription
+	}
+	return name, desc, nil
 }
 
 // planInstallments grava as N parcelas: o total dividido com os centavos na

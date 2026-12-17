@@ -1,6 +1,6 @@
 # 09 · Editar e excluir com alcance
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as duas ações perguntam o alcance: "só esta" ou "esta e as próximas" ao editar, "só esta ocorrência" ou "esta e todas as próximas não finalizadas" ao excluir.
