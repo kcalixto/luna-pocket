@@ -1,6 +1,6 @@
 # 06 · Perfil
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento (aprovada pelo dono em 2026-12-17) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Em Ajustes, cada pessoa muda o próprio nome e a própria cor. O avatar acompanha ao vivo (o nome é a seed do animal, a cor pinta o fundo) e, depois de salvar, aparece atualizado no resto do app.

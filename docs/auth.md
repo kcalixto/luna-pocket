@@ -8,16 +8,17 @@ Login só por senha; a senha diz quem está entrando. Regras no `CLAUDE.md` da r
 |---|---|---|
 | Senhas no SSM | [`passwords.go:37`](../backend/internal/auth/passwords.go) | `/luna/{stage}/password/{user_id}`, SecureString em texto, cache de 5 min |
 | De quem é a senha | [`passwords.go:72`](../backend/internal/auth/passwords.go) | sha256 dos dois lados, tempo constante, contra **todas**; bater com mais de uma = recusa |
-| Login | [`service.go:70`](../backend/internal/auth/service.go) | senha → usuário → sessão |
-| Sessão | [`service.go:97`](../backend/internal/auth/service.go) | pelo sha256 do token; vencida ou revogada = sem sessão |
-| Sessões na tabela | [`store.go:93`](../backend/internal/auth/store.go) | `pk=SESSION`, `sk=sha256(token)`; criar nunca sobrescreve |
-| Middleware | [`handler.go:94`](../backend/internal/auth/handler.go) | 401 em JSON; usuário no contexto (`CurrentUser`) |
-| Cookie | [`handler.go:116`](../backend/internal/auth/handler.go) | `luna_session`, `HttpOnly; Secure; SameSite=Strict; Path=/api`, 1 ano |
-| Rotas | [`router.go:32`](../backend/internal/httpapi/router.go) | só `/api/health` e `/api/login` abertas; o 404 também exige sessão ([`router.go:65`](../backend/internal/httpapi/router.go)) |
-| Segredo de origem | [`router.go:71`](../backend/internal/httpapi/router.go) | `X-Luna-Origin`; detalhe em [`infra.md`](infra.md#segredo-de-origem-x-luna-origin) |
-| Usuários | [`backend/scripts/seed-users.sh`](../backend/scripts/seed-users.sh) | grava nome e cor; uma vez por stage |
+| Login | [`service.go:72`](../backend/internal/auth/service.go) | senha → usuário → sessão |
+| Sessão | [`service.go:99`](../backend/internal/auth/service.go) | pelo sha256 do token; vencida ou revogada = sem sessão |
+| Sessões na tabela | [`store.go:118`](../backend/internal/auth/store.go) | `pk=SESSION`, `sk=sha256(token)`; criar nunca sobrescreve |
+| Middleware | [`handler.go:126`](../backend/internal/auth/handler.go) | 401 em JSON; usuário no contexto (`CurrentUser`) |
+| Cookie | [`handler.go:148`](../backend/internal/auth/handler.go) | `luna_session`, `HttpOnly; Secure; SameSite=Strict; Path=/api`, 1 ano |
+| Rotas | [`router.go:71`](../backend/internal/httpapi/router.go) | só `/api/health` e `/api/login` abertas; o 404 também exige sessão ([`router.go:85`](../backend/internal/httpapi/router.go)) |
+| Segredo de origem | [`router.go:91`](../backend/internal/httpapi/router.go) | `X-Luna-Origin`; detalhe em [`infra.md`](infra.md#segredo-de-origem-x-luna-origin) |
+| Usuários | [`backend/scripts/seed-users.sh`](../backend/scripts/seed-users.sh) | cria nome e cor; pula quem já existe e recusa cor fora de `colors.json` |
+| Perfil (`PUT /api/me`) | [`profile.go:57`](../backend/internal/auth/profile.go) | só o próprio (sem id na rota); nome 1–40 e diferente do da outra pessoa; cor ∈ [`colors.json`](../backend/internal/auth/colors.json); grava em [`store.go:95`](../backend/internal/auth/store.go) com `attribute_exists(pk)` |
 | Tela | [`Login.tsx:17`](../frontend/src/telas/Login.tsx) | textos de erro em [`Login.tsx:7`](../frontend/src/telas/Login.tsx) |
-| Hoje do app | [`service.go:121`](../backend/internal/auth/service.go) (`Today`) | `/api/me` devolve `today` (AAAA-MM-DD em São Paulo); o front tira o mês atual daí |
+| Hoje do app | [`service.go:123`](../backend/internal/auth/service.go) (`Today`) | `/api/me` devolve `today` (AAAA-MM-DD em São Paulo); o front tira o mês atual daí |
 | Abertura do app | [`App.tsx:15`](../frontend/src/App.tsx) | `/api/me` decide entre Login e casca; detalhe em [`ui.md`](ui.md) |
 
 ## Por que é assim
@@ -30,10 +31,14 @@ Login só por senha; a senha diz quem está entrando. Regras no `CLAUDE.md` da r
 - **CSRF**: `SameSite=Strict`, mesma origem (sem CORS) e login só com `Content-Type: application/json`. Um formulário de outro site não consegue mandar JSON sem preflight.
 - **O front ainda trata `429`** ("Muitas tentativas…"), mesmo sem limite no backend: fica pronto caso um limite ou o throttling do API Gateway volte.
 
+- **Nome do perfil diferente do da outra pessoa**: o nome é a seed do avatar; dois nomes iguais dariam dois animais iguais. A cor pode repetir. Dois renomeios simultâneos para o mesmo nome passam os dois (sem trava entre os itens): com dois usuários, aceito (spec 06).
+- **A paleta do perfil é uma só** (`internal/auth/colors.json`, as 8 cores do handoff): o Go a embute e o front a importa ([`perfil/cores.ts`](../frontend/src/perfil/cores.ts)), como o `options.json` das categorias.
+
 ## Armadilhas
 
 - **O Gin confia em `X-Forwarded-For` por padrão**: o router chama `SetTrustedProxies(nil)`. Não use `c.ClientIP()` para decisão de segurança; atrás do CloudFront ele devolve o IP da borda.
 - **Senhas iguais dão `401` para os dois**, sem aviso: se ninguém entra com a senha certa, confira se as duas não ficaram iguais no SSM.
+- **Rodar `seed-users.sh` de novo não muda nome nem cor** de quem já existe (pula, com aviso): o perfil é da tela. Para forçar, edite o item na tabela.
 - **Senha sem item `USER`** dá erro 500 no login (não 401). Rode `scripts/seed-users.sh <stage>` antes de criar as senhas, com o mesmo `user_id`.
 - **Trocar a senha vale em até 5 minutos** (cache na Lambda), e **não** derruba as sessões abertas. Para expulsar alguém, marque `revoked` nas sessões dele na tabela.
 - **O segredo de origem precisa existir no SSM antes do deploy** do stage (`${ssm:...}` no `serverless.yml`): sem `/luna/prd/origin-secret`, o deploy de prd falha. Ele vai em texto no template gerado em `.serverless/` (ignorado pelo git) e na env da Lambda.

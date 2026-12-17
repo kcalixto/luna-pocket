@@ -2,7 +2,7 @@
 
 Go numa única Lambda (`provided.al2023`, arm64), router Gin via `aws-lambda-go-api-proxy/gin` (`ginadapter.NewV2`), DynamoDB, `sa-east-1`, deploy com Serverless Framework v3 ([ADR 0002](../docs/decisions/0002-go-lambda-serverless-v3.md)). As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: features 00 a 05. Rotas em `internal/httpapi` (login e sessão em `internal/auth`, `docs/auth.md`; categorias em `internal/category`), regras puras em `internal/domain` (`docs/dominio.md`), DynamoDB em `internal/store` e serviço em `internal/ledger` (`docs/dados.md`), entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
+> Estado: features 00 a 06. Rotas em `internal/httpapi` (login, sessão e perfil em `internal/auth`, `docs/auth.md`; categorias em `internal/category`), regras puras em `internal/domain` (`docs/dominio.md`), DynamoDB em `internal/store` e serviço em `internal/ledger` (`docs/dados.md`), entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
 
 ## Layout
 
@@ -16,7 +16,7 @@ backend/
     clock/               o "hoje" em America/Sao_Paulo
     store/               DynamoDB: codec, leituras por partição, Commit (TransactWriteItems)
     ledger/              serviço: store + domínio (lista limpa do mês, ações)
-    auth/                login por senha (SSM, em texto), sessão em cookie
+    auth/                login por senha (SSM, em texto), sessão em cookie, perfil; colors.json = paleta do perfil (o front importa)
     category/            cadastro de categorias; options.json = cores e ícones aceitos (o front importa)
     <modulo>/            handler.go (HTTP) + service.go (regra) + store.go (DynamoDB)
   scripts/               cargas de uso único: seed-users.sh e seed-categories.sh (dev e prd), seed-data.sh (só dev)

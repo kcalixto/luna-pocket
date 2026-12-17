@@ -21,12 +21,14 @@
 | Ladrilho | [`Ladrilho.tsx:8`](../frontend/src/componentes/Ladrilho.tsx) | ícone da categoria na cor, fundo 12% e borda 20% da cor; decorativo |
 | Opções de categoria | [`categorias/opcoes.ts`](../frontend/src/categorias/opcoes.ts) | cores e ícones vêm do `options.json` do backend; aqui, componente e nome pt-BR |
 | Categorias em Ajustes | [`ajustes/Categorias.tsx:15`](../frontend/src/telas/ajustes/Categorias.tsx) | lista por nome, nova, edição ([`FormCategoria.tsx:19`](../frontend/src/telas/ajustes/FormCategoria.tsx)) e exclusão guiada ([`ExcluirCategoria.tsx:20`](../frontend/src/telas/ajustes/ExcluirCategoria.tsx)) |
+| Meu perfil em Ajustes | [`ajustes/Perfil.tsx:17`](../frontend/src/telas/ajustes/Perfil.tsx) | avatar ao vivo com o rascunho; Salvar só quando mudou; o `App` troca o `me` ([`App.tsx`](../frontend/src/App.tsx), `perfilSalvo`) |
 | Estilos | [`app.css`](../frontend/src/styles/app.css) | tokens em `tokens.css` (cópia do handoff) |
 
 ## Por que é assim
 
 - **O mês atual vem do backend** (ADR 0004): o relógio do aparelho pode estar errado ou em outro fuso; o `today` do `/api/me` é o dia civil em São Paulo.
-- **Retomar pergunta de novo**: o PWA instalado é retomado, não recarregado. O `App` refaz o `/api/me` no `visibilitychange`; se o mês atual mudou, a `Casca` recomeça (ela tem `key` pelo mês atual, [`App.tsx:70`](../frontend/src/App.tsx)). Sem resposta (sem conexão) a tela fica como está.
+- **Retomar pergunta de novo**: o PWA instalado é retomado, não recarregado. O `App` refaz o `/api/me` no `visibilitychange`; se o mês atual mudou, a `Casca` recomeça (ela tem `key` pelo mês atual, [`App.tsx:78`](../frontend/src/App.tsx)). Sem resposta (sem conexão) a tela fica como está.
+- **Perfil salvo não pergunta de novo ao `/api/me`**: o `PUT /api/me` devolve o usuário e o `App` o troca em `me.user` e em `me.users`; a Gestão mostra o avatar novo na hora. Se o `/api/me` da retomada trouxer um perfil mudado em outro aparelho, o cartão acompanha só quando não há rascunho.
 - **A lista de cores e ícones é uma só** (`backend/internal/category/options.json`): o backend valida contra ela e o front a importa direto. Ícone novo entra no JSON **e** no mapa de `opcoes.ts`; o `opcoes.test.ts` falha se faltar o componente.
 - **A contagem da categoria vem pronta** do `GET /api/categories` (ADR 0004). Depois de mover, a folha de excluir espera a lista recarregar para liberar a etapa 2.
 - **A barra de abas tem 62 + área segura (mínimo 22)**: o design fala em 84 com 22 de área segura; em iPhone com 34, ela cresce só o que o aparelho pede.
