@@ -2,7 +2,7 @@
 
 React + TypeScript + Vite + vite-plugin-pwa, servido do S3 atrás do CloudFront, que também encaminha `/api/*` para o backend. As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: login (feature 03). `src/App.tsx` abre por `/api/me` e mostra o Login (`src/telas/Login.tsx`) ou a casca provisória; API em `src/api/` (`client.ts`, `auth.ts`); componentes em `src/componentes/`; tokens e fontes em `src/styles/`.
+> Estado: login (feature 03). Registro do service worker em `src/pwa.ts`. `src/App.tsx` abre por `/api/me` e mostra o Login (`src/telas/Login.tsx`) ou a casca provisória; API em `src/api/` (`client.ts`, `auth.ts`); componentes em `src/componentes/`; tokens e fontes em `src/styles/`.
 
 ## Padrões
 
@@ -31,4 +31,6 @@ npm run build   # produção (injeta a CSP)
 
 - `animal-avatar-generator` (v1.2.0) publica ESM com imports sem extensão: funciona com o Vite, falha no Node ESM puro. Gere o avatar só no cliente. Ele devolve uma **string SVG**: use como `<img src="data:image/svg+xml,...">` (a CSP permite `data:` em imagem), nunca `dangerouslySetInnerHTML`.
 - O service worker (vite-plugin-pwa) não pode capturar `/api`: `navigateFallbackDenylist` no `vite.config.ts`.
+- **"Fiz deploy e a página continua igual" (mas a aba anônima está nova) é o service worker, não o CloudFront.** O SW abre o app do precache, sem rede. O registro fica em `src/pwa.ts` (`injectRegister: false` no `vite.config.ts`): com `autoUpdate`, `skipWaiting` e `clientsClaim`, a versão nova assume e a página recarrega sozinha; e o app procura versão nova a cada volta para a tela (`visibilitychange`), porque o PWA instalado é retomado, não recarregado. Não volte para o `injectRegister: 'script'`: ele só registra, e aí era preciso recarregar duas vezes.
+- **A página pode recarregar sozinha** quando sai versão nova (logo depois de o app voltar para a tela). Hoje não há formulário longo; se um dia houver, avalie trocar para `registerType: 'prompt'` com aviso de "nova versão".
 - `npm audit` acusa vulnerabilidades moderadas no `workbox-build` (dependência de build do vite-plugin-pwa). Não vão para o bundle; o `audit fix --force` rebaixaria o plugin.

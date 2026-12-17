@@ -44,8 +44,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       // o SW já faz precache do shell (index, JS, CSS, ícone, manifest). A API
-      // nunca é cacheada; offline de leitura e ícones completos: feature 16
-      injectRegister: 'script',
+      // nunca é cacheada; offline de leitura e ícones completos: feature 16.
+      // O registro é feito no src/pwa.ts (recarrega quando sai versão nova)
+      injectRegister: false,
       manifest: {
         name: 'Luna',
         short_name: 'Luna',
@@ -60,6 +61,10 @@ export default defineConfig({
       workbox: {
         // a API nunca passa pelo service worker
         navigateFallbackDenylist: [/^\/api\//],
+        // versão nova assume na hora e apaga o precache das antigas
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
       },
     }),
   ],
