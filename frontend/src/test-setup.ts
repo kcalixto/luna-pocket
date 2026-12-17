@@ -10,10 +10,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// o history.back() do jsdom dispara o popstate numa tarefa depois, que pode
+// o history.go() do jsdom dispara o popstate numa tarefa depois, que pode
 // cair no teste seguinte; aqui ele dispara na hora (a Folha usa o voltar)
 beforeEach(() => {
-  vi.spyOn(history, 'back').mockImplementation(() => {
+  vi.spyOn(history, 'go').mockImplementation(() => {
     window.dispatchEvent(new PopStateEvent('popstate'))
   })
 })

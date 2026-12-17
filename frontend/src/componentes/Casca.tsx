@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from 'react-router'
 import type { Me, User } from '../api/auth'
 import { mesDe } from '../mes'
 import Ajustes from '../telas/Ajustes'
+import FormDespesa from '../telas/despesa/FormDespesa'
+import ContasAPagar from '../telas/home/ContasAPagar'
 import Mensal from '../telas/Mensal'
 import Avatar from './Avatar'
 import BarraAbas from './BarraAbas'
@@ -16,13 +18,23 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   const mesAtual = mesDe(me.today)
   const [mes, setMes] = useState(mesAtual)
   const [novo, setNovo] = useState(false)
+  const [formDespesa, setFormDespesa] = useState(false)
+  // sobe a cada lançamento salvo: as listas recarregam
+  const [versao, setVersao] = useState(0)
   const propsMes = { mes, mesAtual, onMudarMes: setMes }
 
   return (
     <div className="casca">
       <main className="casca-conteudo">
         <Routes>
-          <Route path="/" element={<Mensal {...propsMes} />} />
+          <Route
+            path="/"
+            element={
+              <Mensal {...propsMes}>
+                <ContasAPagar mes={mes} users={me.users} versao={versao} onNovo={() => setNovo(true)} />
+              </Mensal>
+            }
+          />
           <Route
             path="/gestao"
             element={
@@ -45,7 +57,27 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
         </Routes>
       </main>
       <BarraAbas onNovo={() => setNovo(true)} />
-      {novo && <NovoLancamento onFechar={() => setNovo(false)} />}
+      {novo && (
+        <NovoLancamento
+          onEscolher={(tipo) => {
+            setNovo(false)
+            if (tipo === 'despesa') setFormDespesa(true)
+          }}
+          onFechar={() => setNovo(false)}
+        />
+      )}
+      {formDespesa && (
+        <FormDespesa
+          eu={me.user}
+          users={me.users}
+          today={me.today}
+          onSalvo={() => {
+            setFormDespesa(false)
+            setVersao((v) => v + 1)
+          }}
+          onFechar={() => setFormDespesa(false)}
+        />
+      )}
     </div>
   )
 }

@@ -1,0 +1,203 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { json, mockApi } from '../../test-api'
+import FormDespesa from './FormDespesa'
+
+const userA = { id: 'userA', name: 'UserA', color: '#8E7CFF' }
+const userB = { id: 'userB', name: 'UserB', color: '#F28DB2' }
+
+const CATEGORIAS = [
+  { id: 'moradia', name: 'Moradia', color: '#7C9CFF', icon: 'house', count: 2 },
+  { id: 'moveis', name: 'Móveis', color: '#C79BFF', icon: 'sofa', count: 1 },
+]
+
+type Rotas = Parameters<typeof mockApi>[0]
+
+function montar(rotas: Rotas = {}) {
+  const fetchMock = mockApi({ 'GET /api/categories': () => json(200, CATEGORIAS), ...rotas })
+  const onSalvo = vi.fn<() => void>()
+  const onFechar = vi.fn<() => void>()
+  render(<FormDespesa eu={userA} users={[userA, userB]} today="2026-12-16" onSalvo={onSalvo} onFechar={onFechar} />)
+  return { user: userEvent.setup(), fetchMock, onSalvo, onFechar }
+}
+
+const form = () => screen.getByRole('dialog', { name: 'Nova despesa' })
+const enviado = (fetchMock: ReturnType<typeof mockApi>) => {
+  const chamada = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+  return chamada ? JSON.parse(String(chamada[1]!.body)) : undefined
+}
+
+async function digitarValor(user: ReturnType<typeof userEvent.setup>, teclas: string[]) {
+  await user.click(within(form()).getByRole('button', { name: /Toque para calcular/ }))
+  const calc = screen.getByRole('dialog', { name: 'Calculadora' })
+  for (const t of teclas) await user.click(within(calc).getByRole('button', { name: t }))
+  await user.click(within(calc).getByRole('button', { name: /^Usar R\$/ }))
+}
+
+async function escolherCategoria(user: ReturnType<typeof userEvent.setup>, nome: string) {
+  await user.click(within(form()).getByRole('button', { name: /Categoria/ }))
+  const folha = await screen.findByRole('dialog', { name: 'Escolher categoria' })
+  await user.click(await within(folha).findByRole('button', { name: nome }))
+}
+
+async function preencher(user: ReturnType<typeof userEvent.setup>) {
+  await digitarValor(user, ['4', '5', '00'])
+  await user.type(within(form()).getByLabelText('Nome'), '  Sofá ')
+  await user.type(within(form()).getByLabelText('Descrição'), 'da sala')
+  await escolherCategoria(user, 'Móveis')
+}
+
+describe('FormDespesa', () => {
+  it('abre como "Nova despesa", com a data de hoje, Única e quem está logado como responsável', async () => {
+    montar()
+    expect(form()).toBeInTheDocument()
+    expect(within(form()).getByLabelText('Data')).toHaveValue('2026-12-16')
+    expect(within(form()).getByRole('radio', { name: 'Única' })).toBeChecked()
+    expect(within(form()).getByRole('radio', { name: 'UserA' })).toBeChecked()
+    expect(within(form()).getByRole('radio', { name: 'UserB' })).not.toBeChecked()
+    expect(within(form()).getByText('VALOR')).toBeInTheDocument()
+    expect(within(form()).queryByText(/todo mês/)).not.toBeInTheDocument()
+    await waitFor(() => expect(within(form()).getByRole('button', { name: /Categoria/ })).toBeEnabled())
+  })
+
+  it('única: manda o corpo certo, fecha e avisa quem abriu', async () => {
+    const { user, fetchMock, onSalvo } = montar({ 'POST /api/expenses': () => json(201, { count: 1 }) })
+    await preencher(user)
+    await user.click(within(form()).getByRole('radio', { name: 'UserB' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    expect(enviado(fetchMock)).toEqual({
+      frequency: 'single',
+      amount: 450000,
+      date: '2026-12-16',
+      name: 'Sofá',
+      description: 'da sala',
+      category_id: 'moveis',
+      responsible_user_id: 'userB',
+    })
+  })
+
+  it('fixa: mostra o chip do dia e manda frequency fixed', async () => {
+    const { user, fetchMock, onSalvo } = montar({ 'POST /api/expenses': () => json(201, { count: 1 }) })
+    await preencher(user)
+    await user.click(within(form()).getByRole('radio', { name: 'Fixa' }))
+    expect(within(form()).getByText('dia 16, todo mês')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    expect(enviado(fetchMock)).toMatchObject({ frequency: 'fixed' })
+    expect(enviado(fetchMock)).not.toHaveProperty('installments')
+  })
+
+  it('parcelada: "VALOR TOTAL", contador de 2 a 48, "10× de R$ 450,00" e o corpo com installments', async () => {
+    const { user, fetchMock, onSalvo } = montar({ 'POST /api/expenses': () => json(201, { count: 10 }) })
+    await preencher(user)
+    await user.click(within(form()).getByRole('radio', { name: 'Parcelada' }))
+    expect(within(form()).getByText('VALOR TOTAL')).toBeInTheDocument()
+    expect(within(form()).getByText('O total é dividido entre elas')).toBeInTheDocument()
+    expect(within(form()).getByLabelText('Data da 1ª parcela')).toHaveValue('2026-12-16')
+
+    const menos = within(form()).getByRole('button', { name: 'Menos uma parcela' })
+    const mais = within(form()).getByRole('button', { name: 'Mais uma parcela' })
+    const parcelas = within(form()).getByTestId('parcelas')
+    expect(parcelas).toHaveTextContent('2')
+    expect(menos).toBeDisabled()
+    for (let i = 0; i < 8; i++) await user.click(mais)
+    expect(parcelas).toHaveTextContent('10')
+    expect(within(form()).getByText(/10× de/)).toHaveTextContent('10× de R$ 450,00')
+
+    await user.clear(within(form()).getByLabelText('Data da 1ª parcela'))
+    await user.type(within(form()).getByLabelText('Data da 1ª parcela'), '2026-12-15')
+    expect(within(form()).getByText('dia 15, todo mês')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    expect(enviado(fetchMock)).toMatchObject({ frequency: 'installment', amount: 450000, installments: 10, date: '2026-12-15' })
+  })
+
+  it('o contador para em 48', async () => {
+    const { user } = montar()
+    await user.click(within(form()).getByRole('radio', { name: 'Parcelada' }))
+    const mais = within(form()).getByRole('button', { name: 'Mais uma parcela' })
+    for (let i = 0; i < 50; i++) if (!(mais as HTMLButtonElement).disabled) await user.click(mais)
+    expect(within(form()).getByTestId('parcelas')).toHaveTextContent('48')
+    expect(mais).toBeDisabled()
+  })
+
+  it('a categoria vem da folha empilhada, com a atual marcada', async () => {
+    const { user } = montar()
+    await escolherCategoria(user, 'Móveis')
+    expect(screen.queryByRole('dialog', { name: 'Escolher categoria' })).not.toBeInTheDocument()
+    expect(within(form()).getByRole('button', { name: /Categoria/ })).toHaveTextContent('Móveis')
+    await user.click(within(form()).getByRole('button', { name: /Categoria/ }))
+    const folha = screen.getByRole('dialog', { name: 'Escolher categoria' })
+    expect(within(folha).getByRole('button', { name: 'Móveis' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(folha).getByRole('button', { name: 'Moradia' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('sem valor, nome e categoria: os erros aparecem no lugar e nada é enviado', async () => {
+    const { user, fetchMock } = montar()
+    await user.type(within(form()).getByLabelText('Nome'), '   ')
+    await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
+    expect(within(form()).getByText('Digite o valor.')).toBeInTheDocument()
+    expect(within(form()).getByText('Dê um nome para a despesa.')).toBeInTheDocument()
+    expect(within(form()).getByText('Escolha a categoria.')).toBeInTheDocument()
+    expect(within(form()).getByLabelText('Nome')).toHaveAttribute('aria-invalid', 'true')
+    expect(enviado(fetchMock)).toBeUndefined()
+  })
+
+  it('categoria excluída no meio do caminho: avisa, limpa a escolha e recarrega a lista', async () => {
+    const { user, fetchMock } = montar({ 'POST /api/expenses': () => json(400, { error: 'invalid_category' }) })
+    await preencher(user)
+    await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
+    expect(await within(form()).findByText('Essa categoria foi excluída. Escolha outra.')).toBeInTheDocument()
+    expect(within(form()).getByRole('button', { name: /Categoria/ })).not.toHaveTextContent('Móveis')
+    expect(fetchMock.mock.calls.filter(([url, init]) => String(url) === '/api/categories' && !init?.method)).toHaveLength(2)
+  })
+
+  it('falha do servidor: "Não deu para salvar. Tente de novo." e a folha continua aberta', async () => {
+    const { user, onSalvo } = montar({ 'POST /api/expenses': () => json(500, {}) })
+    await preencher(user)
+    await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
+    expect(await within(form()).findByText('Não deu para salvar. Tente de novo.')).toBeInTheDocument()
+    expect(onSalvo).not.toHaveBeenCalled()
+  })
+
+  it('o Esc com a calculadora aberta fecha só a calculadora', async () => {
+    const { user, onFechar } = montar()
+    await user.click(within(form()).getByRole('button', { name: /Toque para calcular/ }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Calculadora' })).not.toBeInTheDocument()
+    expect(onFechar).not.toHaveBeenCalled()
+    expect(form()).toBeInTheDocument()
+  })
+
+  it('o valor da calculadora aparece no bloco', async () => {
+    const { user } = montar()
+    await digitarValor(user, ['1', '2', '00', 'Mais', '3', '3', '00'])
+    expect(within(form()).getByRole('button', { name: /Toque para calcular/ })).toHaveTextContent('R$ 4.500,00')
+  })
+})
+
+describe('EscolherCategoria sem categorias', () => {
+  it('manda criar em Ajustes', async () => {
+    mockApi({ 'GET /api/categories': () => json(200, []) })
+    render(<FormDespesa eu={userA} users={[userA, userB]} today="2026-12-16" onSalvo={vi.fn<() => void>()} onFechar={vi.fn<() => void>()} />)
+    const user = userEvent.setup()
+    await waitFor(() => expect(within(form()).getByRole('button', { name: /Categoria/ })).toBeEnabled())
+    await user.click(within(form()).getByRole('button', { name: /Categoria/ }))
+    expect(await screen.findByText('Crie uma categoria em Ajustes.')).toBeInTheDocument()
+  })
+
+  it('erro ao carregar: avisa e tenta de novo', async () => {
+    mockApi({ 'GET /api/categories': [() => json(500, {}), () => json(200, CATEGORIAS)] })
+    render(<FormDespesa eu={userA} users={[userA, userB]} today="2026-12-16" onSalvo={vi.fn<() => void>()} onFechar={vi.fn<() => void>()} />)
+    const user = userEvent.setup()
+    await waitFor(() => expect(within(form()).getByRole('button', { name: /Categoria/ })).toBeEnabled())
+    await user.click(within(form()).getByRole('button', { name: /Categoria/ }))
+    const folha = screen.getByRole('dialog', { name: 'Escolher categoria' })
+    expect(within(folha).getByText('Não deu para carregar as categorias.')).toBeInTheDocument()
+    await user.click(within(folha).getByRole('button', { name: 'Tentar de novo' }))
+    expect(await within(folha).findByRole('button', { name: 'Móveis' })).toBeInTheDocument()
+  })
+})

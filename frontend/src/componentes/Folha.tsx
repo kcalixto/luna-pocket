@@ -6,6 +6,8 @@ type Props = {
   titulo: string
   subtitulo?: string
   onFechar: () => void
+  // "alta": formulário que ocupa a tela (FormDespesa), com o x à esquerda
+  alta?: boolean
   children: ReactNode
 }
 
@@ -19,6 +21,20 @@ const pilha: Aberta[] = []
 // não fecha nada
 let voltasIgnoradas = 0
 let ouvindo = false
+// entradas do histórico de folhas que fecharam e ainda não foram devolvidas.
+// A devolução (history.go) espera a tarefa seguinte: se outra folha abre no
+// mesmo instante (o "+" → Despesa), ela herda a entrada em vez de empilhar
+// outra. No Chrome, um back() seguido de pushState perde a entrada nova.
+let orfas = 0
+let devolucao: ReturnType<typeof setTimeout> | undefined
+
+function devolver() {
+  devolucao = undefined
+  if (orfas === 0) return
+  voltasIgnoradas++
+  history.go(-orfas)
+  orfas = 0
+}
 
 function aoVoltar() {
   if (voltasIgnoradas > 0) {
@@ -35,7 +51,7 @@ function aoVoltar() {
 // de verdade: foco preso dentro, Esc/véu/x fecham e o foco volta a quem abriu.
 // Empilha (a calculadora abre sobre o formulário) e entra no histórico: o
 // voltar do Android fecha a folha de cima em vez de trocar de tela.
-export default function Folha({ titulo, subtitulo, onFechar, children }: Props) {
+export default function Folha({ titulo, subtitulo, onFechar, alta = false, children }: Props) {
   const tituloId = useId()
   const ref = useRef<HTMLDialogElement>(null)
   const camadaRef = useRef<HTMLDivElement>(null)
@@ -54,8 +70,9 @@ export default function Folha({ titulo, subtitulo, onFechar, children }: Props) 
     raiz?.setAttribute('inert', '')
     const abaixo = pilha[pilha.length - 1]
     abaixo?.camada.setAttribute('inert', '')
+    if (orfas > 0) orfas-- // herda a entrada da folha que acabou de fechar
     // mantém o state do roteador (idx) para ele não ver navegação
-    history.pushState({ ...(history.state as object | null), lunaFolha: pilha.length + 1 }, '')
+    else history.pushState({ ...(history.state as object | null), lunaFolha: pilha.length + 1 }, '')
     const eu: Aberta = { camada, fechar: () => fechar.current(), naHistoria: true }
     pilha.push(eu)
     if (!ouvindo) {
@@ -96,8 +113,8 @@ export default function Folha({ titulo, subtitulo, onFechar, children }: Props) 
       if (eu.naHistoria) {
         // fechou pelo x/Esc/véu/código: consome a entrada, senão o próximo
         // voltar fica "morto"
-        voltasIgnoradas++
-        history.back()
+        orfas++
+        devolucao ??= setTimeout(devolver, 0)
       }
       const topo = pilha[pilha.length - 1]
       if (topo) topo.camada.removeAttribute('inert')
@@ -109,7 +126,7 @@ export default function Folha({ titulo, subtitulo, onFechar, children }: Props) 
   return createPortal(
     <div ref={camadaRef} className="folha-camada">
       <div className="folha-veu" data-testid="veu" onClick={() => fechar.current()} aria-hidden="true" />
-      <dialog ref={ref} open className="folha" aria-modal="true" aria-labelledby={tituloId}>
+      <dialog ref={ref} open className={alta ? 'folha folha-alta' : 'folha'} aria-modal="true" aria-labelledby={tituloId}>
         <div className="folha-alca" aria-hidden="true" />
         <header className="folha-cabecalho">
           <div>

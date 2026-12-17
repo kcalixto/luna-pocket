@@ -2,9 +2,11 @@ import { ArrowDownRight, ArrowUpRight, ChevronRight, HandCoins } from 'lucide-re
 import type { LucideIcon } from 'lucide-react'
 import Folha from './Folha'
 
-type Props = { onFechar: () => void }
+export type TipoLancamento = 'despesa' | 'receita' | 'saque'
 
-type Opcao = { nome: string; texto: string; Icone: LucideIcon; tipo: string }
+type Props = { onEscolher: (tipo: TipoLancamento) => void; onFechar: () => void }
+
+type Opcao = { nome: string; texto: string; Icone: LucideIcon; tipo: TipoLancamento }
 
 const OPCOES: Opcao[] = [
   { nome: 'Despesa', texto: 'Uma conta da casa: única, fixa ou parcelada.', Icone: ArrowDownRight, tipo: 'despesa' },
@@ -12,15 +14,15 @@ const OPCOES: Opcao[] = [
   { nome: 'Saque', texto: 'Tirar do saldo por um tempo, para devolver depois.', Icone: HandCoins, tipo: 'saque' },
 ]
 
-// Folha do botão "+" (04-telas.md, NovoLancamento). Os formulários chegam
-// nas features 07 (despesa), 10 (receita) e 11 (saque); até lá, a opção só
-// fecha a folha.
-export default function NovoLancamento({ onFechar }: Props) {
+// Folha do botão "+" (04-telas.md, NovoLancamento). Quem abre decide o que
+// cada opção faz: a despesa abre o formulário (07); receita e saque chegam
+// nas features 10 e 11.
+export default function NovoLancamento({ onEscolher, onFechar }: Props) {
   return (
     <Folha titulo="Novo lançamento" onFechar={onFechar}>
       <div className="opcoes-lancamento">
         {OPCOES.map(({ nome, texto, Icone, tipo }) => (
-          <button key={tipo} type="button" className={`opcao-lancamento opcao-${tipo}`} onClick={onFechar}>
+          <button key={tipo} type="button" className={`opcao-lancamento opcao-${tipo}`} onClick={() => onEscolher(tipo)}>
             <span className="opcao-lancamento-icone" aria-hidden="true">
               <Icone size={24} />
             </span>

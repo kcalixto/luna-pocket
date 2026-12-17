@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -101,6 +101,29 @@ function Empilhadas() {
   )
 }
 
+function Troca() {
+  const [qual, setQual] = useState<'' | 'menu' | 'form'>('')
+  return (
+    <>
+      <button type="button" onClick={() => setQual('menu')}>
+        Abrir
+      </button>
+      {qual === 'menu' && (
+        <Folha titulo="Novo lançamento" onFechar={() => setQual('')}>
+          <button type="button" onClick={() => setQual('form')}>
+            Despesa
+          </button>
+        </Folha>
+      )}
+      {qual === 'form' && (
+        <Folha titulo="Nova despesa" onFechar={() => setQual('')}>
+          <button type="button">Dentro</button>
+        </Folha>
+      )}
+    </>
+  )
+}
+
 async function abrirEmpilhadas() {
   const user = userEvent.setup()
   render(<Empilhadas />)
@@ -157,22 +180,47 @@ describe('Folha: voltar do navegador', () => {
   })
 
   it('fechar pelo x consome a entrada do histórico sem fechar a folha de baixo', async () => {
-    const back = vi.mocked(history.back) // simulado em test-setup.ts
+    const go = vi.mocked(history.go) // simulado em test-setup.ts
     const user = await abrirEmpilhadas()
     const fechar = screen.getAllByRole('button', { name: 'Fechar' })
     await user.click(fechar[fechar.length - 1]!)
-    expect(back).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-1))
+    expect(go).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog', { name: 'Calculadora' })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Nova despesa' })).toBeInTheDocument()
   })
 
   it('fechar pelo voltar não chama outro voltar', async () => {
-    const back = vi.spyOn(history, 'back').mockImplementation(() => {})
+    const go = vi.mocked(history.go)
+    // a devolução das folhas do teste anterior (desmontadas no cleanup) sai numa tarefa depois
+    await new Promise((r) => setTimeout(r, 10))
+    go.mockClear()
     await abrir()
     act(() => {
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(back).not.toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(go).not.toHaveBeenCalled()
+  })
+
+  it('uma folha que fecha enquanto outra abre (o "+" → Despesa) passa a entrada adiante', async () => {
+    const go = vi.mocked(history.go)
+    await new Promise((r) => setTimeout(r, 10))
+    go.mockClear()
+    const push = vi.spyOn(history, 'pushState')
+    const user = userEvent.setup()
+    render(<Troca />)
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    await user.click(screen.getByRole('button', { name: 'Despesa' }))
+    expect(screen.getByRole('dialog', { name: 'Nova despesa' })).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(go).not.toHaveBeenCalled()
+    // e o voltar fecha a folha nova
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
