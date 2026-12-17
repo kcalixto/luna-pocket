@@ -1,6 +1,6 @@
 # 07 · Despesa: lançar e listar
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Pelo "+", lançar uma despesa única, fixa ou parcelada, com a calculadora no campo de valor. Na Home, ver a lista "Contas a pagar" de quem está logado no mês escolhido.
@@ -107,39 +107,39 @@ Pelo "+", lançar uma despesa única, fixa ou parcelada, com a calculadora no ca
   - **voltar do Android**: abrir uma folha faz `pushState`, e o `popstate` fecha a de cima. Fechar pelo `x`, pelo véu ou pelo Esc consome a entrada do histórico, para o voltar seguinte não ficar "morto".
 
 ## Critérios de aceite
-- [ ] Domínio:
+- [x] Domínio:
   - única → 1 `Entry`;
   - fixa → 1 `Recurring` sem `Entry`;
   - parcelada de R$ 100,00 em 3 → 33,33 · 33,33 · 33,34, com o mesmo `series_id`, `installment` 1/3..3/3 e datas mensais;
   - 1ª parcela em 31/01/2027 → 28/02 → 31/03;
   - parcelas 1 e 49 → erro;
   - cada regra da tabela de validação dá o seu erro.
-- [ ] Criar com categoria excluída ou inexistente → `400 invalid_category`, e nada é gravado; responsável fora dos dois → `400 invalid_responsible`.
-- [ ] O `Commit` da criação não tem transação nem saldo; a parcelada de 48 vai num `Commit` só.
-- [ ] `GET /api/bills?month=2026-12` de UserA, sobre o seed:
+- [x] Criar com categoria excluída ou inexistente → `400 invalid_category`, e nada é gravado; responsável fora dos dois → `400 invalid_responsible`.
+- [x] O `Commit` da criação não tem transação nem saldo; a parcelada de 48 vai num `Commit` só.
+- [x] `GET /api/bills?month=2026-12` de UserA, sobre o seed:
   - despesas Luz, Gás, Sofá (3/10), Streaming e Internet, nessa ordem, e depois o saque Farmácia;
   - Luz, Gás e Sofá com `overdue: true`;
   - Gás com `status: reserved` e `effective_user_id: userA`.
-- [ ] Mês inválido → 400. Sem sessão → 401 nas duas rotas.
-- [ ] Calculadora:
+- [x] Mês inválido → 400. Sem sessão → 401 nas duas rotas.
+- [x] Calculadora:
   - os casos do `calculadora.mjs` (precedência, operador repetido substitui, no máximo 2 casas, `00`, `,`, `C`, ⌫, ÷ 0 inválido);
   - `1200 + 3300` → "Usar R$ 4.500,00" preenche o campo.
-- [ ] Formulário:
+- [x] Formulário:
   - as três frequências mandam o corpo certo;
   - o contador fica entre 2 e 48;
   - "10× de R$ 450,00" e o chip do dia;
   - a categoria vem da folha empilhada;
   - os erros aparecem inline;
   - salvar fecha e recarrega a lista.
-- [ ] Home:
+- [x] Home:
   - a lista de UserA em dez/2026 aparece na ordem acima, com "3 atrasadas";
   - o Gás aparece em laranja, com meia-lua e o avatar de UserA;
   - "Sofá · 3/10";
   - vazio, carregando e erro.
-- [ ] Folhas:
+- [x] Folhas:
   - com a calculadora sobre o formulário, Esc fecha só a calculadora;
   - o voltar do navegador fecha a folha de cima.
-- [ ] `make test lint` e os testes, check, lint e build do front verdes.
+- [x] `make test lint` e os testes, check, lint e build do front verdes.
 
 ## Plano de testes (TDD)
 1. Go `internal/domain/newexpense_test.go`: `PlanExpense`, table-driven (validação, frequências, parcelas, âncora do 31).
@@ -164,6 +164,25 @@ Pelo "+", lançar uma despesa única, fixa ou parcelada, com a calculadora no ca
   - confere a lista de dezembro (e dos meses seguintes, para a fixa e as parcelas);
   - confere o voltar do Android fechando a calculadora antes do formulário.
 - `aws dynamodb query` em `EXPENSE` confere as N parcelas da parcelada lançada.
+
+### Resultado (2026-12-17)
+- CI `e24e85b` verde (test + deploy).
+- Sem cookie: `POST /api/expenses` → 401 e `GET /api/bills?month=2026-12` → 401; `/api/health` e `/` → 200.
+- O bundle de dev (`assets/index-B_TM0na1.js`) tem "Salvar despesa", "Toque para calcular", "Contas a pagar" e "Escolher categoria".
+- A partição `EXPENSE` de dev tem as 11 do seed (nada lançado ainda).
+- Prévia local com a API simulada (Chrome, 375 px): lista de dezembro na ordem do aceite com "3 atrasadas"; calculadora `1200 + 3300` → "Usar R$ 4.500,00"; "10× de R$ 450,00"; o voltar fecha a calculadora, depois o formulário, e não sai do app.
+- **Falta o dono**: lançar uma única, uma fixa e uma parcelada no celular, conferir a lista e o voltar do Android, e a `aws dynamodb query` das parcelas.
+
+### Revisão (code-reviewer)
+Sem regra violada. Corrigido:
+- uma exclusão de categoria no meio da criação agora vira conflito (a criação trava a versão da categoria);
+- com folha aberta, o app não procura versão nova, para não recarregar a página e perder o formulário;
+- o grupo Responsável ficou sem nome acessível (a `legend` não era filha direta do `fieldset`);
+- o Enter da calculadora tomava o Enter dos botões focados;
+- a calculadora aceitava valor acima do teto;
+- o marcador era lido em dobro na linha.
+
+Aceito: lançar sobe a versão da categoria, e um rename no mesmo instante leva `409` (um `ConditionCheck` no `Commit` ficou anotado no roadmap).
 
 ## Perguntas em aberto (seguindo a recomendação; o dono pode trocar os textos)
 - Textos não desenhados:

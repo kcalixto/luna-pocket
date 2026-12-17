@@ -13,7 +13,7 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 | 04 | Casca do app | Abas (Home, Gestão, Gráficos, Ajustes), botão "+" global, seletor de mês, fundo de estrelas, componente de avatar, marcadores de estado, estados vazio e carregando | `03-design-system.md`, `04-telas.md` | feita |
 | 05 | Categorias | CRUD em Ajustes (nome, cor, ícone Lucide), mover lançamentos, exclusão bloqueada com o caminho guiado | Ajustes, ExcluirCategoria, `05-fluxos.md` | feita |
 | 06 | Perfil | Nome e cor do usuário em Ajustes (muda o avatar) | Ajustes | feita |
-| 07 | Despesa: lançar e listar | Formulário (única, fixa, parcelada) com a calculadora e lista "Contas a pagar" da Home | FormDespesa, NovoLancamento, Main, Calculadora | em andamento |
+| 07 | Despesa: lançar e listar | Formulário (única, fixa, parcelada) com a calculadora e lista "Contas a pagar" da Home | FormDespesa, NovoLancamento, Main, Calculadora | feita |
 | 08 | Separar, pagar e desfazer | Folhas de separar e pagar com valor sugerido; desfazer um passo por vez | Separar, Detalhe, `05-fluxos.md` | — |
 | 09 | Editar e excluir com alcance | Diálogos "só esta" / "esta e as próximas" / "não finalizadas" | Alcance | — |
 | 10 | Receita | Formulário e folha de Receitas aberta por "A receber" | Receitas | — |
@@ -21,7 +21,7 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 | 12 | Home completa | Card A pagar / A receber / Sobra / % da renda, rodapé, pílula de saldo, home da outra pessoa | Main, HomeOutro, `07-aceite.md` (Homes) | — |
 | 13 | Gestão | Saldo em destaque e composição, totais do mês, separado por pessoa, despesas dos dois | Gestao, `07-aceite.md` (Gestão) | — |
 | 14 | Gráficos | Despesas, saques e receitas por categoria com filtros; % da renda | Graficos, GraficosSaques | — |
-| 15 | Calculadora do valor | Calculadora no campo de valor | Calculadora, `calculadora.mjs` | absorvida pela 07 (decisão do dono, 2026-12-17) |
+| 15 | Calculadora do valor | Calculadora no campo de valor | Calculadora, `calculadora.mjs` | feita na 07 (decisão do dono, 2026-12-17) |
 | 16 | PWA e aceite final | Manifest, ícone da lua, cache de leitura offline, checklist completo de `07-aceite.md` | `07-aceite.md` (Interface) | — |
 
 ## Fora do roteiro (anotado durante o trabalho)
