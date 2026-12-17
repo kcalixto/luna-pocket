@@ -10,8 +10,13 @@
 | Casca e rotas | [`Casca.tsx:15`](../frontend/src/componentes/Casca.tsx) | `/`, `/gestao`, `/graficos`, `/ajustes`; desconhecida → `/` ([`Casca.tsx:44`](../frontend/src/componentes/Casca.tsx)) |
 | Mês | [`mes.ts`](../frontend/src/mes.ts) | `AAAA-MM`; o atual vem do `today` do `/api/me`, nunca do relógio do aparelho |
 | Barra de abas e "+" | [`BarraAbas.tsx:33`](../frontend/src/componentes/BarraAbas.tsx) | `NavLink end` dá o `aria-current="page"` |
-| Novo lançamento | [`NovoLancamento.tsx:18`](../frontend/src/componentes/NovoLancamento.tsx) | as opções só fecham a folha até as features 07, 10 e 11 |
-| Folha (bottom sheet) | [`Folha.tsx:16`](../frontend/src/componentes/Folha.tsx) | `<dialog open>` em portal; foco preso, `#root` inerte, Esc/véu/`x` fecham |
+| Novo lançamento | [`NovoLancamento.tsx:20`](../frontend/src/componentes/NovoLancamento.tsx) | `onEscolher(tipo)`: a `Casca` abre a Nova despesa; receita e saque só fecham até as features 10 e 11 |
+| Folha (bottom sheet) | [`Folha.tsx:59`](../frontend/src/componentes/Folha.tsx) | `<dialog open>` em portal; foco preso, `#root` inerte, Esc/véu/`x` fecham; empilha (só a de cima responde, as de baixo ficam inertes) e entra no histórico (o voltar fecha a de cima, [`Folha.tsx:44`](../frontend/src/componentes/Folha.tsx)); `alta` para formulário |
+| Nova despesa | [`despesa/FormDespesa.tsx:43`](../frontend/src/telas/despesa/FormDespesa.tsx) | valor pela calculadora, frequência, parcelas 2–48, data, nome, descrição, categoria ([`EscolherCategoria.tsx:16`](../frontend/src/telas/despesa/EscolherCategoria.tsx), folha empilhada) e responsável |
+| Calculadora | [`despesa/Calculadora.tsx:68`](../frontend/src/telas/despesa/Calculadora.tsx) | lógica em [`calculadora.ts`](../frontend/src/calculadora.ts) (porta do `calculadora.mjs`); teclado físico; Usar desabilitado se inválido, ≤ 0 ou acima do teto |
+| Contas a pagar (Home) | [`home/ContasAPagar.tsx:29`](../frontend/src/telas/home/ContasAPagar.tsx) | `GET /api/bills` + categorias; só despesas até a 11; recarrega com mês ou `versao` (a `Casca` sobe ao salvar) |
+| Linha de despesa | [`LinhaDespesa.tsx:17`](../frontend/src/componentes/LinhaDespesa.tsx) | ladrilho com selo da pessoa efetiva, meta "Pendente · vence dd/mm" (laranja quando `overdue`), valor efetivo; pílulas na 08 |
+| Dinheiro e data curta | [`dinheiro.ts`](../frontend/src/dinheiro.ts) | o helper único do `Intl.NumberFormat` (devolve espaço não separável depois do "R$") |
 | Seletor de mês | [`SeletorMes.tsx:12`](../frontend/src/componentes/SeletorMes.tsx) | setas; o toque no nome volta ao mês atual |
 | Barra superior | [`BarraSuperior.tsx:9`](../frontend/src/componentes/BarraSuperior.tsx) | lua + "Luna" + "· Título"; à direita, avatares (Gestão) ou pílula do saldo (12) |
 | Avatar | [`Avatar.tsx:16`](../frontend/src/componentes/Avatar.tsx) | seed = nome, fundo = cor, `<img>` com data URI |
@@ -31,13 +36,17 @@
 - **Perfil salvo não pergunta de novo ao `/api/me`**: o `PUT /api/me` devolve o usuário e o `App` o troca em `me.user` e em `me.users`; a Gestão mostra o avatar novo na hora. Se o `/api/me` da retomada trouxer um perfil mudado em outro aparelho, o cartão acompanha só quando não há rascunho.
 - **A lista de cores e ícones é uma só** (`backend/internal/category/options.json`): o backend valida contra ela e o front a importa direto. Ícone novo entra no JSON **e** no mapa de `opcoes.ts`; o `opcoes.test.ts` falha se faltar o componente.
 - **A contagem da categoria vem pronta** do `GET /api/categories` (ADR 0004). Depois de mover, a folha de excluir espera a lista recarregar para liberar a etapa 2.
+- **Folhas no histórico**: abrir faz `pushState` (mantendo o `idx` do roteador); o `popstate` fecha a de cima. Fechar pelo `x`/Esc/véu devolve a entrada com `history.go(-n)` numa tarefa depois: se outra folha abre no mesmo instante (o "+" → Despesa), ela **herda** a entrada. No Chrome, um `back()` seguido de `pushState` perdia a entrada nova e o voltar seguinte saía do app.
+- **Com folha aberta o app não procura versão nova** (`haFolhaAberta` no [`pwa.ts`](../frontend/src/pwa.ts)): a versão nova recarrega a página e o formulário pela metade sumiria. Procura na próxima volta para a tela.
+- **A calculadora abre com o foco no visor**: o Enter do teclado físico calcula; num botão focado, o Enter é o clique dele.
 - **A barra de abas tem 62 + área segura (mínimo 22)**: o design fala em 84 com 22 de área segura; em iPhone com 34, ela cresce só o que o aparelho pede.
 
 ## Armadilhas
 
 - **Estrelas com `viewBox` + `slice` em tela cheia viram bolinhas** no desktop (escala ~5x). O céu é desenhado sem `viewBox`, em px, com cópias de 390 px lado a lado.
-- **Folha sobre folha** (calculadora sobre o formulário, feature 07): o Esc fica no `document` e fecharia as duas. Quando houver empilhamento, só a de cima deve ouvir.
-- **Voltar do Android com a folha aberta** não fecha a folha (o estado não está no histórico). Anotado no roadmap.
+- **A pilha de folhas vive no módulo** (`Folha.tsx`): nos testes, a devolução do histórico de uma folha desmontada no cleanup sai numa tarefa depois e pode cair no teste seguinte. O `test-setup.ts` simula `history.go` disparando o `popstate` na hora; teste que conta chamadas espera uma tarefa e limpa o mock antes.
+- **Dinheiro formatado tem espaço não separável** (`R$\u00a04.500,00`): o nome acessível não normaliza espaço, então `getByRole(..., { name })` precisa do `\u00a0` (`toHaveTextContent` normaliza).
+- **`<legend>` só dá nome ao grupo se for filha direta do `<fieldset>`** (Responsável na Nova despesa).
 - **Nome acessível come o espaço do começo de um `<span>`**: `Categorias<span> · 4</span>` vira "Categorias· 4". Ponha o espaço fora do `span` ([`Categorias.tsx`](../frontend/src/telas/ajustes/Categorias.tsx)).
 - **`<input type=radio>` escondido** (cores e ícones) precisa de `aria-label` e do foco desenhado no `label` com `:has(input:focus-visible)`.
 - **`Login` com aviso precisa de `key`**: carregando → anônimo pode acontecer num render só, e o React reaproveitaria o `Login` de antes, ignorando o aviso inicial ([`App.tsx`](../frontend/src/App.tsx)).

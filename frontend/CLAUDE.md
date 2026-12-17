@@ -2,7 +2,7 @@
 
 React + TypeScript + Vite + vite-plugin-pwa, servido do S3 atrás do CloudFront, que também encaminha `/api/*` para o backend. As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: features 03 a 06. `src/App.tsx` abre por `/api/me` (usuário, os dois usuários e o `today`) e mostra o Login (`src/telas/Login.tsx`) ou a `Casca` (`src/componentes/Casca.tsx`): rotas `/`, `/gestao`, `/graficos`, `/ajustes` (react-router, `BrowserRouter` no `main.tsx`), barra de abas, o "+" com a folha "Novo lançamento" e o mês compartilhado. Mês `AAAA-MM` em `src/mes.ts`. Componentes base em `src/componentes/` (`Avatar`, `MarcadorEstado`, `Folha`, `SeletorMes`, `BarraSuperior`, `BarraAbas`, `EstadoVazio`, `Carregando`, `Estrelas`). Ajustes: Meu perfil (`src/telas/ajustes/Perfil.tsx`, paleta em `src/perfil/`) e Categorias (`src/telas/ajustes/`, `Ladrilho`, `src/categorias/`). API em `src/api/`; service worker em `src/pwa.ts`; tokens e fontes em `src/styles/`.
+> Estado: features 03 a 07. `src/App.tsx` abre por `/api/me` (usuário, os dois usuários e o `today`) e mostra o Login (`src/telas/Login.tsx`) ou a `Casca` (`src/componentes/Casca.tsx`): rotas `/`, `/gestao`, `/graficos`, `/ajustes` (react-router, `BrowserRouter` no `main.tsx`), barra de abas, o "+" com a folha "Novo lançamento" e o mês compartilhado. Mês `AAAA-MM` em `src/mes.ts`. Componentes base em `src/componentes/` (`Avatar`, `MarcadorEstado`, `Folha`, `SeletorMes`, `BarraSuperior`, `BarraAbas`, `EstadoVazio`, `Carregando`, `Estrelas`). Home: Contas a pagar (`src/telas/home/`, `LinhaDespesa`). Nova despesa, Calculadora e Escolher categoria em `src/telas/despesa/` (lógica da calculadora em `src/calculadora.ts`; dinheiro em `src/dinheiro.ts`). Ajustes: Meu perfil (`src/telas/ajustes/Perfil.tsx`, paleta em `src/perfil/`) e Categorias (`src/telas/ajustes/`, `Ladrilho`, `src/categorias/`). API em `src/api/`; service worker em `src/pwa.ts`; tokens e fontes em `src/styles/`.
 
 ## Padrões
 
@@ -17,7 +17,7 @@ React + TypeScript + Vite + vite-plugin-pwa, servido do S3 atrás do CloudFront,
 - **Acessibilidade**: toques ≥ 44 px, `aria-label` em ícone sem texto, contraste ≥ 4,5:1, estado por forma + cor, sem animação com `prefers-reduced-motion`.
 - **Rotas**: tela nova é uma `<Route>` na `Casca`; teste com `MemoryRouter` em volta do `App` (ver `App.test.tsx`).
 - **Mês e hoje**: o mês atual sai do `today` do `/api/me` (`mesDe`); nunca `new Date()` para decidir "hoje" (ADR 0004).
-- **Folha** (`Folha.tsx`) é o único bottom sheet: modal com foco preso, Esc/véu/`x` fecham e o foco volta a quem abriu.
+- **Folha** (`Folha.tsx`) é o único bottom sheet: modal com foco preso, Esc/véu/`x` fecham e o foco volta a quem abriu. Empilha (só a de cima responde) e entra no histórico: o voltar do Android fecha a de cima (detalhe em `docs/ui.md`).
 - **Testes**: vitest + Testing Library (jsdom), `TZ=America/Sao_Paulo` fixado na config. API simulada por rota com `mockApi` (`src/test-api.ts`): rota não declarada falha o teste, então tela nova que busca dados exige a rota nos testes que a abrem (ex.: Ajustes → `GET /api/categories`). `restoreAllMocks` no `afterEach`, nunca no fim do corpo do teste (no Livraria um mock de `matchMedia` vazou assim).
 
 ## Comandos
@@ -39,5 +39,7 @@ npm run build   # produção (injeta a CSP)
 - **Ícone Lucide vindo de dado** (nome em texto): use `createElement(iconeDe(nome), ...)`; `const Icone = iconeDe(nome)` no render cai na regra `react(static-components)` do oxlint.
 - O service worker (vite-plugin-pwa) não pode capturar `/api`: `navigateFallbackDenylist` no `vite.config.ts`.
 - **"Fiz deploy e a página continua igual" (mas a aba anônima está nova) é o service worker, não o CloudFront.** O SW abre o app do precache, sem rede. O registro fica em `src/pwa.ts` (`injectRegister: false` no `vite.config.ts`): com `autoUpdate`, `skipWaiting` e `clientsClaim`, a versão nova assume e a página recarrega sozinha; e o app procura versão nova a cada volta para a tela (`visibilitychange`), porque o PWA instalado é retomado, não recarregado. Não volte para o `injectRegister: 'script'`: ele só registra, e aí era preciso recarregar duas vezes.
-- **A página pode recarregar sozinha** quando sai versão nova (logo depois de o app voltar para a tela). Hoje não há formulário longo; se um dia houver, avalie trocar para `registerType: 'prompt'` com aviso de "nova versão".
+- **A página pode recarregar sozinha** quando sai versão nova (logo depois de o app voltar para a tela). Com uma folha aberta (formulário pela metade) o app não procura versão nova (`haFolhaAberta` em `src/main.tsx`/`src/pwa.ts`); procura na volta seguinte.
+- **`history.go` é simulado no `test-setup.ts`** (dispara o `popstate` na hora): a `Folha` devolve a entrada do histórico numa tarefa depois, e a pilha mora no módulo. Teste que conta chamadas de `history.go` espera uma tarefa e limpa o mock antes.
+- **Dinheiro formatado tem espaço não separável** depois do "R$": em `getByRole(..., { name })` escreva `R$\u00a04.500,00`.
 - `npm audit` acusa vulnerabilidades moderadas no `workbox-build` (dependência de build do vite-plugin-pwa). Não vão para o bundle; o `audit fix --force` rebaixaria o plugin.

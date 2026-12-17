@@ -59,7 +59,7 @@ Pelo "+", lançar uma despesa única, fixa ou parcelada, com a calculadora no ca
 ## Contrato da API (tudo atrás de sessão)
 | Método e rota | Entrada | Saída | Erros |
 |---|---|---|---|
-| `POST /api/expenses` | `{frequency, amount, date, name, description, category_id, responsible_user_id, installments?}` | `201 {count}`: itens gravados (1, ou N parcelas) | os `400` da tabela, `400 invalid_body`, `415` fora de JSON, `401` |
+| `POST /api/expenses` | `{frequency, amount, date, name, description, category_id, responsible_user_id, installments?}` | `201 {count}`: itens gravados (1, ou N parcelas) | os `400` da tabela, `400 invalid_body`, `409 conflict` (a categoria mudou no meio), `415` fora de JSON, `401` |
 | `GET /api/bills?month=AAAA-MM` | | `200 [{kind:"expense", expense}, {kind:"withdrawal", withdrawal}]` na ordem da lista | `400 invalid_month`, `401` |
 
 - O `expense` da lista traz `id`, `name`, `description`, `date`, `frequency`, `category_id`, `amount`, `responsible_user_id`, `installment` (`{n, of}` ou ausente), `status` (`pending`/`reserved`), `overdue`, `effective_user_id` e `effective_amount`.
@@ -67,6 +67,7 @@ Pelo "+", lançar uma despesa única, fixa ou parcelada, com a calculadora no ca
 - A lista é de quem está logado. A 12 acrescenta `user` para a home da outra pessoa.
 
 ## Dados
+- A criação grava junto a **categoria com a versão lida** (sem mudar nada nela). A exclusão de categoria também trava a versão, então excluir a categoria entre a leitura e a gravação vira `409 conflict` e o lançamento nunca cai numa categoria excluída.
 - Nenhum atributo novo. Usa os codecs que já existem: `EXPENSE` (com `series_id`, `installment_n` e `installment_of` na parcelada) e `RECURRING#EXPENSE`.
 - O id novo é um texto aleatório (`crypto/rand`), gerado no `main.go` e injetado, como o `newCategoryID`. As parcelas compartilham o `series_id`.
 - Criação: `attribute_not_exists(pk)` em cada item (`Version` 0 no `Commit`).
@@ -169,6 +170,8 @@ Pelo "+", lançar uma despesa única, fixa ou parcelada, com a calculadora no ca
   - "Digite o valor.";
   - "Dê um nome para a despesa.";
   - "Escolha a categoria.";
+  - "Escolha a data." (o campo de data foi apagado; acrescentado na implementação);
+  - "Não deu para carregar as categorias." com "Tentar de novo" na folha "Escolher categoria" (o mesmo texto de Ajustes);
   - "Essa categoria foi excluída. Escolha outra." (400 `invalid_category`, a lista de categorias recarrega);
   - "Não deu para salvar. Tente de novo.";
   - título da folha "Escolher categoria";

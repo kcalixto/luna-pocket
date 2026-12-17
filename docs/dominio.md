@@ -19,6 +19,7 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 | Ações | [`actions.go:12`](../backend/internal/domain/actions.go) | `Reserve`, `Pay`, `Undo`, `DeleteExpense`, `Withdraw`, `Repay` devolvem transações novas |
 | Alcance | [`scope.go:32`](../backend/internal/domain/scope.go) | `PlanDeleteExpense`, `SplitRecurring`, `FollowingInstallments` |
 | Parcelas | [`installments.go:6`](../backend/internal/domain/installments.go) | centavos na última (D4) |
+| Despesa nova | [`newexpense.go:42`](../backend/internal/domain/newexpense.go) | `PlanExpense`: valida (valor até `MaxAmount`, nome 1–60, descrição até 200, parcelas 2–48) e monta a única, o modelo da fixa ou as N parcelas ([`newexpense.go:78`](../backend/internal/domain/newexpense.go), datas no dia de âncora) |
 | Seed do handoff | `backend/internal/seed/seed.go` | converte `docs/handoff/mock/seed.json` para este modelo |
 
 ## Por que é assim

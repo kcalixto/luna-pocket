@@ -29,7 +29,6 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no código.
 
 - **Feature 16 (offline)**: `me()` em `frontend/src/api/auth.ts` trata do mesmo jeito "sem conexão" e "sem sessão"; para abrir o último estado offline, separar os dois casos.
-- **Voltar do Android fecha a folha** (achado da revisão da 04): hoje o voltar troca de rota com a folha aberta. Exige pôr a folha no histórico (`pushState` + `popstate`); fazer junto da primeira folha com formulário (07).
-- **Folhas empilhadas** (07, calculadora sobre o formulário): o Esc da `Folha` fica no `document`; só a folha de cima deve fechar.
-- **Lançar só em categoria viva** (07, 10, 11; achado da revisão da 05): a API de criar/editar lançamento precisa recusar `category_id` inexistente ou excluído. A exclusão confere a contagem e grava só com a trava da própria categoria; um lançamento criado entre a leitura e a gravação ficaria numa categoria excluída (raro com dois usuários, mas a validação na escrita fecha o buraco).
+- **`ConditionCheck` no `Commit`** (achado da revisão da 07): lançar regrava a categoria para travar a versão, o que dá `409` num rename simultâneo à toa. Um item de só conferência não subiria a versão.
+- **Formulários de receita e saque** (10 e 11): reaproveitar `Calculadora` e `EscolherCategoria` de `frontend/src/telas/despesa/`.
 - **Trocar senha pela interface** (Ajustes): hoje só pelo `aws ssm put-parameter` (vale em até 5 min; não derruba sessões abertas).
