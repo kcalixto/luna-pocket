@@ -97,3 +97,5 @@ aws dynamodb get-item --region sa-east-1 --table-name luna-tb-main-dev \
 
 ## Perguntas em aberto
 Nenhuma. O desenho da tabela está decidido no ADR 0005.
+
+> **Depois (2026-12-16, revisão da feature 03):** o `cmd/seed`, o `LoadSeed` e o `Reset` saíram. A carga de dev virou `backend/scripts/seed-data.sh`, que grava o `scripts/seed-data.json` gerado por um teste golden do store, e os usuários vêm do `scripts/seed-users.sh`. O PITR ficou só em prd, com 7 dias. Ver [`docs/dados.md`](../dados.md).

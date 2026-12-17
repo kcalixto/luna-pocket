@@ -20,7 +20,6 @@ O Livraria usa `x-api-key` embarcada no bundle + JWT por perfil, com a API expos
 - **JWT em localStorage como no Livraria**: mais simples de portar, mas exposto a XSS e com a API fora do CloudFront.
 
 ## Emenda (2026-12-16, feature 03)
-- **Token opaco no lugar de cookie assinado**: 32 bytes aleatórios no cookie, só o sha256 na tabela. Logout e troca de senha encerram a sessão de verdade (um cookie assinado continuaria válido até vencer), e não há segredo de assinatura para guardar ou girar.
-- **Senhas**: hash argon2id no SSM (`/luna/{stage}/password-hash/{user_id}`), definido pelo dono com `cmd/user`.
-- **`execute-api` fechado**: o CloudFront manda o header `X-Luna-Origin` com um segredo do SSM (`/luna/{stage}/origin-secret`), e a Lambda recusa quem não o traz. Isso também torna confiável o `CloudFront-Viewer-Address` usado no limite de tentativas.
-
+- **Token opaco no lugar de cookie assinado**: 32 bytes aleatórios no cookie, só o sha256 na tabela. Logout encerra a sessão de verdade (um cookie assinado continuaria válido até vencer), e não há segredo de assinatura para guardar ou girar.
+- **Senhas**: em texto, como SecureString no SSM (`/luna/{stage}/password/{user_id}`), sem hash e sem limite de tentativas: ver [ADR 0006](0006-login-simples.md).
+- **`execute-api` fechado**: o CloudFront manda o header `X-Luna-Origin` com um segredo do SSM (`/luna/{stage}/origin-secret`), e a Lambda recusa quem não o traz (`docs/infra.md`, "Segredo de origem").

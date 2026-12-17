@@ -9,7 +9,7 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 | 00 | Fundação | Branch `development`; esqueleto do `backend/` (Go, Gin, adaptador Lambda, `GET /api/health`, Makefile, golangci-lint) e do `frontend/` (Vite + React + TS + PWA, tokens, fontes locais, vitest); `serverless.yml` com Lambda + S3 + CloudFront servindo o site e `/api/*`; CI no GitHub Actions; primeiro deploy dev | `03-design-system.md`, `tokens/` | feita |
 | 01 | Domínio em Go | `internal/domain` puro: porta do `dominio.mjs` com os 11 testes passando com os mesmos números (estado, atrasada, pessoa efetiva, valor efetivo, saldo, parcelas, alcance, lista limpa) | `reference/logica/`, `02-dados.md`, `07-aceite.md` (Regras) | feita |
 | 02 | Persistência | Desenho das tabelas (ADR), transações imutáveis + estorno, saldo materializado via `TransactWriteItems`, leitura de mês com ocorrências fantasma; testes com mock do cliente DynamoDB; carga do `seed.json` em dev | `docs/produto/luna.md` (Modelo técnico) | feita |
-| 03 | Login e sessão | Dois usuários fixos, senha com hash no SSM, cookie httpOnly, limite de tentativas, logout; tela de Login | `04-telas.md` (Login), D6 | em andamento |
+| 03 | Login e sessão | Dois usuários fixos, senha no SSM (ADR 0006), cookie httpOnly, logout; tela de Login | `04-telas.md` (Login), D6 | em andamento |
 | 04 | Casca do app | Abas (Home, Gestão, Gráficos, Ajustes), botão "+" global, seletor de mês, fundo de estrelas, componente de avatar, marcadores de estado, estados vazio e carregando | `03-design-system.md`, `04-telas.md` | — |
 | 05 | Categorias | CRUD em Ajustes (nome, cor, ícone Lucide), mover lançamentos, exclusão bloqueada com o caminho guiado | Ajustes, ExcluirCategoria, `05-fluxos.md` | — |
 | 06 | Perfil | Nome e cor do usuário em Ajustes (muda o avatar) | Ajustes | — |
@@ -29,4 +29,4 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no código.
 
 - **Feature 16 (offline)**: `me()` em `frontend/src/api/auth.ts` trata do mesmo jeito "sem conexão" e "sem sessão"; para abrir o último estado offline, separar os dois casos.
-- **Trocar senha pela interface** (Ajustes): hoje só pelo `cmd/user`, que já encerra as sessões abertas.
+- **Trocar senha pela interface** (Ajustes): hoje só pelo `aws ssm put-parameter` (vale em até 5 min; não derruba sessões abertas).

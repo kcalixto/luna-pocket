@@ -2,7 +2,7 @@
 
 > Regra: TDD estrito, testes e lint verdes antes de commit — ver [`CLAUDE.md`](../CLAUDE.md). Aqui: como os testes deste repo funcionam e o que já fez teste passar ou falhar pelo motivo errado.
 
-Estado atual: backend 113 funções de teste (159 casos com subtestes), frontend 15 casos.
+Estado atual: backend 97 funções de teste (137 casos com subtestes), frontend 15 casos.
 
 ## Backend — Go
 
@@ -13,6 +13,8 @@ Estado atual: backend 113 funções de teste (159 casos com subtestes), frontend
 - Ações recebem um gerador de IDs; nos testes ele é sequencial (`novo-1`, `novo-2`...), então a transação inteira pode ser comparada com `assert.Equal`.
 - Store: mock (testify/mock) da interface do cliente DynamoDB, afirmando sobre a entrada do comando (`internal/store/store_test.go`). A ida e volta do codec usa os itens que o próprio `Commit` montou como resposta do `Query`.
 - Serviço (`internal/ledger`): store **falso em memória** que aplica as mesmas condições do `Commit` (`fake_test.go`), para provar conflitos de ponta a ponta. Corrida se testa com o `gate` (barreira no `Commit`), nunca contando com a ordem das goroutines.
+- Teste golden: `TestSeedDataGolden` (`internal/store/seed_golden_test.go`) gera e confere o `scripts/seed-data.json`. Se falhar depois de mudar o codec ou o seed, regrave com `go test ./internal/store -run Golden -update` e revise o diff do JSON.
+- Auth: senhas por um `PasswordSource` falso (mapa em memória) e o SSM pela mesma estratégia de mock do DynamoDB (`internal/auth/mock_test.go`).
 - `make test` roda com `-race`.
 
 ## Frontend — vitest + Testing Library

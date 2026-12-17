@@ -9,8 +9,6 @@ Go numa única Lambda (`provided.al2023`, arm64), router Gin via `aws-lambda-go-
 ```
 backend/
   cmd/api/main.go        entrada: monta o engine Gin; Lambda quando em Lambda, HTTP local fora dela
-  cmd/seed/main.go       carrega o seed do handoff na tabela de dev (-check)
-  cmd/user/main.go       cria usuário e define a senha (hash no SSM); o dono roda
   internal/
     httpapi/             engine Gin e registro das rotas (tudo sob /api)
     seed/                converte o seed.json do handoff para o modelo do domínio
@@ -18,8 +16,9 @@ backend/
     clock/               o "hoje" em America/Sao_Paulo
     store/               DynamoDB: codec, leituras por partição, Commit (TransactWriteItems)
     ledger/              serviço: store + domínio (lista limpa do mês, ações)
-    auth/                login por senha, sessão em cookie, limite de tentativas
+    auth/                login por senha (SSM, em texto), sessão em cookie
     <modulo>/            handler.go (HTTP) + service.go (regra) + store.go (DynamoDB)
+  scripts/               cargas de uso único: seed-users.sh (dev e prd), seed-data.sh + seed-data.json (só dev)
   Makefile               test, lint, build (bootstrap arm64), run
   serverless.yml         Lambda + DynamoDB + S3/CloudFront do site
   package.json           só o serverless@3 (deploy)
@@ -52,4 +51,5 @@ npx serverless package --stage dev   # gera o template sem deploy (rode make bui
 ## Armadilhas deste pacote
 
 - **Não ligue `HandleMethodNotAllowed`** no engine: o default manda método sem rota para o `NoRoute` em JSON (`internal/httpapi/router.go`); ligado, o Gin responde 405 em texto. Rota nova entra no grupo `/api`, senão o CloudFront nunca a encaminha.
+- **`scripts/seed-data.json` é gerado** pelo `TestSeedDataGolden` (`internal/store/seed_golden_test.go`); nunca edite à mão. Regrave com `go test ./internal/store -run Golden -update`.
 - `make build` gera o zip que o `serverless.yml` empacota (`artifact`): deploy sem `make build` antes sobe o binário velho ou falha.
