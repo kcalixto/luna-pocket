@@ -119,10 +119,14 @@ func (s *Service) CreateExpense(ctx context.Context, in domain.NewExpense) (int,
 	if !slices.Contains(s.opt.Users, in.ResponsibleUserID) {
 		return 0, fmt.Errorf("nova despesa: %w", ErrInvalidResponsible)
 	}
-	if err := s.liveCategory(ctx, in.CategoryID); err != nil {
+	cat, err := s.liveCategory(ctx, in.CategoryID)
+	if err != nil {
 		return 0, fmt.Errorf("nova despesa: %w", err)
 	}
-	c := store.Change{}
+	// a categoria vai junto, com a versão lida: excluir a categoria entre a
+	// leitura e a gravação (que também trava a versão) vira conflito, e o
+	// lançamento nunca cai numa categoria excluída
+	c := store.Change{Categories: []store.CategoryWrite{{Category: cat.Value, Version: cat.Version}}}
 	for _, e := range plan.Entries {
 		c.Entries = append(c.Entries, store.EntryWrite{Kind: store.KindExpense, Entry: e})
 	}
@@ -135,18 +139,18 @@ func (s *Service) CreateExpense(ctx context.Context, in domain.NewExpense) (int,
 	return len(c.Entries) + len(c.Recurring), nil
 }
 
-// liveCategory confere que a categoria existe e não foi excluída.
-func (s *Service) liveCategory(ctx context.Context, id string) error {
+// liveCategory acha a categoria, que precisa existir e não ter sido excluída.
+func (s *Service) liveCategory(ctx context.Context, id string) (store.Versioned[domain.Category], error) {
 	cats, err := s.store.Categories(ctx)
 	if err != nil {
-		return fmt.Errorf("carregando categorias: %w", err)
+		return store.Versioned[domain.Category]{}, fmt.Errorf("carregando categorias: %w", err)
 	}
 	for _, c := range cats {
 		if c.Value.ID == id && !c.Value.Deleted {
-			return nil
+			return c, nil
 		}
 	}
-	return ErrInvalidCategory
+	return store.Versioned[domain.Category]{}, ErrInvalidCategory
 }
 
 // Reserve separa a despesa. Uma fantasma é materializada na mesma escrita

@@ -19,11 +19,16 @@ type fakeStore struct {
 	entries   map[string]store.Versioned[domain.Entry] // kind|id
 	recurring map[store.Kind][]domain.Recurring
 	cats      []domain.Category
-	wds       []domain.Withdrawal
-	txs       map[string]domain.Transaction
-	order     []string
-	balance   int64
-	commits   []store.Change
+	// catVersion: versão de cada categoria (1 se ausente)
+	catVersion map[string]int
+	// beforeCommit, se definido, roda antes de o Commit conferir as versões
+	// (simula outra escrita entre a leitura e a gravação)
+	beforeCommit func()
+	wds          []domain.Withdrawal
+	txs          map[string]domain.Transaction
+	order        []string
+	balance      int64
+	commits      []store.Change
 	// gate, se definido, segura cada Commit até todos chegarem: prova que as
 	// escritas partiram de leituras feitas antes de qualquer gravação
 	gate *sync.WaitGroup
@@ -31,11 +36,12 @@ type fakeStore struct {
 
 func newFake(d seed.Data) *fakeStore {
 	f := &fakeStore{
-		entries:   map[string]store.Versioned[domain.Entry]{},
-		recurring: map[store.Kind][]domain.Recurring{store.KindExpense: d.ExpenseRecurring, store.KindIncome: d.IncomeRecurring},
-		wds:       d.Withdrawals,
-		cats:      d.Categories,
-		txs:       map[string]domain.Transaction{},
+		entries:    map[string]store.Versioned[domain.Entry]{},
+		recurring:  map[store.Kind][]domain.Recurring{store.KindExpense: d.ExpenseRecurring, store.KindIncome: d.IncomeRecurring},
+		wds:        d.Withdrawals,
+		cats:       d.Categories,
+		catVersion: map[string]int{},
+		txs:        map[string]domain.Transaction{},
 	}
 	for _, e := range d.Expenses {
 		f.entries[string(store.KindExpense)+"|"+e.ID] = store.Versioned[domain.Entry]{Value: e, Version: 1}
@@ -68,9 +74,16 @@ func (f *fakeStore) Categories(context.Context) ([]store.Versioned[domain.Catego
 	defer f.mu.Unlock()
 	var out []store.Versioned[domain.Category]
 	for _, c := range f.cats {
-		out = append(out, store.Versioned[domain.Category]{Value: c, Version: 1})
+		out = append(out, store.Versioned[domain.Category]{Value: c, Version: f.versionOf(c.ID)})
 	}
 	return out, nil
+}
+
+func (f *fakeStore) versionOf(categoryID string) int {
+	if v, ok := f.catVersion[categoryID]; ok {
+		return v
+	}
+	return 1
 }
 
 func (f *fakeStore) Recurring(_ context.Context, k store.Kind) ([]store.Versioned[domain.Recurring], error) {
@@ -114,9 +127,17 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.beforeCommit != nil {
+		f.beforeCommit()
+	}
 	// o que o falso ainda não grava falha alto, em vez de sumir em silêncio
-	if len(c.Withdrawals) > 0 || len(c.Categories) > 0 {
-		return errors.New("fakeStore: saques e categorias ainda não implementados")
+	if len(c.Withdrawals) > 0 {
+		return errors.New("fakeStore: saques ainda não implementados")
+	}
+	for _, w := range c.Categories {
+		if w.Version == 0 || f.versionOf(w.Category.ID) != w.Version {
+			return fmt.Errorf("%w: %s", store.ErrConflict, w.Category.ID)
+		}
 	}
 	for _, w := range c.Recurring {
 		if w.Version != 0 {
@@ -151,6 +172,9 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 	}
 	for _, w := range c.Recurring {
 		f.recurring[w.Kind] = append(f.recurring[w.Kind], w.Recurring)
+	}
+	for _, w := range c.Categories {
+		f.catVersion[w.Category.ID] = w.Version + 1
 	}
 	for _, t := range c.Transactions {
 		f.txs[t.ID] = t

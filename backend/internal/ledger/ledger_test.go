@@ -249,6 +249,11 @@ func TestCreateExpenseSingle(t *testing.T) {
 	assert.Equal(t, store.KindExpense, w.Kind)
 	assert.Equal(t, 0, w.Version, "criação: attribute_not_exists")
 	assert.Equal(t, "Mercado", w.Entry.Name)
+	// a categoria vai junto com a versão lida: uma exclusão no meio conflita
+	require.Len(t, c.Categories, 1)
+	assert.Equal(t, "mercado", c.Categories[0].Category.ID)
+	assert.Equal(t, 1, c.Categories[0].Version)
+	assert.False(t, c.Categories[0].Category.Deleted)
 
 	// aparece nas contas a pagar de quem é responsável
 	bills, err := svc.Bills(context.Background(), "userB", dec)
@@ -328,4 +333,20 @@ func TestCreateExpenseRejects(t *testing.T) {
 			assert.Empty(t, f.commits, "nada é gravado")
 		})
 	}
+}
+
+func TestCreateExpenseConflictsWithCategoryDeletedMeanwhile(t *testing.T) {
+	svc, f := setup(t)
+	// a exclusão grava a categoria entre a leitura e o Commit da criação
+	f.beforeCommit = func() {
+		for i, c := range f.cats {
+			if c.ID == "mercado" {
+				f.cats[i].Deleted = true
+				f.catVersion["mercado"] = 2
+			}
+		}
+	}
+	_, err := svc.CreateExpense(context.Background(), newExpense())
+	assert.ErrorIs(t, err, store.ErrConflict)
+	assert.Empty(t, f.commits)
 }
