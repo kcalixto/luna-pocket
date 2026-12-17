@@ -41,7 +41,7 @@ Em Ajustes, criar, editar e excluir categorias (nome, cor, ícone Lucide). Exclu
 
 ## Dados
 - Partição `CATEGORY`, `sk` = id, com `name`, `color`, `icon`, `deleted?` e `version`.
-- O id novo usa o mesmo gerador de IDs do ledger.
+- O id novo é `cat_` + texto aleatório (`crypto/rand`), gerado no `cmd/api/main.go` e injetado no serviço (o gerador do ledger ainda não está ligado no main).
 - Os 10 do seed mantêm os ids do handoff (`moradia`, `contas`...).
 - Nenhuma transação nem saldo é tocado.
 
@@ -108,7 +108,8 @@ Em Ajustes, criar, editar e excluir categorias (nome, cor, ícone Lucide). Exclu
 ## Carga
 - O golden do store passa a gerar também `scripts/seed-categories.json`: as 10 categorias, saídas do mesmo codec.
 - Novo `scripts/seed-categories.sh <dev|prd>`:
-  - grava com `batch-write-item`;
+  - confere cada cor e ícone contra `internal/category/options.json` e recusa se algum estiver fora (categoria fora das listas não se edita depois);
+  - grava item a item com `put-item` e `attribute_not_exists(pk)`;
   - **recusa** se a partição `CATEGORY` já tiver itens, para não pisar em categorias editadas;
   - em dev, roda antes ou depois do `seed-data.sh`.
 - O `seed-data.json` não muda.
@@ -118,4 +119,11 @@ Em Ajustes, criar, editar e excluir categorias (nome, cor, ícone Lucide). Exclu
 - Cores: paleta fixa com as 10 cores das categorias do handoff.
 - prd começa com as 10 categorias do handoff (`scripts/seed-categories.sh prd`); o dono pode editar o JSON antes ou mudar tudo pela tela.
 - Ordem da lista: por nome (a captura segue a ordem do mock).
-- Textos não desenhados: os quatro listados em Front.
+- Textos não desenhados: os quatro listados em Front, mais os que a implementação pediu:
+  - "Não deu para mover. Tente de novo." e "Não deu para excluir. Tente de novo.";
+  - "Não deu para carregar as categorias." com o botão "Tentar de novo";
+  - "Crie outra categoria para receber os lançamentos." (quando só existe uma);
+  - "Pronto: “X” ficou vazia." (anunciado depois de mover, na etapa 2);
+  - a contagem 0 aparece como "Nenhum lançamento";
+  - confirmação simples: título "Excluir “X”?", botões Cancelar | Excluir (o padrão "Cancelar | **Ação**" do handoff).
+- Cores e ícones ganham nomes em pt-BR para o leitor de tela (Azul, Ciano... / Casa, Lâmpada...), em `frontend/src/categorias/opcoes.ts`.

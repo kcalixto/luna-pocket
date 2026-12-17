@@ -17,7 +17,10 @@ function ComPai({ inicial, depois, onExcluida }: { inicial: Categoria; depois: C
     <ExcluirCategoria
       categoria={cat}
       outras={[moradia, contas]}
-      onMudou={async () => setCat(depois)}
+      onMudou={async () => {
+        setCat(depois)
+        return true
+      }}
       onExcluida={onExcluida}
       onFechar={() => {}}
     />
@@ -50,6 +53,8 @@ describe('ExcluirCategoria', () => {
     expect(screen.queryByRole('button', { name: /^Mover/ })).not.toBeInTheDocument()
     const excluir = screen.getByRole('button', { name: 'Excluir categoria' })
     expect(excluir).toBeEnabled()
+    // o botão Mover sumiu: o foco vai para o próximo passo, não para o body
+    expect(excluir).toHaveFocus()
     await userEvent.click(excluir)
     expect(onExcluida).toHaveBeenCalledOnce()
   })
@@ -58,7 +63,7 @@ describe('ExcluirCategoria', () => {
     mockApi({ 'DELETE /api/categories/moveis': () => new Response(null, { status: 204 }) })
     const onExcluida = vi.fn<() => void>()
     const onFechar = vi.fn<() => void>()
-    render(<ExcluirCategoria categoria={{ ...moveis, count: 0 }} outras={[moradia]} onMudou={async () => {}} onExcluida={onExcluida} onFechar={onFechar} />)
+    render(<ExcluirCategoria categoria={{ ...moveis, count: 0 }} outras={[moradia]} onMudou={async () => true} onExcluida={onExcluida} onFechar={onFechar} />)
     expect(screen.getByRole('dialog', { name: 'Excluir “Móveis”?' })).toBeInTheDocument()
     expect(screen.queryByText(/Mover/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
@@ -69,21 +74,21 @@ describe('ExcluirCategoria', () => {
 
   it('1 lançamento fica no singular', () => {
     mockApi({})
-    render(<ExcluirCategoria categoria={{ ...moveis, count: 1 }} outras={[moradia]} onMudou={async () => {}} onExcluida={() => {}} onFechar={() => {}} />)
+    render(<ExcluirCategoria categoria={{ ...moveis, count: 1 }} outras={[moradia]} onMudou={async () => true} onExcluida={() => {}} onFechar={() => {}} />)
     expect(screen.getByText(/Esta categoria tem/)).toHaveTextContent('Esta categoria tem 1 lançamento.')
     expect(screen.getByRole('button', { name: 'Mover 1 lançamento para Moradia' })).toBeInTheDocument()
   })
 
   it('sem outra categoria, pede para criar uma antes', () => {
     mockApi({})
-    render(<ExcluirCategoria categoria={moveis} outras={[]} onMudou={async () => {}} onExcluida={() => {}} onFechar={() => {}} />)
+    render(<ExcluirCategoria categoria={moveis} outras={[]} onMudou={async () => true} onExcluida={() => {}} onFechar={() => {}} />)
     expect(screen.getByText('Crie outra categoria para receber os lançamentos.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Mover/ })).not.toBeInTheDocument()
   })
 
   it('conflito ao mover avisa e recarrega', async () => {
     mockApi({ 'POST /api/categories/moveis/move': () => json(409, { error: 'conflict' }) })
-    const onMudou = vi.fn<() => Promise<void>>(async () => {})
+    const onMudou = vi.fn<() => Promise<boolean>>(async () => true)
     render(<ExcluirCategoria categoria={moveis} outras={[moradia]} onMudou={onMudou} onExcluida={() => {}} onFechar={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: 'Mover 12 lançamentos para Moradia' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Alguém mexeu nesses lançamentos agora. Tente de novo.')
@@ -92,12 +97,19 @@ describe('ExcluirCategoria', () => {
 
   it('alguém lançou antes de excluir: volta a pedir para mover', async () => {
     mockApi({ 'DELETE /api/categories/moveis': () => json(409, { error: 'category_in_use', count: 2 }) })
-    const onMudou = vi.fn<() => Promise<void>>(async () => {})
+    const onMudou = vi.fn<() => Promise<boolean>>(async () => true)
     const onExcluida = vi.fn<() => void>()
     render(<ExcluirCategoria categoria={{ ...moveis, count: 0 }} outras={[moradia]} onMudou={onMudou} onExcluida={onExcluida} onFechar={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: 'Excluir' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Alguém mexeu nesses lançamentos agora. Tente de novo.')
     expect(onMudou).toHaveBeenCalledOnce()
     expect(onExcluida).not.toHaveBeenCalled()
+  })
+
+  it('moveu mas a lista não recarregou: avisa dentro da folha', async () => {
+    mockApi({ 'POST /api/categories/moveis/move': () => json(200, { moved: 12 }) })
+    render(<ExcluirCategoria categoria={moveis} outras={[moradia]} onMudou={async () => false} onExcluida={() => {}} onFechar={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Mover 12 lançamentos para Moradia' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para carregar as categorias. Tente de novo.')
   })
 })

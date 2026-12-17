@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
@@ -83,7 +84,7 @@ func golden(t *testing.T, path string, items []any) {
 	if *update {
 		require.NoError(t, os.WriteFile(path, got, 0o600))
 	}
-	want, err := os.ReadFile(path)
+	want, err := os.ReadFile(filepath.Clean(path))
 	require.NoError(t, err, "gere com: go test ./internal/store -run Golden -update")
 	assert.Equal(t, string(want), string(got), path+" desatualizado: regrave com -update")
 }

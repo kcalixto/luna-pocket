@@ -2,7 +2,7 @@
 
 React + TypeScript + Vite + vite-plugin-pwa, servido do S3 atrás do CloudFront, que também encaminha `/api/*` para o backend. As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: features 03 e 04. `src/App.tsx` abre por `/api/me` (usuário, os dois usuários e o `today`) e mostra o Login (`src/telas/Login.tsx`) ou a `Casca` (`src/componentes/Casca.tsx`): rotas `/`, `/gestao`, `/graficos`, `/ajustes` (react-router, `BrowserRouter` no `main.tsx`), barra de abas, o "+" com a folha "Novo lançamento" e o mês compartilhado. Mês `AAAA-MM` em `src/mes.ts`. Componentes base em `src/componentes/` (`Avatar`, `MarcadorEstado`, `Folha`, `SeletorMes`, `BarraSuperior`, `BarraAbas`, `EstadoVazio`, `Carregando`, `Estrelas`). API em `src/api/`; service worker em `src/pwa.ts`; tokens e fontes em `src/styles/`.
+> Estado: features 03 a 05. `src/App.tsx` abre por `/api/me` (usuário, os dois usuários e o `today`) e mostra o Login (`src/telas/Login.tsx`) ou a `Casca` (`src/componentes/Casca.tsx`): rotas `/`, `/gestao`, `/graficos`, `/ajustes` (react-router, `BrowserRouter` no `main.tsx`), barra de abas, o "+" com a folha "Novo lançamento" e o mês compartilhado. Mês `AAAA-MM` em `src/mes.ts`. Componentes base em `src/componentes/` (`Avatar`, `MarcadorEstado`, `Folha`, `SeletorMes`, `BarraSuperior`, `BarraAbas`, `EstadoVazio`, `Carregando`, `Estrelas`). Categorias em Ajustes (`src/telas/ajustes/`, `Ladrilho`, `src/categorias/`). API em `src/api/`; service worker em `src/pwa.ts`; tokens e fontes em `src/styles/`.
 
 ## Padrões
 
@@ -18,7 +18,7 @@ React + TypeScript + Vite + vite-plugin-pwa, servido do S3 atrás do CloudFront,
 - **Rotas**: tela nova é uma `<Route>` na `Casca`; teste com `MemoryRouter` em volta do `App` (ver `App.test.tsx`).
 - **Mês e hoje**: o mês atual sai do `today` do `/api/me` (`mesDe`); nunca `new Date()` para decidir "hoje" (ADR 0004).
 - **Folha** (`Folha.tsx`) é o único bottom sheet: modal com foco preso, Esc/véu/`x` fecham e o foco volta a quem abriu.
-- **Testes**: vitest + Testing Library (jsdom), `TZ=America/Sao_Paulo` fixado na config. `restoreAllMocks` no `afterEach`, nunca no fim do corpo do teste (no Livraria um mock de `matchMedia` vazou assim).
+- **Testes**: vitest + Testing Library (jsdom), `TZ=America/Sao_Paulo` fixado na config. API simulada por rota com `mockApi` (`src/test-api.ts`): rota não declarada falha o teste, então tela nova que busca dados exige a rota nos testes que a abrem (ex.: Ajustes → `GET /api/categories`). `restoreAllMocks` no `afterEach`, nunca no fim do corpo do teste (no Livraria um mock de `matchMedia` vazou assim).
 
 ## Comandos
 
@@ -35,6 +35,8 @@ npm run build   # produção (injeta a CSP)
 - `animal-avatar-generator` (v1.2.0) publica ESM com imports sem extensão: funciona com o Vite, falha no Node ESM puro. No vitest ele está em `test.server.deps.inline` (`vite.config.ts`); sem isso, `Cannot find module .../dist/utils/array`. Gere o avatar só no cliente. Ele devolve uma **string SVG**: use como `<img src="data:image/svg+xml,...">` (a CSP permite `data:` em imagem), nunca `dangerouslySetInnerHTML`.
 - **O lint (oxlint) pede tag semântica**: `<dialog>` em vez de `role="dialog"`, `<output>` em vez de `role="status"`. A `Folha` usa `<dialog open>` com foco controlado à mão (o `showModal` do jsdom não serve para os testes).
 - **`Navigate` redireciona num efeito**: no teste, espere a URL com `waitFor` antes de afirmar a aba ativa.
+- **O front importa `backend/internal/category/options.json`** (cores e ícones aceitos): funciona porque o build roda no monorepo inteiro. Se um dia o front for construído sozinho, copie o JSON no build.
+- **Ícone Lucide vindo de dado** (nome em texto): use `createElement(iconeDe(nome), ...)`; `const Icone = iconeDe(nome)` no render cai na regra `react(static-components)` do oxlint.
 - O service worker (vite-plugin-pwa) não pode capturar `/api`: `navigateFallbackDenylist` no `vite.config.ts`.
 - **"Fiz deploy e a página continua igual" (mas a aba anônima está nova) é o service worker, não o CloudFront.** O SW abre o app do precache, sem rede. O registro fica em `src/pwa.ts` (`injectRegister: false` no `vite.config.ts`): com `autoUpdate`, `skipWaiting` e `clientsClaim`, a versão nova assume e a página recarrega sozinha; e o app procura versão nova a cada volta para a tela (`visibilitychange`), porque o PWA instalado é retomado, não recarregado. Não volte para o `injectRegister: 'script'`: ele só registra, e aí era preciso recarregar duas vezes.
 - **A página pode recarregar sozinha** quando sai versão nova (logo depois de o app voltar para a tela). Hoje não há formulário longo; se um dia houver, avalie trocar para `registerType: 'prompt'` com aviso de "nova versão".

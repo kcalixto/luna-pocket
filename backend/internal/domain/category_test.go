@@ -28,7 +28,7 @@ func TestMoveCategoryOracle(t *testing.T) {
 
 	moved, err := refs.Move("moveis", "moradia")
 	require.NoError(t, err)
-	after := refs.Apply(moved)
+	after := apply(refs, moved)
 	assert.True(t, after.CanDelete("moveis"))
 	assert.Equal(t, moradia+moveis, after.Usage("moradia"))
 }
@@ -73,4 +73,42 @@ func TestMoveCategoryTakesDeletedTooAndReturnsOnlyChanged(t *testing.T) {
 	assert.Empty(t, moved.Withdrawals)
 	assert.Equal(t, 3, moved.Len())
 	assert.Equal(t, "c", refs.Entries[0].CategoryID, "não mexe no original")
+}
+
+// apply troca, pelo ID, os itens movidos (o que o store faria ao gravar).
+func apply(r, changed domain.CategoryRefs) domain.CategoryRefs {
+	out := domain.CategoryRefs{Recurring: r.Recurring, Withdrawals: r.Withdrawals}
+	byID := map[string]domain.Entry{}
+	for _, e := range changed.Entries {
+		byID[e.ID] = e
+	}
+	for _, e := range r.Entries {
+		if c, ok := byID[e.ID]; ok {
+			e = c
+		}
+		out.Entries = append(out.Entries, e)
+	}
+	recByID := map[string]domain.Recurring{}
+	for _, m := range changed.Recurring {
+		recByID[m.ID] = m
+	}
+	out.Recurring = nil
+	for _, m := range r.Recurring {
+		if c, ok := recByID[m.ID]; ok {
+			m = c
+		}
+		out.Recurring = append(out.Recurring, m)
+	}
+	wByID := map[string]domain.Withdrawal{}
+	for _, w := range changed.Withdrawals {
+		wByID[w.ID] = w
+	}
+	out.Withdrawals = nil
+	for _, w := range r.Withdrawals {
+		if c, ok := wByID[w.ID]; ok {
+			w = c
+		}
+		out.Withdrawals = append(out.Withdrawals, w)
+	}
+	return out
 }

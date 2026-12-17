@@ -1,5 +1,5 @@
 import { ChevronRight, Plus } from 'lucide-react'
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { type Categoria, listarCategorias } from '../../api/categorias'
 import { contagem } from '../../categorias/contagem'
 import Ladrilho from '../../componentes/Ladrilho'
@@ -9,6 +9,7 @@ import FormCategoria from './FormCategoria'
 type Aberta = { tipo: 'nova' } | { tipo: 'editar'; id: string } | { tipo: 'excluir'; id: string } | null
 
 const porNome = new Intl.Collator('pt-BR', { sensitivity: 'base' })
+const ordenar = (l: Categoria[]) => [...l].sort((a, b) => porNome.compare(a.name, b.name))
 
 // Seção "Categorias · N" de Ajustes: lista, nova, edição e exclusão guiada.
 export default function Categorias() {
@@ -16,18 +17,21 @@ export default function Categorias() {
   const [falhou, setFalhou] = useState(false)
   const [aberta, setAberta] = useState<Aberta>(null)
   const tituloId = useId()
+  const novaRef = useRef<HTMLButtonElement>(null)
 
+  // true se recarregou (a folha de excluir depende da contagem nova)
   const carregar = useCallback(async () => {
     const l = await listarCategorias()
-    if (l) setLista([...l].sort((a, b) => porNome.compare(a.name, b.name)))
+    if (l) setLista(ordenar(l))
     setFalhou(l === null)
+    return l !== null
   }, [])
 
   useEffect(() => {
     let viva = true
     listarCategorias().then((l) => {
       if (!viva) return
-      if (l) setLista([...l].sort((a, b) => porNome.compare(a.name, b.name)))
+      if (l) setLista(ordenar(l))
       setFalhou(l === null)
     })
     return () => {
@@ -40,6 +44,11 @@ export default function Categorias() {
   async function salvo() {
     setAberta(null)
     await carregar()
+  }
+  // a linha que abriu a folha sumiu: o foco volta para "Nova", não para o body
+  async function excluida() {
+    await salvo()
+    novaRef.current?.focus()
   }
 
   return (
@@ -54,7 +63,7 @@ export default function Categorias() {
             </>
           )}
         </h2>
-        <button type="button" className="botao-nova" aria-label="Nova categoria" onClick={() => setAberta({ tipo: 'nova' })}>
+        <button ref={novaRef} type="button" className="botao-nova" aria-label="Nova categoria" onClick={() => setAberta({ tipo: 'nova' })}>
           <Plus size={18} aria-hidden="true" />
           Nova
         </button>
@@ -63,7 +72,7 @@ export default function Categorias() {
       {falhou && (
         <div className="aviso-erro" role="alert">
           <p>Não deu para carregar as categorias.</p>
-          <button type="button" className="botao-contorno" onClick={carregar}>
+          <button type="button" className="botao-contorno" onClick={() => void carregar()}>
             Tentar de novo
           </button>
         </div>
@@ -100,7 +109,7 @@ export default function Categorias() {
           categoria={atual}
           outras={(lista ?? []).filter((c) => c.id !== atual.id)}
           onMudou={carregar}
-          onExcluida={salvo}
+          onExcluida={excluida}
           onFechar={fechar}
         />
       )}

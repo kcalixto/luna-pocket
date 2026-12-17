@@ -1,5 +1,5 @@
 import { FolderInput, Lock } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { type Categoria, excluirCategoria, moverCategoria } from '../../api/categorias'
 import { lancamentos } from '../../categorias/contagem'
 import Folha from '../../componentes/Folha'
@@ -8,7 +8,7 @@ import Ladrilho from '../../componentes/Ladrilho'
 type Props = {
   categoria: Categoria // a contagem vem do pai, que recarrega depois de mover
   outras: Categoria[]
-  onMudou: () => Promise<void> // recarrega a lista
+  onMudou: () => Promise<boolean> // recarrega a lista; false se não conseguiu
   onExcluida: () => void
   onFechar: () => void
 }
@@ -25,6 +25,26 @@ export default function ExcluirCategoria({ categoria, outras, onMudou, onExcluid
   const [erro, setErro] = useState('')
   const n = categoria.count
   const alvo = outras.find((o) => o.id === destino) ?? outras[0]
+  const vazia = n === 0
+  const moverRef = useRef<HTMLButtonElement>(null)
+  const excluirRef = useRef<HTMLButtonElement>(null)
+  const etapa = !emEtapas ? 0 : vazia ? 2 : 1
+  const etapaVista = useRef(etapa)
+  const focoPendente = useRef(false)
+
+  // ao trocar de etapa, o botão que tinha o foco some: leva o foco para a
+  // ação seguinte assim que ela estiver habilitada (na abertura, quem foca é
+  // a Folha)
+  useEffect(() => {
+    if (etapaVista.current !== etapa) {
+      etapaVista.current = etapa
+      focoPendente.current = true
+    }
+    if (focoPendente.current && !ocupado) {
+      focoPendente.current = false
+      ;(etapa === 2 ? excluirRef : moverRef).current?.focus()
+    }
+  }, [etapa, ocupado])
 
   async function mover() {
     if (ocupado || !alvo) return
@@ -32,7 +52,8 @@ export default function ExcluirCategoria({ categoria, outras, onMudou, onExcluid
     setErro('')
     const r = await moverCategoria(categoria.id, alvo.id)
     if (!r.ok) setErro(r.erro === 'conflict' ? MEXERAM : 'Não deu para mover. Tente de novo.')
-    await onMudou()
+    // moveu, mas sem a lista nova a etapa 2 não libera: repetir é seguro
+    if (!(await onMudou()) && r.ok) setErro('Não deu para carregar as categorias. Tente de novo.')
     setOcupado(false)
   }
 
@@ -77,7 +98,6 @@ export default function ExcluirCategoria({ categoria, outras, onMudou, onExcluid
     )
   }
 
-  const vazia = n === 0
   return (
     <Folha titulo={`Excluir “${categoria.name}”`} onFechar={onFechar}>
       {!vazia && (
@@ -117,7 +137,7 @@ export default function ExcluirCategoria({ categoria, outras, onMudou, onExcluid
               ))}
             </div>
           </fieldset>
-          <button type="button" className="botao-primario" onClick={mover} disabled={ocupado}>
+          <button ref={moverRef} type="button" className="botao-primario" onClick={mover} disabled={ocupado}>
             Mover {lancamentos(n)} para {alvo.name}
           </button>
         </>
@@ -127,7 +147,7 @@ export default function ExcluirCategoria({ categoria, outras, onMudou, onExcluid
       {mensagemErro}
 
       {vazia ? (
-        <button type="button" className="botao-perigo-cheio" onClick={excluir} disabled={ocupado}>
+        <button ref={excluirRef} type="button" className="botao-perigo-cheio" onClick={excluir} disabled={ocupado}>
           Excluir categoria
         </button>
       ) : (

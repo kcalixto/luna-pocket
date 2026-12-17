@@ -65,5 +65,7 @@ describe('FormCategoria', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(texto)
     expect(onSalvo).not.toHaveBeenCalled()
+    // só erro do nome marca o campo como inválido
+    expect(screen.getByLabelText('Nome')).toHaveAttribute('aria-invalid', String(error !== 'internal'))
   })
 })

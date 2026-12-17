@@ -104,7 +104,7 @@ func TestHandlerDeleteFlow(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &inUse))
 	assert.Equal(t, "category_in_use", inUse.Error)
-	assert.Positive(t, inUse.Count)
+	assert.Equal(t, 2, inUse.Count)
 
 	w = do(r, http.MethodPost, "/api/categories/moveis/move", `{"to":"moradia"}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

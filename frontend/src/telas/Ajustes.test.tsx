@@ -77,11 +77,14 @@ describe('Ajustes: categorias', () => {
     expect(within(folha).getByRole('button', { name: 'Excluir categoria' })).toBeDisabled()
     await userEvent.click(within(folha).getByRole('button', { name: 'Mover 12 lançamentos para Moradia' }))
     await waitFor(() => expect(within(folha).getByRole('button', { name: 'Excluir categoria' })).toBeEnabled())
+    await waitFor(() => expect(within(folha).getByRole('button', { name: 'Excluir categoria' })).toHaveFocus())
     await userEvent.click(within(folha).getByRole('button', { name: 'Excluir categoria' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await within(secao()).findByRole('button', { name: 'Moradia, 36 lançamentos' })).toBeInTheDocument()
     expect(within(secao()).queryByRole('button', { name: /Móveis/ })).not.toBeInTheDocument()
+    // a linha que abriu a folha sumiu: o foco volta para "Nova", não para o body
+    await waitFor(() => expect(within(secao()).getByRole('button', { name: 'Nova categoria' })).toHaveFocus())
   })
 
   it('vazia: Excluir pede só a confirmação simples', async () => {

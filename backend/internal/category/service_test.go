@@ -57,7 +57,8 @@ func TestListCountsAndHidesDeleted(t *testing.T) {
 		assert.NotEqual(t, d.Categories[0].ID, v.ID)
 		assert.Equal(t, refs.Usage(v.ID), v.Count, v.ID)
 	}
-	assert.Positive(t, countOf(t, got, "moveis"))
+	// fixado pelo seed.json: sofá (parcela 3/10) e sofa-4
+	assert.Equal(t, 2, countOf(t, got, "moveis"))
 }
 
 func TestCreateValidates(t *testing.T) {

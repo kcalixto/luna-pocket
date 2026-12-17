@@ -201,8 +201,8 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if n := refs.all().Usage(id); n > 0 {
-		return &InUseError{Count: n}
+	if all := refs.all(); !all.CanDelete(id) {
+		return &InUseError{Count: all.Usage(id)}
 	}
 	c := cur.Value
 	c.Deleted = true

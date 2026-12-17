@@ -21,6 +21,7 @@ export default function FormCategoria({ categoria, onSalvo, onExcluir, onFechar 
   const [cor, setCor] = useState(categoria?.color ?? CORES[0] ?? '')
   const [icone, setIcone] = useState(categoria?.icon ?? ICONES[0]?.nome ?? '')
   const [erro, setErro] = useState('')
+  const [nomeInvalido, setNomeInvalido] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const nomeId = useId()
   const erroId = useId()
@@ -30,10 +31,12 @@ export default function FormCategoria({ categoria, onSalvo, onExcluir, onFechar 
     if (salvando) return
     if (nome.trim() === '') {
       setErro(SEM_NOME)
+      setNomeInvalido(true)
       return
     }
     setSalvando(true)
     setErro('')
+    setNomeInvalido(false)
     const dados = { name: nome.trim(), color: cor, icon: icone }
     const r = categoria ? await editarCategoria(categoria.id, dados) : await criarCategoria(dados)
     setSalvando(false)
@@ -41,6 +44,7 @@ export default function FormCategoria({ categoria, onSalvo, onExcluir, onFechar 
       onSalvo()
       return
     }
+    setNomeInvalido(r.erro === 'name_taken' || r.erro === 'invalid_name')
     if (r.erro === 'name_taken') setErro('Já existe uma categoria com esse nome.')
     else if (r.erro === 'invalid_name') setErro(SEM_NOME)
     else setErro('Não deu para salvar. Tente de novo.')
@@ -64,7 +68,7 @@ export default function FormCategoria({ categoria, onSalvo, onExcluir, onFechar 
             value={nome}
             maxLength={40}
             autoComplete="off"
-            aria-invalid={erro !== ''}
+            aria-invalid={nomeInvalido}
             aria-describedby={erro ? erroId : undefined}
             onChange={(e) => setNome(e.target.value)}
           />

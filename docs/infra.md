@@ -76,7 +76,8 @@ Scripts de uso único em [`backend/scripts/`](../backend/scripts) (`aws` + `jq`)
    ```
    Para a senha não ficar no histórico do shell, leia sem eco antes: `read -rs senha` e use `--value "$senha"` (depois `unset senha`).
    A Lambda guarda as senhas em memória por 5 minutos: uma troca vale em até 5 minutos, sem deploy. Senha que bate com os dois usuários é recusada como errada.
-3. **Dados de exemplo, só dev** (`seed-data.sh dev`): grava o `seed-data.json` (33 itens, saldo 83740). O JSON é gerado pelo teste golden do store; ver [`dados.md`](dados.md).
+3. **Categorias** (`seed-categories.sh <stage>`): as 10 do handoff, do `seed-categories.json` (gerado pelo golden do store). Para começar prd com outras, edite o JSON antes; depois, tudo muda em Ajustes. Recusa se o stage já tiver alguma categoria.
+4. **Dados de exemplo, só dev** (`seed-data.sh dev`): grava o `seed-data.json` (33 itens, saldo 83740). O JSON é gerado pelo teste golden do store; ver [`dados.md`](dados.md).
 
 ## Armadilhas
 

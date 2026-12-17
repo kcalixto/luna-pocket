@@ -70,29 +70,3 @@ func (r CategoryRefs) Move(from, to string) (CategoryRefs, error) {
 	}
 	return out, nil
 }
-
-// Apply devolve as referências com os itens de `changed` trocados pelo ID.
-func (r CategoryRefs) Apply(changed CategoryRefs) CategoryRefs {
-	out := CategoryRefs{
-		Entries:     replaceByID(r.Entries, changed.Entries, func(e Entry) string { return e.ID }),
-		Recurring:   replaceByID(r.Recurring, changed.Recurring, func(m Recurring) string { return m.ID }),
-		Withdrawals: replaceByID(r.Withdrawals, changed.Withdrawals, func(w Withdrawal) string { return w.ID }),
-	}
-	return out
-}
-
-func replaceByID[T any](base, changed []T, id func(T) string) []T {
-	byID := make(map[string]T, len(changed))
-	for _, c := range changed {
-		byID[id(c)] = c
-	}
-	out := make([]T, len(base))
-	for i, b := range base {
-		if c, ok := byID[id(b)]; ok {
-			out[i] = c
-		} else {
-			out[i] = b
-		}
-	}
-	return out
-}
