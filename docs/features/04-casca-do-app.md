@@ -1,6 +1,6 @@
 # 04 · Casca do app
 
-> Status: em andamento (aprovada pelo dono em 2026-12-16, com o plano) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita (2026-12-17) · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Depois do login, o app tem a estrutura onde as próximas features entram: as quatro abas com URL própria, o botão "+" com a folha "Novo lançamento", o seletor de mês compartilhado, a barra superior, as estrelas em todas as telas e os componentes base (avatar, marcador de estado, folha, estado vazio e carregando).
@@ -72,17 +72,17 @@ Decisões do dono: abas com **URLs reais** (react-router); o toque no nome do m�
 | `GET /api/me` | `200 {user, users, today}`; `today` = `"2026-12-16"` (dia civil em São Paulo) |
 
 ## Critérios de aceite
-- [ ] `/api/me` devolve `today` a partir do relógio injetado (teste com 16/12/2026 às 23h30 em São Paulo, que já é 17/12 em UTC).
-- [ ] Logado, `/` mostra a Home com "Dezembro 2026" quando `today` é `2026-12-16`.
-- [ ] As setas trocam para Novembro 2026 e Janeiro 2027, cruzando o ano; o toque no nome volta para Dezembro 2026.
-- [ ] O mês escolhido continua o mesmo ao trocar de aba.
-- [ ] Cada aba muda a URL. Abrir `/gestao` direto mostra a Gestão com `aria-current` na aba certa; rota desconhecida vai para `/`.
-- [ ] O "+" abre "Novo lançamento" com as 3 opções. Esc, o véu e o `x` fecham a folha, e o foco volta ao "+".
-- [ ] Sair em Ajustes volta ao Login; se falhar, mostra o erro.
-- [ ] `Avatar` gera `<img>` com `data:image/svg+xml` e a cor no SVG; a versão do pacote está fixada sem `^`.
-- [ ] `MarcadorEstado` desenha uma forma distinta por estado, laranja quando em atraso, sempre com texto acessível.
-- [ ] Gestão mostra os dois avatares na barra superior.
-- [ ] Testes, check, lint e build verdes; o backend com `make test lint` verde.
+- [x] `/api/me` devolve `today` a partir do relógio injetado (teste com 16/12/2026 às 23h30 em São Paulo, que já é 17/12 em UTC).
+- [x] Logado, `/` mostra a Home com "Dezembro 2026" quando `today` é `2026-12-16`.
+- [x] As setas trocam para Novembro 2026 e Janeiro 2027, cruzando o ano; o toque no nome volta para Dezembro 2026.
+- [x] O mês escolhido continua o mesmo ao trocar de aba.
+- [x] Cada aba muda a URL. Abrir `/gestao` direto mostra a Gestão com `aria-current` na aba certa; rota desconhecida vai para `/`.
+- [x] O "+" abre "Novo lançamento" com as 3 opções. Esc, o véu e o `x` fecham a folha, e o foco volta ao "+".
+- [x] Sair em Ajustes volta ao Login; se falhar, mostra o erro.
+- [x] `Avatar` gera `<img>` com `data:image/svg+xml` e a cor no SVG; a versão do pacote está fixada sem `^`.
+- [x] `MarcadorEstado` desenha uma forma distinta por estado, laranja quando em atraso, sempre com texto acessível.
+- [x] Gestão mostra os dois avatares na barra superior.
+- [x] Testes, check, lint e build verdes; o backend com `make test lint` verde.
 
 ## Plano de testes (TDD, nesta ordem)
 1. Go `internal/auth/handler_test.go`: `Me` com `today` (relógio fixo no `Options.Now`, fuso de São Paulo).
@@ -99,6 +99,10 @@ Decisões do dono: abas com **URLs reais** (react-router); o toque no nome do m�
   - o mês e a volta ao mês atual;
   - o avatar na Gestão e Sair em Ajustes;
   - a versão nova chegando sozinha (a correção do PWA). Desta última vez ainda pode ser preciso recarregar duas vezes.
+
+**Resultado (2026-12-17, CI `434ace5` verde):** `/`, `/gestao`, `/graficos`, `/ajustes` e rota desconhecida devolvem o `index.html` (200); `/api/me` sem cookie 401; o bundle novo e o `sw.js` com `skipWaiting`/`clientsClaim` estão no ar. A conferência no celular ficou com o dono, que seguiu para a 05. A conferência visual local não rodou (sem navegador disponível na máquina do agente).
+
+**Revisão (`code-reviewer`)**: corrigidos o mês velho ao retomar o PWA, o aviso quando o `/api/me` falha logo depois do login, a entrada na Home depois de sair, o foco preso da folha com `#root` inerte, a regra de atraso no `MarcadorEstado`, a altura da barra de abas, as estrelas no desktop e o seletor de mês como grupo. Ficaram no roadmap: o voltar do Android fechar a folha e as folhas empilhadas.
 
 ## Perguntas em aberto (seguindo a recomendação)
 - Textos do estado vazio (tela não desenhada): "Nada lançado em {mês}." / "Toque no + para lançar."
