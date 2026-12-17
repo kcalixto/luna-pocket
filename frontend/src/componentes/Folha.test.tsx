@@ -46,6 +46,34 @@ describe('Folha', () => {
     expect(onFechar).toHaveBeenCalledTimes(2)
   })
 
+  it('centro empilhado: o voltar fecha só o diálogo', async () => {
+    // o diálogo abre depois do Detalhe, como no app (montadas no mesmo
+    // render, o efeito da filha rodaria antes e inverteria a pilha)
+    function Pilha() {
+      const [dialogo, setDialogo] = useState(false)
+      return (
+        <Folha titulo="Gás" onFechar={() => {}}>
+          <button type="button" onClick={() => setDialogo(true)}>
+            Excluir
+          </button>
+          {dialogo && (
+            <Folha titulo="Excluir “Gás”?" centro onFechar={() => setDialogo(false)}>
+              <button type="button">Cancelar</button>
+            </Folha>
+          )}
+        </Folha>
+      )
+    }
+    const user = userEvent.setup()
+    render(<Pilha />)
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Excluir “Gás”?' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Gás' })).toBeInTheDocument()
+  })
+
   it('acoes (Detalhe.png): os botões do cabeçalho tomam o lugar do x', () => {
     render(
       <Folha titulo="Gás" acoes={<button type="button">Editar</button>} onFechar={() => {}}>

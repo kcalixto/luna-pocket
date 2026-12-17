@@ -130,10 +130,11 @@ export type Alcance = 'only_this' | 'this_and_following'
 // O que o formulário "Editar despesa" manda. Na parcelada, amount é a parcela.
 export type EdicaoDespesa = Omit<NovaDespesa, 'frequency' | 'installments'>
 
-export type ErroEdicao = 'invalid_amount' | 'invalid_name' | 'invalid_category' | 'invalid_date' | 'not_found' | 'conflito' | 'falha'
+// date_outside_month: na fixa, "esta e as próximas" muda o dia, não o mês
+export type ErroEdicao = 'invalid_amount' | 'invalid_name' | 'invalid_category' | 'invalid_date' | 'date_outside_month' | 'not_found' | 'conflito' | 'falha'
 export type ResultadoEdicao = { ok: true; despesa: DespesaConta } | { ok: false; erro: ErroEdicao }
 
-const CAMPOS: readonly string[] = ['invalid_amount', 'invalid_name', 'invalid_category', 'invalid_date']
+const CAMPOS: readonly string[] = ['invalid_amount', 'invalid_name', 'invalid_category', 'invalid_date', 'date_outside_month']
 
 // Devolve a despesa editada (com o ID novo, se era fantasma).
 export async function editarDespesa(id: string, alcance: Alcance | undefined, dados: EdicaoDespesa): Promise<ResultadoEdicao> {

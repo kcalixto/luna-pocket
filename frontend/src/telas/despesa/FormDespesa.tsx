@@ -41,6 +41,7 @@ const SEM_NOME = 'Dê um nome para a despesa.'
 const SEM_CATEGORIA = 'Escolha a categoria.'
 const SEM_DATA = 'Escolha a data.'
 const CATEGORIA_EXCLUIDA = 'Essa categoria foi excluída. Escolha outra.'
+const OUTRO_MES = 'Para mudar esta e as próximas, escolha um dia do mesmo mês.'
 const FALHA = 'Não deu para salvar. Tente de novo.'
 
 type Erros = { valor?: string; nome?: string; categoria?: string; data?: string; geral?: string }
@@ -166,6 +167,9 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
         break
       case 'invalid_date':
         setErros({ data: SEM_DATA })
+        break
+      case 'date_outside_month':
+        setErros({ data: OUTRO_MES })
         break
       case 'invalid_category':
         setCategoria(null)

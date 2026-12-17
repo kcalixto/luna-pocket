@@ -131,6 +131,7 @@ describe('editarDespesa', () => {
       [json(400, { error: 'invalid_amount' }), 'invalid_amount'],
       [json(400, { error: 'invalid_name' }), 'invalid_name'],
       [json(400, { error: 'invalid_date' }), 'invalid_date'],
+      [json(400, { error: 'date_outside_month' }), 'date_outside_month'],
       [json(409, { error: 'conflict' }), 'conflito'],
       [json(404, { error: 'not_found' }), 'not_found'],
       [json(400, { error: 'invalid_scope' }), 'falha'],

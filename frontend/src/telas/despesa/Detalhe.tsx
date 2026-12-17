@@ -209,7 +209,7 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onExcl
         <FormDespesa
           eu={eu}
           users={users}
-          today={d.date}
+          today={d.date} // só o valor inicial da data, que a despesa já dá
           despesa={d}
           onSalvo={(nova, c) => {
             if (c) setCat(c)

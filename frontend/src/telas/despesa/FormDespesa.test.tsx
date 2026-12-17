@@ -317,6 +317,16 @@ describe('FormDespesa em modo edição', () => {
     expect(onSalvo).not.toHaveBeenCalled()
   })
 
+  it('esta e as próximas com a data em outro mês: o formulário pede um dia do mesmo mês', async () => {
+    const { user, onSalvo } = editar(STREAMING, { 'PUT /api/expenses': () => json(400, { error: 'date_outside_month' }) })
+    await within(edicao()).findByRole('button', { name: /Categoria.*Lazer/ })
+    await user.click(within(edicao()).getByRole('button', { name: 'Salvar alterações' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Salvar alterações?' })).getByRole('button', { name: 'Salvar' }))
+    expect(await within(edicao()).findByText('Para mudar esta e as próximas, escolha um dia do mesmo mês.')).toBeInTheDocument()
+    expect(within(edicao()).getByLabelText('Data')).toHaveAttribute('aria-invalid', 'true')
+    expect(onSalvo).not.toHaveBeenCalled()
+  })
+
   it('409: avisa no formulário e pede a recarga de trás', async () => {
     const { user, onDesatualizada } = editar(LUZ, { 'PUT /api/expenses': () => json(409, { error: 'conflict' }) })
     await within(edicao()).findByRole('button', { name: /Categoria.*Moradia/ })
