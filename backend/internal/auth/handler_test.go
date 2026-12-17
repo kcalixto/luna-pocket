@@ -26,6 +26,7 @@ func engine(h *auth.Handler) *gin.Engine {
 	api.POST("/login", h.Login)
 	private := api.Group("", h.RequireSession)
 	private.GET("/me", h.Me)
+	private.PUT("/me", h.UpdateProfile)
 	private.POST("/logout", h.Logout)
 	return r
 }
@@ -154,4 +155,41 @@ func TestMeTodayIsSaoPauloCivilDay(t *testing.T) {
 	w = do(r, http.MethodGet, "/api/me", "", map[string]string{"Cookie": cookie})
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	assert.Equal(t, "2026-12-17", body.Today)
+}
+
+func TestUpdateProfileRoute(t *testing.T) {
+	f := newFixture(t)
+	r := engine(auth.NewHandler(f.svc))
+	cookie := map[string]string{"Cookie": strings.Split(login(t, r, "senha-da-a", nil).Header().Get("Set-Cookie"), ";")[0], "Content-Type": "application/json"}
+
+	tests := []struct {
+		name     string
+		headers  map[string]string
+		body     string
+		wantCode int
+		wantBody string
+	}{
+		{"grava e devolve", cookie, `{"name":" Lua ","color":"#5FD4C4"}`, http.StatusOK, `{"user":{"id":"userA","name":"Lua","color":"#5FD4C4"}}`},
+		{"nome vazio", cookie, `{"name":"","color":"#5FD4C4"}`, http.StatusBadRequest, `{"error":"invalid_name"}`},
+		{"cor fora", cookie, `{"name":"Lua","color":"#000000"}`, http.StatusBadRequest, `{"error":"invalid_color"}`},
+		{"nome da outra pessoa", cookie, `{"name":"USERB","color":"#5FD4C4"}`, http.StatusConflict, `{"error":"name_taken"}`},
+		{"corpo inválido", cookie, `{"name":`, http.StatusBadRequest, `{"error":"invalid_body"}`},
+		{"corpo grande demais", cookie, `{"name":"` + strings.Repeat("a", 5000) + `","color":"#5FD4C4"}`, http.StatusBadRequest, `{"error":"invalid_body"}`},
+		{"sem JSON", map[string]string{"Cookie": cookie["Cookie"], "Content-Type": "text/plain"}, `{"name":"Lua","color":"#5FD4C4"}`, http.StatusUnsupportedMediaType, `{"error":"unsupported_media_type"}`},
+		{"sem sessão", jsonCT, `{"name":"Lua","color":"#5FD4C4"}`, http.StatusUnauthorized, `{"error":"unauthorized"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := do(r, http.MethodPut, "/api/me", tt.body, tt.headers)
+			assert.Equal(t, tt.wantCode, w.Code)
+			assert.JSONEq(t, tt.wantBody, w.Body.String())
+		})
+	}
+
+	// o /api/me seguinte já traz o perfil novo, no usuário e na lista
+	w := do(r, http.MethodGet, "/api/me", "", cookie)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"user":{"id":"userA","name":"Lua","color":"#5FD4C4"},
+		"users":[{"id":"userA","name":"Lua","color":"#5FD4C4"},{"id":"userB","name":"UserB","color":"#F28DB2"}],
+		"today":"2026-12-16"}`, w.Body.String())
 }

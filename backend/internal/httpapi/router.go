@@ -14,6 +14,7 @@ type Auth interface {
 	Login(c *gin.Context)
 	Logout(c *gin.Context)
 	Me(c *gin.Context)
+	UpdateProfile(c *gin.Context)
 	RequireSession(c *gin.Context)
 }
 
@@ -70,6 +71,7 @@ func NewRouter(cfg Config) *gin.Engine {
 	api.POST("/login", cfg.Auth.Login)
 	private := api.Group("", cfg.Auth.RequireSession)
 	private.GET("/me", cfg.Auth.Me)
+	private.PUT("/me", cfg.Auth.UpdateProfile)
 	private.POST("/logout", cfg.Auth.Logout)
 	if cat := cfg.Categories; cat != nil {
 		private.GET("/categories", cat.List)

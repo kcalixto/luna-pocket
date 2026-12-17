@@ -11,11 +11,11 @@ import (
 )
 
 const (
-	cookieName   = "luna_session"
-	cookiePath   = "/api"
-	ctxUser      = "auth.user"
-	ctxToken     = "auth.token"
-	maxLoginBody = 1 << 12 // 4 KiB
+	cookieName = "luna_session"
+	cookiePath = "/api"
+	ctxUser    = "auth.user"
+	ctxToken   = "auth.token"
+	maxBody    = 1 << 12 // 4 KiB (login e perfil)
 )
 
 // Handler expõe o login, a sessão e o middleware para o Gin.
@@ -39,7 +39,7 @@ func (h *Handler) Login(c *gin.Context) {
 		c.JSON(http.StatusUnsupportedMediaType, gin.H{"error": "unsupported_media_type"})
 		return
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxLoginBody)
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
 	var body struct {
 		Password string `json:"password"`
 	}
@@ -75,6 +75,38 @@ func (h *Handler) Me(c *gin.Context) {
 		list = append(list, toJSON(u))
 	}
 	c.JSON(http.StatusOK, gin.H{"user": toJSON(CurrentUser(c)), "users": list, "today": h.svc.Today().String()})
+}
+
+// UpdateProfile atende PUT /api/me {name,color}: só o perfil de quem está
+// logado (a rota não recebe id).
+func (h *Handler) UpdateProfile(c *gin.Context) {
+	if c.ContentType() != "application/json" {
+		c.JSON(http.StatusUnsupportedMediaType, gin.H{"error": "unsupported_media_type"})
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
+	var body struct {
+		Name  string `json:"name"`
+		Color string `json:"color"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_body"})
+		return
+	}
+	user, err := h.svc.UpdateProfile(c.Request.Context(), CurrentUser(c).ID, Profile(body))
+	switch {
+	case errors.Is(err, ErrInvalidName):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_name"})
+	case errors.Is(err, ErrInvalidColor):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_color"})
+	case errors.Is(err, ErrNameTaken):
+		c.JSON(http.StatusConflict, gin.H{"error": "name_taken"})
+	case err != nil:
+		slog.ErrorContext(c.Request.Context(), "perfil falhou", "err", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal"})
+	default:
+		c.JSON(http.StatusOK, gin.H{"user": toJSON(user)})
+	}
 }
 
 // Logout atende POST /api/logout: encerra a sessão e apaga o cookie.

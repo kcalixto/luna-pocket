@@ -80,6 +80,9 @@ type stubAuth struct{}
 func (stubAuth) Login(c *gin.Context)  { c.JSON(http.StatusOK, gin.H{"route": "login"}) }
 func (stubAuth) Logout(c *gin.Context) { c.Status(http.StatusNoContent) }
 func (stubAuth) Me(c *gin.Context)     { c.JSON(http.StatusOK, gin.H{"route": "me"}) }
+func (stubAuth) UpdateProfile(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"route": "update_profile"})
+}
 func (stubAuth) RequireSession(c *gin.Context) {
 	if c.GetHeader("X-Test-Session") == "" {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -115,6 +118,8 @@ func TestRouterWithAuth(t *testing.T) {
 		{"me exige sessão", http.MethodGet, "/api/me", false, http.StatusUnauthorized},
 		{"me com sessão", http.MethodGet, "/api/me", true, http.StatusOK},
 		{"logout exige sessão", http.MethodPost, "/api/logout", false, http.StatusUnauthorized},
+		{"editar perfil exige sessão", http.MethodPut, "/api/me", false, http.StatusUnauthorized},
+		{"editar perfil com sessão", http.MethodPut, "/api/me", true, http.StatusOK},
 		{"categorias exigem sessão", http.MethodGet, "/api/categories", false, http.StatusUnauthorized},
 		{"criar categoria exige sessão", http.MethodPost, "/api/categories", false, http.StatusUnauthorized},
 		{"editar categoria exige sessão", http.MethodPut, "/api/categories/x", false, http.StatusUnauthorized},
