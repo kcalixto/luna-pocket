@@ -1,0 +1,202 @@
+[
+  {
+    "color": {
+      "S": "#7C9CFF"
+    },
+    "icon": {
+      "S": "house"
+    },
+    "name": {
+      "S": "Moradia"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "moradia"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "color": {
+      "S": "#4FC3D9"
+    },
+    "icon": {
+      "S": "lightbulb"
+    },
+    "name": {
+      "S": "Contas da casa"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "contas"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "color": {
+      "S": "#F5C46B"
+    },
+    "icon": {
+      "S": "shopping-cart"
+    },
+    "name": {
+      "S": "Mercado"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "mercado"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "color": {
+      "S": "#C79BFF"
+    },
+    "icon": {
+      "S": "sofa"
+    },
+    "name": {
+      "S": "Móveis"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "moveis"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "color": {
+      "S": "#E58FD6"
+    },
+    "icon": {
+      "S": "tv"
+    },
+    "name": {
+      "S": "Lazer"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "lazer"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "color": {
+      "S": "#F59E8B"
+    },
+    "icon": {
+      "S": "paw-print"
+    },
+    "name": {
+      "S": "Pets"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "pets"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "color": {
+      "S": "#F28B8B"
+    },
+    "icon": {
+      "S": "heart-pulse"
+    },
+    "name": {
+      "S": "Saúde"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "saude"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "color": {
+      "S": "#9BD27A"
+    },
+    "icon": {
+      "S": "gift"
+    },
+    "name": {
+      "S": "Presentes"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "presentes"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "color": {
+      "S": "#8BE0A4"
+    },
+    "icon": {
+      "S": "briefcase"
+    },
+    "name": {
+      "S": "Salário"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "salario"
+    },
+    "version": {
+      "N": "1"
+    }
+  },
+  {
+    "color": {
+      "S": "#8FD3FF"
+    },
+    "icon": {
+      "S": "laptop"
+    },
+    "name": {
+      "S": "Freela"
+    },
+    "pk": {
+      "S": "CATEGORY"
+    },
+    "sk": {
+      "S": "freela"
+    },
+    "version": {
+      "N": "1"
+    }
+  }
+]

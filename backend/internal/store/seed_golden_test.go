@@ -16,9 +16,7 @@ import (
 	"github.com/kcalixto/luna-pocket/backend/internal/seed"
 )
 
-var update = flag.Bool("update", false, "regrava scripts/seed-data.json")
-
-const goldenPath = "../../scripts/seed-data.json"
+var update = flag.Bool("update", false, "regrava os scripts/seed-*.json")
 
 // O scripts/seed-data.json (carga de dev, usada uma vez pelo
 // scripts/seed-data.sh) é gerado daqui: o seed.json do handoff passa pelo
@@ -51,6 +49,28 @@ func TestSeedDataGolden(t *testing.T) {
 	balance := domain.Balance(domain.NewLedger(data.Transactions))
 	items = append(items, balanceItem{PK: pkBalance, SK: skBalance, Amount: balance})
 
+	assert.Len(t, items, 33)
+	assert.Equal(t, int64(83740), balance)
+	golden(t, "../../scripts/seed-data.json", items)
+}
+
+// O scripts/seed-categories.json (as 10 categorias do handoff, carga única de
+// dev e prd pelo scripts/seed-categories.sh) sai do mesmo codec.
+func TestSeedCategoriesGolden(t *testing.T) {
+	data, err := seed.LoadFile("../../../docs/handoff/mock/seed.json")
+	require.NoError(t, err)
+	var items []any
+	for _, c := range data.Categories {
+		items = append(items, categoryFrom(c, 1))
+	}
+	assert.Len(t, items, 10)
+	golden(t, "../../scripts/seed-categories.json", items)
+}
+
+// golden compara (ou regrava, com -update) o arquivo com os itens no formato
+// do `aws dynamodb`.
+func golden(t *testing.T, path string, items []any) {
+	t.Helper()
 	out := make([]map[string]map[string]any, 0, len(items))
 	for _, it := range items {
 		av, err := attributevalue.MarshalMap(it)
@@ -60,16 +80,12 @@ func TestSeedDataGolden(t *testing.T) {
 	got, err := json.MarshalIndent(out, "", "  ")
 	require.NoError(t, err)
 	got = append(got, '\n')
-
-	assert.Len(t, out, 33)
-	assert.Equal(t, int64(83740), balance)
-
 	if *update {
-		require.NoError(t, os.WriteFile(goldenPath, got, 0o600))
+		require.NoError(t, os.WriteFile(path, got, 0o600))
 	}
-	want, err := os.ReadFile(goldenPath)
+	want, err := os.ReadFile(path)
 	require.NoError(t, err, "gere com: go test ./internal/store -run Golden -update")
-	assert.Equal(t, string(want), string(got), "seed-data.json desatualizado: regrave com -update")
+	assert.Equal(t, string(want), string(got), path+" desatualizado: regrave com -update")
 }
 
 // dynamoJSON escreve o item no formato que o `aws dynamodb` aceita
