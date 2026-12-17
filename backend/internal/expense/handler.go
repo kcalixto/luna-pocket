@@ -328,6 +328,7 @@ var badRequests = []struct {
 	{domain.ErrInvalidDescription, "invalid_description"},
 	{domain.ErrInvalidInstallments, "invalid_installments"},
 	{domain.ErrInvalidScope, "invalid_scope"},
+	{domain.ErrDateOutsideMonth, "date_outside_month"},
 	{ledger.ErrInvalidResponsible, "invalid_responsible"},
 	{ledger.ErrInvalidCategory, "invalid_category"},
 	{ledger.ErrInvalidUser, "invalid_user"},

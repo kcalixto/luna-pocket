@@ -26,13 +26,18 @@ type EditPlan struct {
 //
 //   - única, ou "só esta": só a alvo (a fantasma é materializada, e a
 //     occurrence_date não muda mesmo que a data mude);
-//   - fixa, "esta e as próximas": o modelo termina na véspera e nasce um novo a
-//     partir da data editada (na 1ª ocorrência, o modelo muda no lugar). As
-//     registradas seguintes passam para o modelo novo, com a data pela regra
-//     nova: senão a fantasma nova duplicaria uma separada ou ressuscitaria uma
-//     excluída;
+//   - fixa, "esta e as próximas": o modelo termina na véspera e nasce um novo
+//     (na 1ª ocorrência, o modelo muda no lugar). As registradas seguintes
+//     passam para o modelo novo, com a occurrence_date pela regra nova: senão a
+//     fantasma nova duplicaria uma separada ou ressuscitaria uma excluída. A
+//     data pode mudar o dia, nunca o mês (ErrDateOutsideMonth): com o mês
+//     mudando, a série duplicaria num mês e, na edição no lugar, o ID de uma
+//     ocorrência passaria a ser o da do mês seguinte;
 //   - parcelada, "esta e as próximas": a parcela e as seguintes, com o valor
-//     novo e datas mensais a partir da data editada.
+//     novo e, se a data mudou, datas mensais a partir dela.
+//
+// A data vem preenchida no formulário: sem mudar, ela não reancora nada (a
+// regra fica no dia de antes e as datas movidas à mão ficam).
 //
 // "Esta e as próximas" vale também para as separadas e pagas (decisão do dono).
 func PlanEditExpense(target Entry, scope Scope, tpl *Recurring, registered []Entry, in ExpenseEdit, newID IDFunc) (EditPlan, error) {
@@ -50,7 +55,7 @@ func PlanEditExpense(target Entry, scope Scope, tpl *Recurring, registered []Ent
 		if tpl == nil {
 			return EditPlan{}, ErrMissingRecurring
 		}
-		return editFollowingFixed(target, *tpl, registered, in, newID), nil
+		return editFollowingFixed(target, *tpl, registered, in, newID)
 	case following && target.SeriesID != "":
 		return editFollowingInstallments(target, registered, in), nil
 	}
@@ -63,11 +68,19 @@ func PlanEditExpense(target Entry, scope Scope, tpl *Recurring, registered []Ent
 	return EditPlan{Target: e, Entries: []Entry{e}}, nil
 }
 
-func editFollowingFixed(target Entry, tpl Recurring, registered []Entry, in ExpenseEdit, newID IDFunc) EditPlan {
+func editFollowingFixed(target Entry, tpl Recurring, registered []Entry, in ExpenseEdit, newID IDFunc) (EditPlan, error) {
 	from := target.OccurrenceDate
+	moved := in.Date.Compare(target.Date) != 0
+	start := from // sem mudar a data, a regra continua no dia de antes
+	if moved {
+		if !in.Date.Month().Equal(from.Month()) {
+			return EditPlan{}, ErrDateOutsideMonth
+		}
+		start = in.Date
+	}
 	next := Recurring{
 		ID: newID(), Name: in.Name, Description: in.Description, CategoryID: in.CategoryID,
-		Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID, StartDate: in.Date, EndDate: tpl.EndDate,
+		Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID, StartDate: start, EndDate: tpl.EndDate,
 	}
 	var plan EditPlan
 	if from.Compare(tpl.StartDate) == 0 {
@@ -78,23 +91,27 @@ func editFollowingFixed(target Entry, tpl Recurring, registered []Entry, in Expe
 		plan.Recurring = []Recurring{SplitRecurring(tpl, from), next}
 	}
 
-	plan.Target = ghost(next, in.Date)
+	plan.Target = ghost(next, start)
 	for _, r := range registered {
 		if r.RecurringID != tpl.ID || r.OccurrenceDate.Before(from) {
 			continue
 		}
-		occ := addMonths(in.Date.Month(), monthsBetween(from.Month(), r.OccurrenceDate.Month())).Day(in.Date.Day())
+		occ := addMonths(start.Month(), monthsBetween(from.Month(), r.OccurrenceDate.Month())).Day(start.Day())
 		r = applyEdit(r, in)
-		r.RecurringID, r.OccurrenceDate, r.Date = next.ID, occ, occ
+		r.RecurringID, r.OccurrenceDate = next.ID, occ
+		if moved {
+			r.Date = occ
+		}
 		plan.Entries = append(plan.Entries, r)
 		if r.ID == target.ID {
 			plan.Target = r
 		}
 	}
-	return plan
+	return plan, nil
 }
 
 func editFollowingInstallments(target Entry, registered []Entry, in ExpenseEdit) EditPlan {
+	moved := in.Date.Compare(target.Date) != 0
 	t := applyEdit(target, in)
 	t.Date = in.Date
 	plan := EditPlan{Target: t, Entries: []Entry{t}}
@@ -113,7 +130,9 @@ func editFollowingInstallments(target Entry, registered []Entry, in ExpenseEdit)
 			continue
 		}
 		r = applyEdit(r, in)
-		r.Date = addMonths(in.Date.Month(), k).Day(in.Date.Day())
+		if moved {
+			r.Date = addMonths(in.Date.Month(), k).Day(in.Date.Day())
+		}
 		plan.Entries = append(plan.Entries, r)
 	}
 	return plan

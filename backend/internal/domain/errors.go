@@ -16,6 +16,7 @@ var (
 	ErrInvalidName         = errors.New("nome deve ter de 1 a 60 caracteres")
 	ErrInvalidDescription  = errors.New("descrição deve ter até 200 caracteres")
 	ErrInvalidScope        = errors.New("escolha onde aplicar: só esta ou esta e as próximas")
+	ErrDateOutsideMonth    = errors.New("em esta e as próximas, a data muda o dia, não o mês")
 	// ErrGhostNotMaterialized: a ocorrência fantasma precisa ser gravada
 	// (Materialize) antes de receber uma transação.
 	ErrGhostNotMaterialized = errors.New("ocorrência ainda não registrada")

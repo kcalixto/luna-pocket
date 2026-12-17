@@ -448,6 +448,7 @@ func TestEditErrors(t *testing.T) {
 		{"data inválida", `{"id":"luz","date":"11/12/2026"}`, nil, http.StatusBadRequest, "invalid_date"},
 		{"sem JSON", "", nil, http.StatusUnsupportedMediaType, "unsupported_media_type"},
 		{"alcance", valid, domain.ErrInvalidScope, http.StatusBadRequest, "invalid_scope"},
+		{"data em outro mês", valid, domain.ErrDateOutsideMonth, http.StatusBadRequest, "date_outside_month"},
 		{"valor", valid, domain.ErrInvalidAmount, http.StatusBadRequest, "invalid_amount"},
 		{"categoria", valid, ledger.ErrInvalidCategory, http.StatusBadRequest, "invalid_category"},
 		{"não existe", valid, ledger.ErrNotFound, http.StatusNotFound, "not_found"},

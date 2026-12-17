@@ -17,7 +17,8 @@ func (r CategoryRefs) Len() int {
 // Usage é o número de lançamentos da categoria, o que a tela mostra e o que
 // bloqueia a exclusão: registrados não excluídos (cada parcela e ocorrência
 // materializada), saques e modelos fixos (1 cada). Fantasma não conta: é
-// infinita e herda a categoria do modelo.
+// infinita e herda a categoria do modelo. Modelo encerrado antes de começar
+// (excluir "esta e as próximas" na 1ª ocorrência) não tem lançamento: não conta.
 func (r CategoryRefs) Usage(categoryID string) int {
 	n := 0
 	for _, e := range r.Entries {
@@ -26,7 +27,7 @@ func (r CategoryRefs) Usage(categoryID string) int {
 		}
 	}
 	for _, m := range r.Recurring {
-		if m.CategoryID == categoryID {
+		if m.CategoryID == categoryID && (m.EndDate.IsZero() || !m.EndDate.Before(m.StartDate)) {
 			n++
 		}
 	}

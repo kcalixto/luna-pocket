@@ -204,6 +204,8 @@ func (s *Service) act(ctx context.Context, expenseID string, do func(domain.Expe
 	if err != nil {
 		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
 	}
+	var c store.Change
+	st.lockTemplate(&c, entry)
 	if entry.IsGhost() {
 		entry = domain.Materialize(entry)
 	}
@@ -211,10 +213,9 @@ func (s *Service) act(ctx context.Context, expenseID string, do func(domain.Expe
 	if err != nil {
 		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
 	}
-	err = s.store.Commit(ctx, store.Change{
-		Entries:      []store.EntryWrite{{Kind: store.KindExpense, Entry: entry, Version: version}},
-		Transactions: []domain.Transaction{tx},
-	})
+	c.Entries = []store.EntryWrite{{Kind: store.KindExpense, Entry: entry, Version: version}}
+	c.Transactions = []domain.Transaction{tx}
+	err = s.store.Commit(ctx, c)
 	if err != nil {
 		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
 	}
@@ -252,6 +253,7 @@ func (s *Service) EditExpense(ctx context.Context, expenseID string, scope domai
 	for _, r := range plan.Recurring {
 		c.Recurring = append(c.Recurring, store.RecurringWrite{Kind: store.KindExpense, Recurring: r, Version: st.recVersions[r.ID]})
 	}
+	st.lockTemplate(&c, target)
 	if err := s.store.Commit(ctx, c); err != nil {
 		return domain.ExpenseView{}, fmt.Errorf("editar %s: %w", expenseID, err)
 	}
@@ -297,10 +299,30 @@ func (s *Service) DeleteExpense(ctx context.Context, expenseID string, scope dom
 	if plan.Close != nil {
 		c.Recurring = []store.RecurringWrite{{Kind: store.KindExpense, Recurring: *plan.Close, Version: st.recVersions[plan.Close.ID]}}
 	}
+	st.lockTemplate(&c, target)
 	if err := s.store.Commit(ctx, c); err != nil {
 		return fmt.Errorf("excluir %s: %w", expenseID, err)
 	}
 	return nil
+}
+
+// lockTemplate trava a versão do modelo quando uma fantasma vai ser gravada
+// (regravando o modelo igual, como a categoria ao lançar): um "esta e as
+// próximas" simultâneo reponta as registradas do modelo, e a gravada agora
+// ficaria no modelo antigo ao lado da fantasma do novo. Com a trava, um dos
+// dois recebe conflito. Não repete o modelo que a Change já grava.
+func (st *state) lockTemplate(c *store.Change, e domain.Entry) {
+	if !e.IsGhost() {
+		return
+	}
+	for _, w := range c.Recurring {
+		if w.Recurring.ID == e.RecurringID {
+			return
+		}
+	}
+	if tpl := st.template(e); tpl != nil {
+		c.Recurring = append(c.Recurring, store.RecurringWrite{Kind: store.KindExpense, Recurring: *tpl, Version: st.recVersions[tpl.ID]})
+	}
 }
 
 // template é o modelo da fixa (nil nas demais, ou se não achar).

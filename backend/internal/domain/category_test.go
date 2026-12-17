@@ -58,6 +58,17 @@ func TestCategoryUsageCounts(t *testing.T) {
 	assert.Equal(t, 0, refs.Usage("vazia"))
 }
 
+// Achado da revisão da 09: excluir "esta e as próximas" na 1ª ocorrência
+// encerra o modelo antes de ele começar; ele não tem lançamento nenhum.
+func TestCategoryUsageIgnoresTemplateEndedBeforeStarting(t *testing.T) {
+	refs := domain.CategoryRefs{Recurring: []domain.Recurring{
+		{ID: "vazio", CategoryID: "c", StartDate: domain.MustDate("2026-12-18"), EndDate: domain.MustDate("2026-12-17")},
+		{ID: "um-mes", CategoryID: "c", StartDate: domain.MustDate("2026-12-18"), EndDate: domain.MustDate("2026-12-18")},
+	}}
+	assert.Equal(t, 1, refs.Usage("c"))
+	assert.True(t, refs.CanDelete("outra"))
+}
+
 // Mover leva tudo, inclusive os excluídos, para não sobrar referência; e só
 // devolve o que mudou, já na categoria nova.
 func TestMoveCategoryTakesDeletedTooAndReturnsOnlyChanged(t *testing.T) {

@@ -66,7 +66,8 @@ func TestDeleteOnlyThisGhostWritesTheException(t *testing.T) {
 	assert.Equal(t, "occ#streaming@2026-12-18", c.Entries[0].Entry.ID)
 	assert.True(t, c.Entries[0].Entry.Deleted)
 	assert.Equal(t, 0, c.Entries[0].Version, "a exceção é item novo")
-	assert.Empty(t, c.Recurring)
+	require.Len(t, c.Recurring, 1, "o modelo vai só travado")
+	assert.True(t, c.Recurring[0].Recurring.EndDate.IsZero())
 
 	assert.Zero(t, streaming(t, svc, dec))
 	assert.Equal(t, int64(5590), streaming(t, svc, jan))
@@ -271,5 +272,77 @@ func TestEditConflictsWhenTheTemplateChangedMeanwhile(t *testing.T) {
 	f.beforeCommit = func() { f.recVersion["streaming"] = 2 }
 	_, err := svc.EditExpense(context.Background(), "streaming@2027-01-18", domain.ScopeThisAndFollowing, streamingEdit(6000, "2027-01-18"))
 	assert.ErrorIs(t, err, store.ErrConflict)
+	assert.Empty(t, f.commits)
+}
+
+// Achado da revisão: gravar uma fantasma (separar, editar ou excluir "só esta")
+// trava a versão do modelo. Um "esta e as próximas" simultâneo reponta as
+// registradas; sem a trava, a gravada ficaria no modelo antigo ao lado da
+// fantasma do novo (o mês duplicaria).
+func TestWritingAGhostLocksTheTemplate(t *testing.T) {
+	cases := map[string]func(*ledger.Service) error{
+		"separar": func(s *ledger.Service) error {
+			_, err := s.Reserve(context.Background(), "streaming@2027-01-18", "userA", 5590)
+			return err
+		},
+		"editar só esta": func(s *ledger.Service) error {
+			_, err := s.EditExpense(context.Background(), "streaming@2027-01-18", domain.ScopeOnlyThis, streamingEdit(6000, "2027-01-18"))
+			return err
+		},
+		"excluir só esta": func(s *ledger.Service) error {
+			return s.DeleteExpense(context.Background(), "streaming@2027-01-18", domain.ScopeOnlyThis)
+		},
+	}
+	for name, do := range cases {
+		t.Run(name, func(t *testing.T) {
+			svc, f := setup(t)
+			require.NoError(t, do(svc))
+			require.Len(t, f.commits[0].Recurring, 1)
+			w := f.commits[0].Recurring[0]
+			assert.Equal(t, "streaming", w.Recurring.ID)
+			assert.Equal(t, 1, w.Version)
+			assert.True(t, w.Recurring.EndDate.IsZero(), "o modelo vai igual, só a versão sobe")
+
+			// o modelo mudou entre a leitura e a gravação: conflito
+			svc, f = setup(t)
+			f.beforeCommit = func() { f.recVersion["streaming"] = 2 }
+			assert.ErrorIs(t, do(svc), store.ErrConflict)
+		})
+	}
+}
+
+func TestEditFollowingKeepsTheReservationOfTheMovedOnes(t *testing.T) {
+	svc, _ := setup(t)
+	_, err := svc.Reserve(context.Background(), "streaming@2027-02-18", "userB", 5000)
+	require.NoError(t, err)
+	_, err = svc.EditExpense(context.Background(), "streaming@2027-01-18", domain.ScopeThisAndFollowing, streamingEdit(6000, "2027-01-20"))
+	require.NoError(t, err)
+
+	mv, err := svc.Month(context.Background(), feb)
+	require.NoError(t, err)
+	var got []domain.ExpenseView
+	for _, v := range mv.Expenses {
+		if v.Name == "Streaming" {
+			got = append(got, v)
+		}
+	}
+	require.Len(t, got, 1, "fevereiro aparece uma vez só")
+	assert.Equal(t, "occ#streaming@2027-02-18", got[0].ID)
+	assert.Equal(t, domain.StatusReserved, got[0].Status)
+	assert.Equal(t, int64(5000), got[0].EffectiveAmount, "o separado continua valendo")
+	assert.Equal(t, int64(6000), got[0].Amount)
+	assert.Equal(t, "userB", got[0].EffectiveUserID)
+	assert.Equal(t, "2027-02-20", got[0].Date.String())
+}
+
+func TestEditRejectsDeletedCategory(t *testing.T) {
+	svc, f := setup(t)
+	for i := range f.cats {
+		if f.cats[i].ID == "lazer" {
+			f.cats[i].Deleted = true
+		}
+	}
+	_, err := svc.EditExpense(context.Background(), "streaming@2026-12-18", domain.ScopeOnlyThis, streamingEdit(6000, "2026-12-18"))
+	assert.ErrorIs(t, err, ledger.ErrInvalidCategory)
 	assert.Empty(t, f.commits)
 }
