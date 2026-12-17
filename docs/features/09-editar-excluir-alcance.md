@@ -1,0 +1,200 @@
+# 09 · Editar e excluir com alcance
+
+> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+
+## Objetivo
+Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as duas ações perguntam o alcance: "só esta" ou "esta e as próximas" ao editar, "só esta ocorrência" ou "esta e todas as próximas não finalizadas" ao excluir.
+
+## Escopo
+- `PUT /api/expenses` (editar) e `POST /api/expenses/delete` (excluir), com o alcance.
+- No domínio, `PlanEditExpense`. A exclusão já está planejada desde a 01 (`PlanDeleteExpense`, `SplitRecurring`, `FollowingInstallments` em `internal/domain/scope.go` e os estornos de `DeleteExpense` em `actions.go`).
+- No ledger, `EditExpense` e `DeleteExpense`: uma `TransactWriteItems` por ação, com trava de versão.
+- No Detalhe, os botões **editar** (lápis) e **excluir** (lixeira) no cabeçalho.
+- O formulário de despesa em modo edição.
+- Os diálogos "Salvar alterações?" e "Excluir “Streaming”?" (`Alcance.png`). Para eles, a `Folha` ganha a variante centralizada.
+
+## Fora do escopo
+- Trocar a frequência ou o número de parcelas (decisão do dono, 2026-12-17). Para isso, exclui e lança de novo.
+- Editar e excluir receita (10) e saque (11). O diálogo de alcance fica pronto para a receita.
+- Editar e excluir pelas listas da Gestão (13). Aqui é só pelo Detalhe aberto na Home.
+- Desfazer uma exclusão. Excluir é final; o que foi separado e pago volta para o saldo por estorno.
+
+## Referências
+- Regras (`CLAUDE.md`, `docs/produto/luna.md`):
+  - recorrência: fantasmas, "esta e as próximas" encerra o modelo na véspera e cria um novo;
+  - excluir "esta e todas as próximas não finalizadas" só leva as **pendentes**;
+  - excluir separada ou paga é permitido e o saldo se ajusta;
+  - transações imutáveis: excluir lança **estorno**, nada é apagado;
+  - parcelas não usam modelo: "esta e as próximas" atualiza em lote as registradas a partir da editada.
+  - ADR 0001 e ADR 0004.
+- Handoff:
+  - `02-dados.md` (Recorrência);
+  - `04-telas.md` (Detalhe, Diálogos de alcance);
+  - `05-fluxos.md` (Editar e excluir lançamento recorrente);
+  - `03-design-system.md` (botão perigo, ícones `pencil` e `trash-2`);
+  - `07-aceite.md`: "Excluir “Streaming” com “Esta e todas as próximas não finalizadas” remove dezembro e janeiro (pendentes).";
+  - capturas `Alcance.png` e `Detalhe.png`.
+
+## Regras
+
+### Editar
+- **Campos editáveis**: valor, data, nome, descrição, categoria e responsável. A frequência e o número de parcelas ficam travados (decisão do dono).
+- **Validação**: a mesma da criação (07):
+  - valor de 1 a 1.000.000.000 centavos;
+  - nome de 1 a 60 caracteres;
+  - descrição até 200;
+  - data válida;
+  - responsável um dos dois `user_id`;
+  - categoria viva, travada pela versão lida no `Commit`, como na 07.
+- **Alcance** (`scope`): `only_this` ou `this_and_following` (`400 invalid_scope`). Na única ele é ignorado e a edição salva direto.
+- **Fixa, "só esta"**:
+  - a ocorrência é gravada com os campos novos. Na fantasma ela é criada como `occ#<recurring>@<data>` (versão 0); na registrada, vai com trava de versão;
+  - `occurrence_date` não muda; `date` pode mudar.
+- **Fixa, "esta e as próximas"**:
+  - o modelo antigo termina na véspera da ocorrência (`SplitRecurring`) e nasce um **modelo novo** a partir da data editada, com os campos novos;
+  - se a ocorrência é a primeira do modelo, ele é editado no lugar. Assim não sobra um modelo vazio, que contaria como uso da categoria e travaria a exclusão dela;
+  - as **registradas seguintes** do modelo antigo, inclusive as excluídas (que servem de exceção), passam para o modelo novo:
+    - `recurring_id` novo;
+    - `occurrence_date` e `date` pela regra nova;
+    - os campos novos.
+    Sem isso, a fantasma do modelo novo duplicaria uma ocorrência separada ou ressuscitaria uma excluída. Os IDs das registradas não mudam.
+  - Vale para todas as seguintes, inclusive as separadas e pagas (decisão do dono). O que foi separado ou pago não muda.
+- **Parcelada, "só esta"**: só aquela parcela.
+- **Parcelada, "esta e as próximas"**:
+  - a parcela e as seguintes da compra (`FollowingInstallments`) recebem os campos e o **valor novo de parcela** (decisão do dono: o formulário mostra e edita o valor da parcela, não o total);
+  - a data nova vale para a editada, e as seguintes ficam mensais a partir dela, no mesmo dia (o 31 vira o último dia do mês), como na criação;
+  - vale para todas as seguintes, inclusive separadas e pagas.
+- **A edição não mexe no saldo**: nenhuma transação. O valor editado é o previsto; numa separada ou paga, o valor efetivo continua sendo o separado ou o pago.
+- **Quem**: qualquer um dos dois edita qualquer despesa.
+
+### Excluir
+- **Única**: confirmação simples, sem alcance.
+- **Fixa, "só esta ocorrência"**:
+  - na fantasma, grava a exceção (`occ#…` com `deleted: true`);
+  - na registrada, marca como excluída.
+- **Fixa, "esta e todas as próximas não finalizadas"**:
+  - a ocorrência alvo sai (mesmo separada ou paga);
+  - o modelo termina na véspera;
+  - as registradas seguintes **pendentes** saem; as separadas e pagas ficam.
+- **Parcelada**: o mesmo, sem modelo. "Esta e todas as próximas não finalizadas" leva a parcela e as seguintes pendentes.
+- **Separada ou paga**: excluir é permitido. `DeleteExpense` lança o **estorno** de cada separação e pagamento vivos, na mesma escrita, e o saldo se ajusta.
+- **Nada é apagado**: é `deleted: true` mais os estornos (nunca `DeleteItem`).
+- **Quem**: qualquer um dos dois.
+
+### Escrita
+- Uma `TransactWriteItems` por ação:
+  - as despesas (versão lida, ou 0 na criação);
+  - o modelo encerrado e o novo (versão lida, ou 0);
+  - a categoria (trava, só ao editar);
+  - os estornos e o `BALANCE` (só ao excluir com movimento).
+- O limite é de 100 itens: uma parcelada de 48, editada a partir da 1ª, dá 48 despesas mais a categoria. Cabe.
+- **Concorrência**: qualquer versão mudada no meio dá `409 conflict`.
+
+## Contrato da API (tudo atrás de sessão; o `id` no corpo, como na 08)
+| Método e rota | Entrada | Saída | Erros |
+|---|---|---|---|
+| `PUT /api/expenses` | `{id, scope, amount, date, name, description, category_id, responsible_user_id}` | `200 {expense}`: a despesa editada (com o ID novo, se era fantasma) | os `400` da criação (`invalid_amount`, `invalid_name`, `invalid_description`, `invalid_date`, `invalid_responsible`, `invalid_category`), `400 invalid_scope`, `400 invalid_body`, `404 not_found`, `409 conflict`, `415`, `401` |
+| `POST /api/expenses/delete` | `{id, scope}` | `200 {count}`: quantas despesas saíram | `400 invalid_scope`, `400 invalid_body`, `404 not_found`, `409 conflict`, `415`, `401` |
+
+- O `id` pode ser de fantasma (`<recurring_id>@AAAA-MM-DD`). Se a ocorrência já foi gravada, vale a gravada (como na 08).
+- O `scope` é obrigatório na fixa e na parcelada; na única, qualquer valor (ou nenhum) serve.
+
+## Dados
+- Nenhum atributo novo. A edição regrava itens `EXPENSE` e `RECURRING#EXPENSE` com versão.
+- O modelo novo de "esta e as próximas" ganha um ID novo (uuid), com `start_date` = a data editada e o `end_date` do antigo (se havia).
+- A exclusão grava `deleted: true`, o `end_date` do modelo e os estornos (`rev#<original>`) com o `BALANCE`.
+
+## Front
+- **Detalhe** (`Detalhe.png`): no cabeçalho, os botões **lápis** ("Editar") e **lixeira** ("Excluir"), ícone sem texto com `aria-label`, ≥ 44 px.
+- **Editar**:
+  - abre o formulário da 07 empilhado, em modo edição:
+    - título "Editar despesa", campos preenchidos com a despesa;
+    - a frequência aparece só para leitura ("Fixa", "Parcelada · 3/10" ou "Única"), sem o contador de parcelas;
+    - o valor fica com o rótulo "VALOR DA PARCELA" na parcelada;
+    - botão "Salvar alterações";
+  - na única, salvar grava direto;
+  - na fixa ou parcelada, salvar abre o diálogo **"Salvar alterações?"** (`Alcance.png`):
+    - subtítulo: "“Streaming” é uma despesa fixa. Onde aplicar a mudança?" (parcelada: "“Sofá” é uma despesa parcelada. Onde aplicar a mudança?");
+    - **Só esta** (marcada): "Muda apenas dezembro/2026." (parcela: "Muda apenas a parcela 3/10.");
+    - **Esta e as próximas**: "Dezembro em diante. As anteriores ficam como estão." (parcela: "Da parcela 3/10 em diante. As anteriores ficam como estão.");
+    - **Cancelar** | **Salvar**;
+  - depois de salvar, o formulário e o diálogo fecham, o Detalhe mostra a despesa devolvida e a lista de trás recarrega.
+- **Excluir**: o diálogo **"Excluir “Streaming”?"** (`Alcance.png`):
+  - subtítulo:
+    - fixa: "Despesa fixa · R$ 55,90 todo dia 18.";
+    - parcelada: "Parcela 3/10 · R$ 450,00.";
+    - única: "Despesa única · R$ 210,00.";
+  - na fixa e na parcelada, as opções:
+    - **Só esta ocorrência**, marcada ao abrir (decisão do dono);
+    - **Esta e todas as próximas não finalizadas**: "Apaga as próximas que ainda estão pendentes. Separadas e pagas ficam.";
+  - se a despesa foi separada ou paga, a nota "Ela já foi separada: o que foi separado e pago volta para o saldo.";
+  - **Cancelar** | **Excluir**, este na variante perigo (contorno e texto `--luna-perigo`);
+  - ao excluir, o diálogo e o Detalhe fecham e a lista recarrega.
+- **Diálogo centralizado**: a `Folha` ganha a prop `centro`, um cartão no meio da tela em vez de preso embaixo. Ela reaproveita a pilha, o histórico (o voltar fecha só o diálogo), o foco preso e o `inert`.
+- **Erros** (como na 08), no diálogo:
+  - conflito: "Essa despesa mudou enquanto você olhava. Feche e abra de novo.";
+  - não existe mais: "Essa despesa não existe mais.";
+  - genérico: "Não deu para salvar. Tente de novo." / "Não deu para excluir. Tente de novo.";
+  - 409 e 404 recarregam a lista de trás;
+  - os erros de campo da edição aparecem no formulário, como na 07.
+- Enquanto envia, os botões do diálogo ficam desabilitados.
+
+## Critérios de aceite
+Hoje = 16/12/2026; base `seed.json`, saldo inicial R$ 837,40.
+- [ ] Excluir "Streaming" (fantasma de dezembro) com "Esta e todas as próximas não finalizadas" remove dezembro e janeiro; o modelo termina em 17/12/2026 (`07-aceite.md`).
+- [ ] Excluir "Streaming" com "Só esta ocorrência" remove só dezembro; janeiro continua.
+- [ ] Excluir o Gás (separado por R$ 130,00 por UserA) leva o saldo de R$ 837,40 a R$ 707,40, com um estorno `rev#…` de −13000.
+- [ ] Excluir uma despesa paga estorna a separação e o pagamento: o saldo não muda no total (+pago −separado).
+- [ ] Excluir o Sofá (parcela 3/10, dez) com "Esta e todas as próximas não finalizadas" leva a 3 e a 4 (pendentes). Se a 4 estiver separada, ela fica.
+- [ ] Editar o Streaming de dezembro "Só esta" para R$ 60,00: dezembro vira 6000 e janeiro continua 5590. A ocorrência é gravada como `occ#streaming@2026-12-18`.
+- [ ] Editar o Streaming de dezembro "Esta e as próximas" para R$ 60,00: dezembro e janeiro viram 6000. O Aluguel (fixa desde antes) editado em dezembro do mesmo jeito deixa novembro como estava. O modelo antigo termina em 17/12; o novo começa em 18/12.
+- [ ] Editar "esta e as próximas" com uma registrada seguinte (excluída ou separada) repontá-la ao modelo novo: a lista não mostra fantasma duplicada nem ressuscita a excluída.
+- [ ] Editar a parcela 3/10 do Sofá "Esta e as próximas" para R$ 400,00 muda a 3 e a 4; as anteriores não mudam.
+- [ ] Editar não lança transação e não muda o saldo.
+- [ ] Editar a Luz (única) ignora o alcance.
+- [ ] Categoria excluída na edição → `400 invalid_category`; alcance inválido na fixa → `400 invalid_scope`.
+- [ ] Versão mudada no meio → `409 conflict`.
+- [ ] As duas rotas sem sessão → `401`.
+- [ ] No front:
+  - lápis e lixeira no Detalhe;
+  - o formulário de edição vem preenchido e com a frequência travada;
+  - o diálogo de alcance aparece só na fixa e na parcelada, com "Só esta" / "Só esta ocorrência" marcadas;
+  - excluir fecha o Detalhe e recarrega a lista;
+  - o voltar fecha só o diálogo.
+
+## Plano de testes (TDD)
+1. Go `internal/domain`:
+   - `PlanEditExpense` table-driven (única, fixa "só esta" em fantasma e em registrada, fixa "esta e as próximas" com split e com edição no lugar, as registradas seguintes repontadas, parcelada nos dois alcances), em `scope_test.go`;
+   - validação compartilhada com `PlanExpense`;
+   - `ErrInvalidScope`.
+2. Go `internal/ledger`:
+   - `EditExpense` e `DeleteExpense` com os números acima sobre o seed;
+   - saldo e estornos;
+   - conflito de versão;
+   - 48 parcelas.
+   - O fake ganha o update de modelo com versão.
+3. Go `internal/expense` e `internal/httpapi`: os handlers, o mapa de erros e o `401` das rotas novas.
+4. Front:
+   - `src/api/despesas.test.ts`: `editarDespesa` e `excluirDespesa`;
+   - `Folha.test.tsx`: `centro`;
+   - `DialogoAlcance.test.tsx` e `ExcluirDespesa.test.tsx`;
+   - `FormDespesa.test.tsx` em modo edição;
+   - `Detalhe.test.tsx`: lápis e lixeira;
+   - `ContasAPagar.test.tsx`: excluir fecha o Detalhe e recarrega.
+
+## Verificação em dev
+- Sem cookie: `PUT /api/expenses` e `POST /api/expenses/delete` → `401`.
+- O bundle de dev tem "Salvar alterações?" e "Esta e todas as próximas não finalizadas".
+- No celular, o dono:
+  - edita o Streaming "só esta" e confere janeiro (‹ ›);
+  - edita uma parcela "esta e as próximas";
+  - separa e exclui uma despesa, conferindo o saldo;
+  - exclui o Streaming "esta e todas as próximas não finalizadas".
+- `aws dynamodb query` confere o `end_date` do modelo, o modelo novo e as exceções `deleted`.
+
+## Perguntas em aberto
+Textos não desenhados, seguindo a recomendação até o dono dizer o contrário:
+- "Editar despesa", "Salvar alterações" e "VALOR DA PARCELA" no formulário;
+- as variações de parcelada e de única nos diálogos (acima);
+- a nota da exclusão de separada ou paga;
+- os erros (os mesmos da 08, com "salvar" e "excluir").
