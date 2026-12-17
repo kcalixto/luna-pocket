@@ -24,6 +24,10 @@ export default function Folha({ titulo, subtitulo, onFechar, children }: Props) 
   useEffect(() => {
     const anterior = document.activeElement as HTMLElement | null
     const folha = ref.current
+    // o resto do app fica inerte (nem toque, nem leitor de tela) enquanto a
+    // folha está aberta; ela mora num portal fora do #root
+    const raiz = document.getElementById('root')
+    raiz?.setAttribute('inert', '')
     folha?.querySelector<HTMLElement>(FOCAVEIS)?.focus()
 
     function onKey(e: KeyboardEvent) {
@@ -37,7 +41,10 @@ export default function Folha({ titulo, subtitulo, onFechar, children }: Props) 
       const primeiro = itens[0]
       const ultimo = itens[itens.length - 1]
       if (!primeiro || !ultimo) return
-      if (e.shiftKey && document.activeElement === primeiro) {
+      if (!folha.contains(document.activeElement)) {
+        e.preventDefault()
+        primeiro.focus()
+      } else if (e.shiftKey && document.activeElement === primeiro) {
         e.preventDefault()
         ultimo.focus()
       } else if (!e.shiftKey && document.activeElement === ultimo) {
@@ -48,6 +55,7 @@ export default function Folha({ titulo, subtitulo, onFechar, children }: Props) 
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
+      raiz?.removeAttribute('inert')
       anterior?.focus()
     }
   }, [])

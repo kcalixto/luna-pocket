@@ -8,17 +8,17 @@ Login só por senha; a senha diz quem está entrando. Regras no `CLAUDE.md` da r
 |---|---|---|
 | Senhas no SSM | [`passwords.go:37`](../backend/internal/auth/passwords.go) | `/luna/{stage}/password/{user_id}`, SecureString em texto, cache de 5 min |
 | De quem é a senha | [`passwords.go:72`](../backend/internal/auth/passwords.go) | sha256 dos dois lados, tempo constante, contra **todas**; bater com mais de uma = recusa |
-| Login | [`service.go:69`](../backend/internal/auth/service.go) | senha → usuário → sessão |
-| Sessão | [`service.go:96`](../backend/internal/auth/service.go) | pelo sha256 do token; vencida ou revogada = sem sessão |
+| Login | [`service.go:70`](../backend/internal/auth/service.go) | senha → usuário → sessão |
+| Sessão | [`service.go:97`](../backend/internal/auth/service.go) | pelo sha256 do token; vencida ou revogada = sem sessão |
 | Sessões na tabela | [`store.go:93`](../backend/internal/auth/store.go) | `pk=SESSION`, `sk=sha256(token)`; criar nunca sobrescreve |
-| Middleware | [`handler.go:93`](../backend/internal/auth/handler.go) | 401 em JSON; usuário no contexto (`CurrentUser`) |
-| Cookie | [`handler.go:115`](../backend/internal/auth/handler.go) | `luna_session`, `HttpOnly; Secure; SameSite=Strict; Path=/api`, 1 ano |
+| Middleware | [`handler.go:94`](../backend/internal/auth/handler.go) | 401 em JSON; usuário no contexto (`CurrentUser`) |
+| Cookie | [`handler.go:116`](../backend/internal/auth/handler.go) | `luna_session`, `HttpOnly; Secure; SameSite=Strict; Path=/api`, 1 ano |
 | Rotas | [`router.go:32`](../backend/internal/httpapi/router.go) | só `/api/health` e `/api/login` abertas; o 404 também exige sessão ([`router.go:65`](../backend/internal/httpapi/router.go)) |
 | Segredo de origem | [`router.go:71`](../backend/internal/httpapi/router.go) | `X-Luna-Origin`; detalhe em [`infra.md`](infra.md#segredo-de-origem-x-luna-origin) |
 | Usuários | [`backend/scripts/seed-users.sh`](../backend/scripts/seed-users.sh) | grava nome e cor; uma vez por stage |
-| Tela | [`Login.tsx:17`](../frontend/src/telas/Login.tsx) | textos de erro em [`Login.tsx:8`](../frontend/src/telas/Login.tsx) |
-| Hoje do app | [`service.go`](../backend/internal/auth/service.go) (`Today`) | `/api/me` devolve `today` (AAAA-MM-DD em São Paulo); o front tira o mês atual daí |
-| Abertura do app | [`App.tsx:9`](../frontend/src/App.tsx) | `/api/me` decide entre Login e casca |
+| Tela | [`Login.tsx:17`](../frontend/src/telas/Login.tsx) | textos de erro em [`Login.tsx:7`](../frontend/src/telas/Login.tsx) |
+| Hoje do app | [`service.go:121`](../backend/internal/auth/service.go) (`Today`) | `/api/me` devolve `today` (AAAA-MM-DD em São Paulo); o front tira o mês atual daí |
+| Abertura do app | [`App.tsx:15`](../frontend/src/App.tsx) | `/api/me` decide entre Login e casca; detalhe em [`ui.md`](ui.md) |
 
 ## Por que é assim
 

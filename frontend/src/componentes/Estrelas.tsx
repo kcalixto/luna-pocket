@@ -41,15 +41,14 @@ function quatroPontas(x: number, y: number, t: number) {
   return `M${x} ${y - t} L${x + f} ${y - f} L${x + t} ${y} L${x + f} ${y + f} L${x} ${y + t} L${x - f} ${y + f} L${x - t} ${y} L${x - f} ${y - f} Z`
 }
 
-export default function Estrelas() {
+// Sem viewBox: as estrelas ficam no tamanho real (px) em qualquer tela. Um
+// céu de 390 px de largura repetido lado a lado cobre o desktop sem virar
+// bolinhas grandes.
+const COPIAS = 6
+
+function Ceu() {
   return (
-    <svg
-      className="estrelas"
-      viewBox={`0 0 ${LARGURA} ${ALTURA}`}
-      preserveAspectRatio="xMidYMin slice"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <>
       {CEU.estrelas.map((e, i) => (
         <circle
           key={i}
@@ -65,6 +64,18 @@ export default function Estrelas() {
       ))}
       {CEU.brilhos.map((b, i) => (
         <path key={`b${i}`} className="estrela estrela-pisca" d={quatroPontas(b.x, b.y, b.t)} style={{ opacity: 0.7, animationDuration: '6s' }} />
+      ))}
+    </>
+  )
+}
+
+export default function Estrelas() {
+  return (
+    <svg className="estrelas" aria-hidden="true" focusable="false">
+      {Array.from({ length: COPIAS }, (_, i) => (
+        <g key={i} transform={`translate(${i * LARGURA} 0)`}>
+          <Ceu />
+        </g>
       ))}
     </svg>
   )

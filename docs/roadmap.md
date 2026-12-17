@@ -29,4 +29,6 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no código.
 
 - **Feature 16 (offline)**: `me()` em `frontend/src/api/auth.ts` trata do mesmo jeito "sem conexão" e "sem sessão"; para abrir o último estado offline, separar os dois casos.
+- **Voltar do Android fecha a folha** (achado da revisão da 04): hoje o voltar troca de rota com a folha aberta. Exige pôr a folha no histórico (`pushState` + `popstate`); fazer junto da primeira folha com formulário (07).
+- **Folhas empilhadas** (07, calculadora sobre o formulário): o Esc da `Folha` fica no `document`; só a folha de cima deve fechar.
 - **Trocar senha pela interface** (Ajustes): hoje só pelo `aws ssm put-parameter` (vale em até 5 min; não derruba sessões abertas).

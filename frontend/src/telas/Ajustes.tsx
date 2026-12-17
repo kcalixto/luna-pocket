@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { logout } from '../api/auth'
 import BarraSuperior from '../componentes/BarraSuperior'
 
@@ -9,14 +10,20 @@ type Props = { onSair: () => void }
 export default function Ajustes({ onSair }: Props) {
   const [erro, setErro] = useState(false)
   const [saindo, setSaindo] = useState(false)
+  const navigate = useNavigate()
 
   async function sair() {
     if (saindo) return
     setSaindo(true)
     setErro(false)
     try {
-      if (await logout()) onSair()
-      else setErro(true)
+      if (await logout()) {
+        // o próximo login começa na Home, não em Ajustes
+        navigate('/', { replace: true })
+        onSair()
+        return
+      }
+      setErro(true)
     } finally {
       setSaindo(false)
     }

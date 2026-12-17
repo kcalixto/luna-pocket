@@ -2,7 +2,8 @@ export type EstadoMarcador = 'pending' | 'reserved' | 'paid' | 'withdrawal'
 
 type Props = {
   estado: EstadoMarcador
-  // atrasada não é estado: é a cor de aviso (só pendente e separada atrasam)
+  // atrasada não é estado: é a cor de aviso. Vem pronta da API (overdue),
+  // que já sabe quem pode atrasar (ADR 0004)
   atrasada?: boolean
   tamanho?: number
 }
@@ -25,13 +26,12 @@ const TEXTO: Record<EstadoMarcador, string> = {
 // O estado se lê pela forma (docs/handoff/assets/status/), não só pela cor:
 // círculo vazio, meia-lua, círculo cheio com check, círculo tracejado.
 export default function MarcadorEstado({ estado, atrasada = false, tamanho = 16 }: Props) {
-  const atrasa = atrasada && (estado === 'pending' || estado === 'reserved')
-  const cor = atrasa ? LARANJA : COR[estado]
+  const cor = atrasada ? LARANJA : COR[estado]
   return (
     <svg
       className="marcador-estado"
       role="img"
-      aria-label={atrasa ? `${TEXTO[estado]}, atrasada` : TEXTO[estado]}
+      aria-label={atrasada ? `${TEXTO[estado]}, atrasada` : TEXTO[estado]}
       width={tamanho}
       height={tamanho}
       viewBox="0 0 16 16"

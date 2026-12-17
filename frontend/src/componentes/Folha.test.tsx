@@ -52,3 +52,25 @@ describe('Folha', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
+
+describe('Folha: foco preso', () => {
+  it('Tab dá a volta dentro da folha, nos dois sentidos', async () => {
+    const user = await abrir()
+    const fechar = screen.getByRole('button', { name: 'Fechar' })
+    const dentro = screen.getByRole('button', { name: 'Dentro' })
+    expect(fechar).toHaveFocus()
+    await user.tab()
+    expect(dentro).toHaveFocus()
+    await user.tab()
+    expect(fechar).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(dentro).toHaveFocus()
+  })
+
+  it('com o foco fora da folha, o Tab volta para dentro', async () => {
+    const user = await abrir()
+    ;(document.activeElement as HTMLElement).blur()
+    await user.tab()
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
+  })
+})

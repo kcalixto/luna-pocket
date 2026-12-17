@@ -11,13 +11,14 @@ const ERRO: Record<LoginFailure, string> = {
   server: 'Não deu para entrar agora. Tente de novo.',
 }
 
-type Props = { onEntrar: (user: User) => void }
+// aviso: erro vindo de fora (o login passou, mas o /api/me logo depois falhou)
+type Props = { onEntrar: (user: User) => void; aviso?: LoginFailure }
 
-export default function Login({ onEntrar }: Props) {
+export default function Login({ onEntrar, aviso }: Props) {
   const [senha, setSenha] = useState('')
   const [visivel, setVisivel] = useState(false)
   const [enviando, setEnviando] = useState(false)
-  const [erro, setErro] = useState<LoginFailure | null>(null)
+  const [erro, setErro] = useState<LoginFailure | null>(aviso ?? null)
   const ajudaId = useId()
   const erroId = useId()
 

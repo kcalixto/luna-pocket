@@ -33,7 +33,7 @@ Um doc por escopo, criado pela feature que o inaugura. Os que ainda não existem
 | [dominio.md](dominio.md) | regras derivadas, recorrência, saldo | `backend/internal/domain/` | 01 |
 | [dados.md](dados.md) | tabela, transações, saldo materializado | `backend/internal/store/`, `backend/internal/ledger/` | 02 |
 | [auth.md](auth.md) | login, sessão, senhas no SSM | `backend/internal/auth/`, `frontend/src/telas/Login.tsx` | 03 |
-| `ui.md` | componentes, tokens, armadilhas de layout | `frontend/src/components/` | 04 |
+| [ui.md](ui.md) | casca, componentes, armadilhas de layout | `frontend/src/componentes/`, `frontend/src/App.tsx` | 04 |
 | [infra.md](infra.md) | serverless.yml, CloudFront, CI/CD, deploy | `backend/serverless.yml`, `.github/workflows/` | 00 |
 | [testes.md](testes.md) | convenções de teste e armadilhas | — | 00 |
 

@@ -50,6 +50,7 @@ html, body, #root { margin: 0; min-height: 100dvh; }
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: hidden;
   z-index: -1;
   pointer-events: none;
 }
@@ -189,6 +190,15 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 
 .avatar { display: block; border-radius: 50%; }
 
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ── Carregando ── */
 .carregando { justify-content: flex-start; padding-top: 24px; }
 .esqueletos { display: flex; flex-direction: column; gap: 16px; width: 100%; }
@@ -204,7 +214,7 @@ html, body, #root { margin: 0; min-height: 100dvh; }
   max-width: 480px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  padding-bottom: calc(62px + max(22px, env(safe-area-inset-bottom)));
 }
 .casca-conteudo { display: flex; flex-direction: column; }
 
@@ -230,6 +240,9 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 .avatares-sobrepostos .avatar + .avatar { margin-left: -10px; box-shadow: 0 0 0 2px var(--luna-noite); }
 
 .seletor-mes {
+  margin: 0;
+  border: 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -264,7 +277,7 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 .ajustes { display: flex; flex-direction: column; gap: 12px; padding: 8px 16px; }
 .botao-sair { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 
-/* ── Barra de abas (84 de altura + área segura; "+" 58 px, 30 px acima) ── */
+/* ── Barra de abas (84 = 62 + 22 de área segura, ou mais se o aparelho pedir; "+" 58 px, 30 px acima) ── */
 .barra-abas {
   position: fixed;
   left: 50%;
@@ -272,8 +285,8 @@ html, body, #root { margin: 0; min-height: 100dvh; }
   transform: translateX(-50%);
   width: 100%;
   max-width: 480px;
-  height: calc(84px + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
+  height: calc(62px + max(22px, env(safe-area-inset-bottom)));
+  padding-bottom: max(22px, env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: start;

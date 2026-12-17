@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -177,5 +177,59 @@ describe('App: casca', () => {
     await user.click(await screen.findByRole('button', { name: 'Sair' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para sair. Tente de novo.')
     expect(screen.getByRole('heading', { level: 1, name: /Ajustes/ })).toBeInTheDocument()
+  })
+})
+
+describe('App: retomada e erros', () => {
+  it('voltar ao app depois da virada do mês reposiciona no mês atual', async () => {
+    mockApi({ 'GET /api/me': [() => json(200, meA), () => json(200, { ...meA, today: '2027-01-02' })] })
+    abrir()
+    expect(await screen.findByRole('button', { name: 'Dezembro 2026' })).toBeInTheDocument()
+
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(await screen.findByRole('button', { name: 'Janeiro 2027' })).toBeInTheDocument()
+  })
+
+  it('voltar ao app sem conexão não derruba a sessão', async () => {
+    let n = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => (n++ === 0 ? Promise.resolve(json(200, meA)) : Promise.reject(new TypeError('Failed to fetch')))),
+    )
+    abrir()
+    expect(await screen.findByRole('button', { name: 'Dezembro 2026' })).toBeInTheDocument()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(screen.getByRole('button', { name: 'Dezembro 2026' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Sua senha')).not.toBeInTheDocument()
+  })
+
+  it('login certo mas /api/me falhou: volta ao Login avisando', async () => {
+    mockApi({
+      'GET /api/me': [() => json(401, { error: 'unauthorized' }), () => json(500, { error: 'internal' })],
+      'POST /api/login': () => json(200, { user: userA }),
+    })
+    abrir()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Sua senha'), 'lua-cheia-1')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByText('Não deu para entrar agora. Tente de novo.')).toBeInTheDocument()
+  })
+
+  it('depois de sair em Ajustes, o próximo login cai na Home', async () => {
+    mockApi({
+      'GET /api/me': () => json(200, meA),
+      'POST /api/logout': () => new Response(null, { status: 204 }),
+    })
+    abrir('/ajustes')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Sair' }))
+    await screen.findByLabelText('Sua senha')
+    expect(caminho).toBe('/')
   })
 })
