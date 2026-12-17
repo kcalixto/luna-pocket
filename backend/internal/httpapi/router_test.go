@@ -104,8 +104,16 @@ func (s stubCategories) Update(c *gin.Context) { s.reply(c, "update") }
 func (s stubCategories) Move(c *gin.Context)   { s.reply(c, "move") }
 func (s stubCategories) Delete(c *gin.Context) { s.reply(c, "delete") }
 
+// stubExpenses responde com o nome da rota (comportamento em internal/expense).
+type stubExpenses struct{}
+
+func (stubExpenses) Create(c *gin.Context) {
+	c.JSON(http.StatusCreated, gin.H{"route": "create_expense"})
+}
+func (stubExpenses) Bills(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"route": "bills"}) }
+
 func TestRouterWithAuth(t *testing.T) {
-	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, Categories: stubCategories{}})
+	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, Categories: stubCategories{}, Expenses: stubExpenses{}})
 	tests := []struct {
 		name       string
 		method     string
@@ -125,6 +133,10 @@ func TestRouterWithAuth(t *testing.T) {
 		{"editar categoria exige sessão", http.MethodPut, "/api/categories/x", false, http.StatusUnauthorized},
 		{"mover exige sessão", http.MethodPost, "/api/categories/x/move", false, http.StatusUnauthorized},
 		{"excluir categoria exige sessão", http.MethodDelete, "/api/categories/x", false, http.StatusUnauthorized},
+		{"lançar despesa exige sessão", http.MethodPost, "/api/expenses", false, http.StatusUnauthorized},
+		{"lançar despesa com sessão", http.MethodPost, "/api/expenses", true, http.StatusCreated},
+		{"contas a pagar exigem sessão", http.MethodGet, "/api/bills", false, http.StatusUnauthorized},
+		{"contas a pagar com sessão", http.MethodGet, "/api/bills", true, http.StatusOK},
 		{"rota desconhecida sem sessão é 401", http.MethodGet, "/api/nao-existe", false, http.StatusUnauthorized},
 		{"rota desconhecida com sessão é 404", http.MethodGet, "/api/nao-existe", true, http.StatusNotFound},
 	}

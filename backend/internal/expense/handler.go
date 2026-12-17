@@ -1,0 +1,200 @@
+// Package expense expõe a despesa por HTTP: lançar (feature 07) e a lista
+// "Contas a pagar". A regra fica no ledger e no domínio; aqui só a borda.
+package expense
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/kcalixto/luna-pocket/backend/internal/domain"
+	"github.com/kcalixto/luna-pocket/backend/internal/ledger"
+	"github.com/kcalixto/luna-pocket/backend/internal/store"
+)
+
+const maxBody = 1 << 12 // 4 KiB
+
+// Service é o que o handler precisa do ledger (ledger.Service cumpre).
+type Service interface {
+	CreateExpense(ctx context.Context, in domain.NewExpense) (int, error)
+	Bills(ctx context.Context, userID string, m domain.Month) ([]domain.Bill, error)
+}
+
+// Handler expõe as rotas de despesa (atrás da sessão).
+type Handler struct {
+	svc    Service
+	userID func(*gin.Context) string // quem está logado (auth.CurrentUser)
+}
+
+// NewHandler cria o handler. userID devolve o user_id da sessão.
+func NewHandler(svc Service, userID func(*gin.Context) string) *Handler {
+	return &Handler{svc: svc, userID: userID}
+}
+
+type createJSON struct {
+	Frequency         string `json:"frequency"`
+	Amount            int64  `json:"amount"`
+	Date              string `json:"date"`
+	Name              string `json:"name"`
+	Description       string `json:"description"`
+	CategoryID        string `json:"category_id"`
+	ResponsibleUserID string `json:"responsible_user_id"`
+	Installments      int    `json:"installments"`
+}
+
+// Create atende POST /api/expenses: 201 {count}.
+func (h *Handler) Create(c *gin.Context) {
+	var in createJSON
+	if !bind(c, &in) {
+		return
+	}
+	var date domain.Date
+	if in.Date != "" {
+		d, err := domain.ParseDate(in.Date)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_date"})
+			return
+		}
+		date = d
+	}
+	n, err := h.svc.CreateExpense(c.Request.Context(), domain.NewExpense{
+		Frequency: domain.Frequency(in.Frequency), Amount: in.Amount, Date: date,
+		Name: in.Name, Description: in.Description, CategoryID: in.CategoryID,
+		ResponsibleUserID: in.ResponsibleUserID, Installments: in.Installments,
+	})
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"count": n})
+}
+
+type installmentJSON struct {
+	N  int `json:"n"`
+	Of int `json:"of"`
+}
+
+type expenseJSON struct {
+	ID                string           `json:"id"`
+	Name              string           `json:"name"`
+	Description       string           `json:"description"`
+	Date              string           `json:"date"`
+	Frequency         string           `json:"frequency"`
+	CategoryID        string           `json:"category_id"`
+	Amount            int64            `json:"amount"`
+	ResponsibleUserID string           `json:"responsible_user_id"`
+	Installment       *installmentJSON `json:"installment,omitempty"`
+	Status            string           `json:"status"`
+	Overdue           bool             `json:"overdue"`
+	EffectiveUserID   string           `json:"effective_user_id"`
+	EffectiveAmount   int64            `json:"effective_amount"`
+}
+
+type withdrawalJSON struct {
+	ID                string `json:"id"`
+	Date              string `json:"date"`
+	Description       string `json:"description"`
+	CategoryID        string `json:"category_id"`
+	Amount            int64  `json:"amount"`
+	ResponsibleUserID string `json:"responsible_user_id"`
+	Repaid            int64  `json:"repaid"`
+	Remaining         int64  `json:"remaining"`
+}
+
+type billJSON struct {
+	Kind       string          `json:"kind"`
+	Expense    *expenseJSON    `json:"expense,omitempty"`
+	Withdrawal *withdrawalJSON `json:"withdrawal,omitempty"`
+}
+
+func toExpenseJSON(v domain.ExpenseView) *expenseJSON {
+	j := &expenseJSON{
+		ID: v.ID, Name: v.Name, Description: v.Description, Date: v.Date.String(),
+		Frequency: string(v.Frequency), CategoryID: v.CategoryID, Amount: v.Amount,
+		ResponsibleUserID: v.ResponsibleUserID, Status: string(v.Status), Overdue: v.Overdue,
+		EffectiveUserID: v.EffectiveUserID, EffectiveAmount: v.EffectiveAmount,
+	}
+	if v.Installment != nil {
+		j.Installment = &installmentJSON{N: v.Installment.N, Of: v.Installment.Of}
+	}
+	return j
+}
+
+func toWithdrawalJSON(v domain.WithdrawalView) *withdrawalJSON {
+	return &withdrawalJSON{
+		ID: v.ID, Date: v.Date.String(), Description: v.Description, CategoryID: v.CategoryID,
+		Amount: v.Amount, ResponsibleUserID: v.ResponsibleUserID, Repaid: v.Repaid, Remaining: v.Remaining,
+	}
+}
+
+// Bills atende GET /api/bills?month=AAAA-MM: as contas a pagar de quem está
+// logado, na ordem da lista (atrasadas primeiro), com tudo já derivado.
+func (h *Handler) Bills(c *gin.Context) {
+	m, err := domain.ParseMonth(c.Query("month"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_month"})
+		return
+	}
+	bills, err := h.svc.Bills(c.Request.Context(), h.userID(c), m)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	out := make([]billJSON, 0, len(bills))
+	for _, b := range bills {
+		switch {
+		case b.Expense != nil:
+			out = append(out, billJSON{Kind: "expense", Expense: toExpenseJSON(*b.Expense)})
+		case b.Withdrawal != nil:
+			out = append(out, billJSON{Kind: "withdrawal", Withdrawal: toWithdrawalJSON(*b.Withdrawal)})
+		}
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// bind exige JSON (um formulário de outro site não manda JSON sem preflight)
+// e lê o corpo com limite.
+func bind(c *gin.Context, dst any) bool {
+	if c.ContentType() != "application/json" {
+		c.JSON(http.StatusUnsupportedMediaType, gin.H{"error": "unsupported_media_type"})
+		return false
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
+	if err := c.ShouldBindJSON(dst); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_body"})
+		return false
+	}
+	return true
+}
+
+var badRequests = []struct {
+	err  error
+	code string
+}{
+	{domain.ErrInvalidFrequency, "invalid_frequency"},
+	{domain.ErrInvalidAmount, "invalid_amount"},
+	{domain.ErrInvalidDate, "invalid_date"},
+	{domain.ErrInvalidName, "invalid_name"},
+	{domain.ErrInvalidDescription, "invalid_description"},
+	{domain.ErrInvalidInstallments, "invalid_installments"},
+	{ledger.ErrInvalidResponsible, "invalid_responsible"},
+	{ledger.ErrInvalidCategory, "invalid_category"},
+}
+
+func fail(c *gin.Context, err error) {
+	for _, b := range badRequests {
+		if errors.Is(err, b.err) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": b.code})
+			return
+		}
+	}
+	if errors.Is(err, store.ErrConflict) {
+		c.JSON(http.StatusConflict, gin.H{"error": "conflict"})
+		return
+	}
+	slog.ErrorContext(c.Request.Context(), "despesa falhou", "err", err)
+	c.JSON(http.StatusInternalServerError, gin.H{"error": "internal"})
+}

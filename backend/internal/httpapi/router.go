@@ -27,6 +27,12 @@ type Categories interface {
 	Delete(c *gin.Context)
 }
 
+// Expenses são as rotas de despesa (expense.Handler cumpre).
+type Expenses interface {
+	Create(c *gin.Context)
+	Bills(c *gin.Context)
+}
+
 // Config carrega o que o router precisa saber do ambiente. É injetada pelo
 // main: o pacote não lê variável de ambiente.
 type Config struct {
@@ -34,6 +40,8 @@ type Config struct {
 	Auth  Auth // nil só nos testes do health
 	// Categories fica nil nos testes que não a usam.
 	Categories Categories
+	// Expenses fica nil nos testes que não a usam.
+	Expenses Expenses
 	// OriginSecret é o valor do header X-Luna-Origin que só o CloudFront
 	// manda. Vazio (local) desliga a conferência.
 	OriginSecret string
@@ -79,6 +87,10 @@ func NewRouter(cfg Config) *gin.Engine {
 		private.PUT("/categories/:id", cat.Update)
 		private.POST("/categories/:id/move", cat.Move)
 		private.DELETE("/categories/:id", cat.Delete)
+	}
+	if exp := cfg.Expenses; exp != nil {
+		private.POST("/expenses", exp.Create)
+		private.GET("/bills", exp.Bills)
 	}
 
 	// sem sessão, nem a existência de uma rota é revelada: 401 antes do 404
