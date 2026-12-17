@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -25,7 +26,22 @@ type fakeStore struct {
 	revokeErr error
 }
 
-func (f *fakeStore) Users(context.Context) ([]domain.User, error) { return f.users, nil }
+func (f *fakeStore) Users(context.Context) ([]domain.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]domain.User(nil), f.users...), nil
+}
+func (f *fakeStore) UpdateUser(_ context.Context, u domain.User) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.users {
+		if f.users[i].ID == u.ID {
+			f.users[i] = u
+			return nil
+		}
+	}
+	return auth.ErrNoUser // como o attribute_exists real
+}
 func (f *fakeStore) CreateSession(_ context.Context, s auth.Session) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -145,4 +161,49 @@ func TestLogoutRevokes(t *testing.T) {
 	require.NoError(t, f.svc.Logout(ctx, token))
 	_, err = f.svc.Session(ctx, token)
 	assert.ErrorIs(t, err, auth.ErrNoSession)
+}
+
+func TestUpdateProfile(t *testing.T) {
+	long := strings.Repeat("á", 41)
+	tests := []struct {
+		name  string
+		user  string
+		in    auth.Profile
+		want  domain.User
+		error error
+	}{
+		{"nome e cor novos", "userA", auth.Profile{Name: "Lua", Color: "#5FD4C4"}, domain.User{ID: "userA", Name: "Lua", Color: "#5FD4C4"}, nil},
+		{"tira os espaços das pontas", "userA", auth.Profile{Name: "  Lua Cheia \t", Color: "#8E7CFF"}, domain.User{ID: "userA", Name: "Lua Cheia", Color: "#8E7CFF"}, nil},
+		{"o próprio nome, só a cor muda", "userA", auth.Profile{Name: "UserA", Color: "#A9B2CC"}, domain.User{ID: "userA", Name: "UserA", Color: "#A9B2CC"}, nil},
+		{"a mesma cor da outra pessoa", "userA", auth.Profile{Name: "UserA", Color: "#F28DB2"}, domain.User{ID: "userA", Name: "UserA", Color: "#F28DB2"}, nil},
+		{"40 caracteres cabem", "userA", auth.Profile{Name: strings.Repeat("á", 40), Color: "#8E7CFF"}, domain.User{ID: "userA", Name: strings.Repeat("á", 40), Color: "#8E7CFF"}, nil},
+		{"nome vazio", "userA", auth.Profile{Name: "", Color: "#8E7CFF"}, domain.User{}, auth.ErrInvalidName},
+		{"nome só com espaços", "userA", auth.Profile{Name: "   ", Color: "#8E7CFF"}, domain.User{}, auth.ErrInvalidName},
+		{"41 caracteres", "userA", auth.Profile{Name: long, Color: "#8E7CFF"}, domain.User{}, auth.ErrInvalidName},
+		{"nome da outra pessoa com outra caixa", "userA", auth.Profile{Name: " userb ", Color: "#8E7CFF"}, domain.User{}, auth.ErrNameTaken},
+		{"cor fora da paleta", "userA", auth.Profile{Name: "UserA", Color: "#123456"}, domain.User{}, auth.ErrInvalidColor},
+		{"cor em minúsculas não é a da paleta", "userA", auth.Profile{Name: "UserA", Color: "#8e7cff"}, domain.User{}, auth.ErrInvalidColor},
+		{"usuário inexistente", "userZ", auth.Profile{Name: "Zé", Color: "#8E7CFF"}, domain.User{}, auth.ErrNoUser},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			before, _ := f.store.Users(context.Background())
+			got, err := f.svc.UpdateProfile(context.Background(), tt.user, tt.in)
+			if tt.error != nil {
+				require.ErrorIs(t, err, tt.error)
+				after, _ := f.store.Users(context.Background())
+				assert.Equal(t, before, after, "erro não grava nada")
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+			after, _ := f.store.Users(context.Background())
+			assert.Contains(t, after, tt.want)
+		})
+	}
+}
+
+func TestColorsAreTheHandoffPalette(t *testing.T) {
+	assert.Equal(t, []string{"#8E7CFF", "#F28DB2", "#5FD4C4", "#7FB2FF", "#F3D58A", "#8BE0A4", "#FF9F5A", "#A9B2CC"}, auth.Colors())
 }

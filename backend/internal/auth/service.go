@@ -35,6 +35,7 @@ type SessionStore interface {
 	CreateSession(ctx context.Context, s Session) error
 	GetSession(ctx context.Context, tokenHash string) (Session, bool, error)
 	RevokeSession(ctx context.Context, tokenHash string) error
+	UpdateUser(ctx context.Context, u domain.User) error
 }
 
 // PasswordSource devolve user_id → senha (SSMPasswords cumpre).
