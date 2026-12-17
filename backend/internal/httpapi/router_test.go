@@ -121,7 +121,7 @@ func TestRouterWithAuth(t *testing.T) {
 	}
 }
 
-// O Gin não confia em X-Forwarded-For (o IP vem do CloudFront-Viewer-Address).
+// O Gin não confia em X-Forwarded-For (falsificável pelo cliente).
 func TestRouterTrustsNoProxy(t *testing.T) {
 	r := httpapi.NewRouter(httpapi.Config{Stage: "dev"})
 	var ip string

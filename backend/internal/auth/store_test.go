@@ -35,13 +35,6 @@ func TestStoreUsers(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []domain.User{{ID: "userA", Name: "UserA", Color: "#8E7CFF"}}, got)
 
-	put := &mockDB{}
-	put.On("PutItem", mock.MatchedBy(func(in *dynamodb.PutItemInput) bool {
-		return in.Item["pk"].(*types.AttributeValueMemberS).Value == "USER" && in.Item["sk"].(*types.AttributeValueMemberS).Value == "userB" &&
-			in.Item["name"].(*types.AttributeValueMemberS).Value == "UserB"
-	})).Return(&dynamodb.PutItemOutput{}, nil)
-	require.NoError(t, auth.NewStore(put, table).PutUser(context.Background(), domain.User{ID: "userB", Name: "UserB", Color: "#F28DB2"}))
-	put.AssertExpectations(t)
 }
 
 func TestStoreSessions(t *testing.T) {

@@ -89,18 +89,6 @@ func (s *Store) Users(ctx context.Context) ([]domain.User, error) {
 	}
 }
 
-// PutUser cria ou atualiza um usuário (o user_id não muda nunca).
-func (s *Store) PutUser(ctx context.Context, u domain.User) error {
-	item, err := attributevalue.MarshalMap(userItem{PK: pkUser, SK: u.ID, Name: u.Name, Color: u.Color})
-	if err != nil {
-		return fmt.Errorf("codificando usuário: %w", err)
-	}
-	if _, err := s.db.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(s.table), Item: item}); err != nil {
-		return fmt.Errorf("gravando usuário: %w", err)
-	}
-	return nil
-}
-
 // CreateSession grava a sessão nova (nunca sobrescreve).
 func (s *Store) CreateSession(ctx context.Context, sess Session) error {
 	item, err := attributevalue.MarshalMap(sessionItem{

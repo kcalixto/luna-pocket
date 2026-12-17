@@ -35,7 +35,7 @@ func NewRouter(cfg Config) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
 	// Não confiar em X-Forwarded-For: o cliente falsifica a entrada da
-	// esquerda. O IP de quem chama vem do CloudFront-Viewer-Address (auth).
+	// esquerda. Hoje nada usa o IP de quem chama.
 	_ = r.SetTrustedProxies(nil)
 	if cfg.OriginSecret != "" {
 		r.Use(requireOrigin(cfg.OriginSecret))
@@ -66,8 +66,8 @@ func NewRouter(cfg Config) *gin.Engine {
 	return r
 }
 
-// requireOrigin recusa quem não veio pelo CloudFront (a URL execute-api é
-// pública). Também é o que torna o CloudFront-Viewer-Address confiável.
+// requireOrigin recusa quem não veio pelo CloudFront: a URL execute-api é
+// pública (docs/infra.md, "Segredo de origem").
 func requireOrigin(secret string) gin.HandlerFunc {
 	want := []byte(secret)
 	return func(c *gin.Context) {
