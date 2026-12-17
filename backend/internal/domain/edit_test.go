@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -17,7 +18,7 @@ func newIDs() domain.IDFunc {
 	n := 0
 	return func() string {
 		n++
-		return "new-" + string(rune('0'+n))
+		return "new-" + strconv.Itoa(n)
 	}
 }
 
