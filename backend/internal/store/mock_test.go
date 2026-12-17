@@ -28,9 +28,3 @@ func (m *mockDB) TransactWriteItems(_ context.Context, in *dynamodb.TransactWrit
 	out, _ := args.Get(0).(*dynamodb.TransactWriteItemsOutput)
 	return out, args.Error(1)
 }
-
-func (m *mockDB) BatchWriteItem(_ context.Context, in *dynamodb.BatchWriteItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.BatchWriteItemOutput, error) {
-	args := m.Called(in)
-	out, _ := args.Get(0).(*dynamodb.BatchWriteItemOutput)
-	return out, args.Error(1)
-}

@@ -41,9 +41,3 @@ func (m *mockSSM) GetParametersByPath(_ context.Context, in *ssm.GetParametersBy
 	out, _ := args.Get(0).(*ssm.GetParametersByPathOutput)
 	return out, args.Error(1)
 }
-
-func (m *mockSSM) PutParameter(_ context.Context, in *ssm.PutParameterInput, _ ...func(*ssm.Options)) (*ssm.PutParameterOutput, error) {
-	args := m.Called(in)
-	out, _ := args.Get(0).(*ssm.PutParameterOutput)
-	return out, args.Error(1)
-}

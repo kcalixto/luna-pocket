@@ -7,7 +7,7 @@ Login só por senha; a senha diz quem está entrando. Regras no `CLAUDE.md` da r
 | O quê | Onde | Nota |
 |---|---|---|
 | Senhas no SSM | [`passwords.go:37`](../backend/internal/auth/passwords.go) | `/luna/{stage}/password/{user_id}`, SecureString em texto, cache de 5 min |
-| De quem é a senha | [`passwords.go:70`](../backend/internal/auth/passwords.go) | sha256 dos dois lados, tempo constante, contra **todas** |
+| De quem é a senha | [`passwords.go:72`](../backend/internal/auth/passwords.go) | sha256 dos dois lados, tempo constante, contra **todas**; bater com mais de uma = recusa |
 | Login | [`service.go:69`](../backend/internal/auth/service.go) | senha → usuário → sessão |
 | Sessão | [`service.go:96`](../backend/internal/auth/service.go) | pelo sha256 do token; vencida ou revogada = sem sessão |
 | Sessões na tabela | [`store.go:93`](../backend/internal/auth/store.go) | `pk=SESSION`, `sk=sha256(token)`; criar nunca sobrescreve |
@@ -23,7 +23,7 @@ Login só por senha; a senha diz quem está entrando. Regras no `CLAUDE.md` da r
 
 - **Senha em texto no SSM**, sem hash e sem limite de tentativas: decisão do dono, por simplicidade (ADR 0006). A Lambda só lê (`ssm:GetParametersByPath` no caminho do stage); a chave é a `aws/ssm`, que dispensa permissão de KMS.
 - **Conferir contra todas, em tempo constante**: a senha identifica o usuário. Parar na primeira que bate, ou comparar direto strings de tamanhos diferentes, deixaria o tempo de resposta revelar algo. Comparar o sha256 dos dois lados dá tamanho fixo.
-- **As duas senhas precisam ser diferentes**: com senhas iguais, o login entraria como um dos dois, sem garantia de qual. Nada no código impede; quem define é o dono.
+- **As duas senhas precisam ser diferentes**: com senhas iguais, o login viraria um sorteio (a ordem de um map no Go é aleatória). Por isso a senha que bate com mais de um usuário é recusada como errada.
 - **Token só no cookie**: a tabela guarda o sha256. Quem ler a tabela não consegue entrar.
 - **Logout marca `revoked`** em vez de apagar: a Lambda continua sem `DeleteItem`. O TTL do DynamoDB limpa as sessões vencidas.
 - **CSRF**: `SameSite=Strict`, mesma origem (sem CORS) e login só com `Content-Type: application/json`. Um formulário de outro site não consegue mandar JSON sem preflight.
@@ -32,6 +32,7 @@ Login só por senha; a senha diz quem está entrando. Regras no `CLAUDE.md` da r
 ## Armadilhas
 
 - **O Gin confia em `X-Forwarded-For` por padrão**: o router chama `SetTrustedProxies(nil)`. Não use `c.ClientIP()` para decisão de segurança; atrás do CloudFront ele devolve o IP da borda.
+- **Senhas iguais dão `401` para os dois**, sem aviso: se ninguém entra com a senha certa, confira se as duas não ficaram iguais no SSM.
 - **Senha sem item `USER`** dá erro 500 no login (não 401). Rode `scripts/seed-users.sh <stage>` antes de criar as senhas, com o mesmo `user_id`.
 - **Trocar a senha vale em até 5 minutos** (cache na Lambda), e **não** derruba as sessões abertas. Para expulsar alguém, marque `revoked` nas sessões dele na tabela.
 - **O segredo de origem precisa existir no SSM antes do deploy** do stage (`${ssm:...}` no `serverless.yml`): sem `/luna/prd/origin-secret`, o deploy de prd falha. Ele vai em texto no template gerado em `.serverless/` (ignorado pelo git) e na env da Lambda.

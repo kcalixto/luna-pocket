@@ -37,3 +37,10 @@ func TestMatchUserIgnoresEmptyStoredPassword(t *testing.T) {
 	_, ok := auth.MatchUser(map[string]string{"userA": ""}, "")
 	assert.False(t, ok)
 }
+
+// Senhas iguais tornariam o login um sorteio (ordem de map): recusa.
+func TestMatchUserRefusesSharedPassword(t *testing.T) {
+	id, ok := auth.MatchUser(map[string]string{"userA": "igual", "userB": "igual"}, "igual")
+	assert.False(t, ok)
+	assert.Empty(t, id)
+}

@@ -27,7 +27,7 @@ func newLambdaHandler(engine *gin.Engine) lambdaHandler {
 	return ginadapter.NewV2(engine).ProxyWithContext
 }
 
-// newAuth monta o login sobre a tabela e os hashes de senha do SSM do stage.
+// newAuth monta o login sobre a tabela e as senhas do SSM do stage.
 func newAuth(ctx context.Context, stage, table string) (*auth.Handler, error) {
 	awsCfg, err := config.LoadDefaultConfig(ctx, config.WithRegion("sa-east-1"))
 	if err != nil {

@@ -74,12 +74,13 @@ Scripts de uso único em [`backend/scripts/`](../backend/scripts) (`aws` + `jq`)
    aws ssm put-parameter --region sa-east-1 --type SecureString --overwrite \
      --name /luna/<stage>/password/<user_id> --value '<senha>'
    ```
-   A Lambda guarda as senhas em memória por 5 minutos: uma troca vale em até 5 minutos, sem deploy.
+   Para a senha não ficar no histórico do shell, leia sem eco antes: `read -rs senha` e use `--value "$senha"` (depois `unset senha`).
+   A Lambda guarda as senhas em memória por 5 minutos: uma troca vale em até 5 minutos, sem deploy. Senha que bate com os dois usuários é recusada como errada.
 3. **Dados de exemplo, só dev** (`seed-data.sh dev`): grava o `seed-data.json` (33 itens, saldo 83740). O JSON é gerado pelo teste golden do store; ver [`dados.md`](dados.md).
 
 ## Armadilhas
 
-- **`CustomErrorResponses` valem para a distribuição inteira.** No Livraria, o fallback de SPA é um `404 → /index.html`. Aqui isso transformaria um 404 da API em HTML. O fallback é a `SiteRouter`, associada só ao comportamento default ([`serverless.yml:97`](../backend/serverless.yml)). Sem `s3:ListBucket` na policy, arquivo inexistente no bucket responde 403, e não 404.
+- **`CustomErrorResponses` valem para a distribuição inteira.** No Livraria, o fallback de SPA é um `404 → /index.html`. Aqui isso transformaria um 404 da API em HTML. O fallback é a `SiteRouter`, associada só ao comportamento default ([`serverless.yml:152`](../backend/serverless.yml)). Sem `s3:ListBucket` na policy, arquivo inexistente no bucket responde 403, e não 404.
 - **O service worker não pode capturar a API**: `navigateFallbackDenylist` em [`vite.config.ts:61`](../frontend/vite.config.ts).
 - **Não ligue `HandleMethodNotAllowed` no Gin**: o default manda método sem rota para o `NoRoute` em JSON ([`router.go`](../backend/internal/httpapi/router.go)); ligado, o Gin responde 405 em texto.
 - **Cache dos objetos do site**: o `s3 sync` grava `assets/*` com `immutable` (um ano) e o resto com `no-cache`. Sem isso, o navegador guardava o `index.html` por heurística e, depois de um deploy com `--delete`, pedia um JS que não existe mais: tela em branco.

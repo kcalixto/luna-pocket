@@ -16,7 +16,7 @@ import (
 	"github.com/kcalixto/luna-pocket/backend/internal/domain"
 )
 
-// fakeStore guarda sessões e falhas em memória (o store real está testado
+// fakeStore guarda sessões em memória (o store real está testado
 // com mock do DynamoDB em store_test.go).
 type fakeStore struct {
 	mu        sync.Mutex

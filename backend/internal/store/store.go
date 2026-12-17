@@ -24,7 +24,6 @@ type DynamoAPI interface {
 	Query(ctx context.Context, in *dynamodb.QueryInput, opts ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
 	GetItem(ctx context.Context, in *dynamodb.GetItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
 	TransactWriteItems(ctx context.Context, in *dynamodb.TransactWriteItemsInput, opts ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error)
-	BatchWriteItem(ctx context.Context, in *dynamodb.BatchWriteItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.BatchWriteItemOutput, error)
 }
 
 // ErrConflict indica que uma condição da escrita falhou (alguém gravou antes). Quem
@@ -335,21 +334,14 @@ func (s *Store) put(item map[string]types.AttributeValue, version int) types.Tra
 	return types.TransactWriteItem{Put: p}
 }
 
+// query lê a partição inteira, paginada e com leitura consistente.
 func (s *Store) query(ctx context.Context, pk string) ([]map[string]types.AttributeValue, error) {
-	return s.queryProjected(ctx, pk, "")
-}
-
-// queryProjected lê a partição inteira; projection "" traz o item todo.
-func (s *Store) queryProjected(ctx context.Context, pk, projection string) ([]map[string]types.AttributeValue, error) {
 	var out []map[string]types.AttributeValue
 	in := &dynamodb.QueryInput{
 		TableName:                 aws.String(s.table),
 		KeyConditionExpression:    aws.String("pk = :pk"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{":pk": &types.AttributeValueMemberS{Value: pk}},
 		ConsistentRead:            aws.Bool(true),
-	}
-	if projection != "" {
-		in.ProjectionExpression = aws.String(projection)
 	}
 	for {
 		page, err := s.db.Query(ctx, in)

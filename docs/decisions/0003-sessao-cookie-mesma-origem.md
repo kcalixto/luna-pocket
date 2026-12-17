@@ -7,7 +7,7 @@ O Livraria usa `x-api-key` embarcada no bundle + JWT por perfil, com a API expos
 
 ## Decisão
 - O CloudFront do site encaminha `/api/*` para o API Gateway. Site e API ficam na **mesma origem**.
-- Login por senha que identifica o `user_id`. Hash argon2id ou bcrypt guardado no servidor (SSM), nunca texto puro.
+- Login por senha que identifica o `user_id`. ~~Hash argon2id ou bcrypt guardado no servidor (SSM), nunca texto puro.~~ Substituído: senha em texto no SSM ([ADR 0006](0006-login-simples.md)).
 - Sessão em **cookie httpOnly, `Secure`, `SameSite=Strict`**, de longa duração. *(Emendado em 2026-12-16, feature 03: em vez de cookie assinado, token opaco aleatório com o sha256 guardado na tabela; ver emenda abaixo.)*
 - Limite de tentativas de login no backend.
 

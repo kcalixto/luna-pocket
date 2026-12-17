@@ -13,7 +13,7 @@ Revisando, o dono achou a complexidade desproporcional. São dois usuários fixo
 ## Decisão
 - **Senha em texto, como SecureString no SSM**, uma por usuário, em `/luna/{stage}/password/{user_id}`.
   - O dono define com `aws ssm put-parameter`.
-  - A Lambda lê o caminho, guarda em memória por 5 minutos e compara o sha256 dos dois lados em tempo constante, contra **todas** as senhas: a senha diz quem entra, então as duas precisam ser diferentes.
+  - A Lambda lê o caminho, guarda em memória por 5 minutos e compara o sha256 dos dois lados em tempo constante, contra **todas** as senhas: a senha diz quem entra, então as duas precisam ser diferentes (senha que bate com os dois é recusada).
 - **Sem limite de tentativas** no backend. O front continua tratando um eventual 429.
 - **Sem script de senha.** Os usuários (nome e cor) são criados uma vez pelo `backend/scripts/seed-users.sh`.
 - **Fica o que é barato e protege bastante**:

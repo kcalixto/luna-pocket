@@ -36,7 +36,7 @@ type Session struct {
 	Revoked   bool
 }
 
-// Store grava usuários, sessões e contadores de falha na tabela principal.
+// Store lê os usuários e grava as sessões na tabela principal.
 type Store struct {
 	db    DynamoAPI
 	table string

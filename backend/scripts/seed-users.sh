@@ -33,8 +33,9 @@ for entry in "${USERS[@]}"; do
 done
 
 echo
-echo "Senhas (uma por usuário, diferentes entre si; a senha diz quem entra):"
+echo "Senhas (uma por usuário, diferentes entre si; a senha diz quem entra)."
+echo "Leia sem eco para não ir ao histórico: read -rs senha  (e use --value \"\$senha\")"
 for entry in "${USERS[@]}"; do
   IFS='|' read -r id _ _ <<<"$entry"
-  echo "  aws ssm put-parameter --region sa-east-1 --type SecureString --overwrite --name /luna/$stage/password/$id --value '<senha>'"
+  echo "  aws ssm put-parameter --region sa-east-1 --type SecureString --overwrite --name /luna/$stage/password/$id --value \"\$senha\""
 done

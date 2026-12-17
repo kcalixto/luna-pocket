@@ -8,8 +8,8 @@ Como o modelo do domínio (`docs/dominio.md`) é gravado e lido no DynamoDB. O d
 |---|---|---|
 | Tabela | `backend/serverless.yml` (`MainTable`) | `luna-tb-main-{stage}`, `pk` + `sk`, `PAY_PER_REQUEST`, `Retain`, PITR, SSE |
 | Itens (codec) | [`codec.go:13`](../backend/internal/store/codec.go) | snake_case; datas em texto; data zero não é gravada |
-| Leitura por tipo | [`store.go:343`](../backend/internal/store/store.go) | `Query` da partição inteira, paginado, leitura consistente |
-| Escrita | [`store.go:217`](../backend/internal/store/store.go) | `Commit(Change)`: uma `TransactWriteItems` |
+| Leitura por tipo | [`store.go:338`](../backend/internal/store/store.go) | `Query` da partição inteira, paginado, leitura consistente |
+| Escrita | [`store.go:216`](../backend/internal/store/store.go) | `Commit(Change)`: uma `TransactWriteItems` |
 | Carga do seed (dev) | [`seed_golden_test.go`](../backend/internal/store/seed_golden_test.go) → [`scripts/seed-data.json`](../backend/scripts/seed-data.json) | o seed do handoff passa pelo codec; o teste falha se o JSON ficar velho |
 | "Hoje" | [`clock.go:25`](../backend/internal/clock/clock.go) | dia civil em São Paulo, `time/tzdata` embutido |
 | Serviço | [`ledger.go:61`](../backend/internal/ledger/ledger.go) | `Month`, `Bills` (D3), `Reserve`, `Pay`, `Undo` |

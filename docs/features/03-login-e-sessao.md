@@ -43,7 +43,7 @@ Entrar no app só com a senha. A senha diz quem está entrando. A sessão é um 
 | `SESSION` | sha256 do token (hex) | user_id, created_at, expires_at, ttl, revoked? |
 
 ## Critérios de aceite
-- [ ] A senha identifica o usuário: confere contra **todas**, em tempo constante (sha256 dos dois lados). Prefixo, espaço a mais ou senha vazia não conferem; senha guardada vazia nunca confere.
+- [ ] A senha identifica o usuário: confere contra **todas**, em tempo constante (sha256 dos dois lados). Prefixo, espaço a mais ou senha vazia não conferem; senha guardada vazia nunca confere; senha que bate com os dois usuários é recusada.
 - [ ] Login certo devolve o usuário daquela senha e grava a sessão com o hash do token (nunca o token).
 - [ ] Senha errada dá `401` e não grava sessão.
 - [ ] Sem o header `X-Luna-Origin` certo, qualquer rota dá `403`.

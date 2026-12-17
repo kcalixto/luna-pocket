@@ -66,15 +66,21 @@ func (h *SSMPasswords) Passwords(ctx context.Context) (map[string]string, error)
 
 // MatchUser descobre de quem é a senha. Confere contra todas, sem sair no
 // primeiro que bate, comparando o sha256 dos dois lados em tempo constante
-// (tamanho fixo: não vaza o comprimento). Senha guardada vazia nunca confere.
+// (tamanho fixo: não vaza o comprimento). Senha guardada vazia nunca confere,
+// e senha que bate com mais de um usuário é recusada: com senhas iguais, o
+// login viraria um sorteio (a ordem de um map é aleatória).
 func MatchUser(passwords map[string]string, password string) (string, bool) {
 	typed := sha256.Sum256([]byte(password))
-	found := ""
+	found, matches := "", 0
 	for id, stored := range passwords {
 		want := sha256.Sum256([]byte(stored))
 		if subtle.ConstantTimeCompare(typed[:], want[:]) == 1 && stored != "" {
 			found = id
+			matches++
 		}
 	}
-	return found, found != ""
+	if matches != 1 {
+		return "", false
+	}
+	return found, true
 }
