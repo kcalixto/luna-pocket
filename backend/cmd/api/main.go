@@ -4,9 +4,11 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
@@ -18,7 +20,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/kcalixto/luna-pocket/backend/internal/auth"
+	"github.com/kcalixto/luna-pocket/backend/internal/category"
 	"github.com/kcalixto/luna-pocket/backend/internal/httpapi"
+	"github.com/kcalixto/luna-pocket/backend/internal/store"
 )
 
 type lambdaHandler func(context.Context, events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error)
@@ -27,19 +31,24 @@ func newLambdaHandler(engine *gin.Engine) lambdaHandler {
 	return ginadapter.NewV2(engine).ProxyWithContext
 }
 
-// newAuth monta o login sobre a tabela e as senhas do SSM do stage.
-func newAuth(ctx context.Context, stage, table string) (*auth.Handler, error) {
+// wire monta os módulos sobre a tabela e o SSM do stage.
+func wire(ctx context.Context, cfg *httpapi.Config, table string) error {
 	awsCfg, err := config.LoadDefaultConfig(ctx, config.WithRegion("sa-east-1"))
 	if err != nil {
-		return nil, err
+		return err
 	}
-	svc := auth.NewService(
-		auth.NewStore(dynamodb.NewFromConfig(awsCfg), table),
-		auth.NewSSMPasswords(ssm.NewFromConfig(awsCfg), stage, time.Now),
+	db := dynamodb.NewFromConfig(awsCfg)
+	cfg.Auth = auth.NewHandler(auth.NewService(
+		auth.NewStore(db, table),
+		auth.NewSSMPasswords(ssm.NewFromConfig(awsCfg), cfg.Stage, time.Now),
 		auth.Options{},
-	)
-	return auth.NewHandler(svc), nil
+	))
+	cfg.Categories = category.NewHandler(category.New(store.New(db, table), newCategoryID))
+	return nil
 }
+
+// newCategoryID gera o id de uma categoria nova (as do seed têm ids legíveis).
+func newCategoryID() string { return "cat_" + strings.ToLower(rand.Text()) }
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -52,12 +61,10 @@ func main() {
 	// header que só o CloudFront manda; vazio fora da Lambda
 	cfg := httpapi.Config{Stage: stage, OriginSecret: os.Getenv("ORIGIN_SECRET")}
 	if table := os.Getenv("TABLE_NAME"); table != "" {
-		h, err := newAuth(context.Background(), stage, table)
-		if err != nil {
+		if err := wire(context.Background(), &cfg, table); err != nil {
 			slog.Error("configuração AWS", "err", err)
 			os.Exit(1)
 		}
-		cfg.Auth = h
 	} else {
 		slog.Warn("sem TABLE_NAME: só /api/health responde")
 	}

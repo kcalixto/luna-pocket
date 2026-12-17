@@ -17,11 +17,22 @@ type Auth interface {
 	RequireSession(c *gin.Context)
 }
 
+// Categories são as rotas do cadastro de categorias (category.Handler cumpre).
+type Categories interface {
+	List(c *gin.Context)
+	Create(c *gin.Context)
+	Update(c *gin.Context)
+	Move(c *gin.Context)
+	Delete(c *gin.Context)
+}
+
 // Config carrega o que o router precisa saber do ambiente. É injetada pelo
 // main: o pacote não lê variável de ambiente.
 type Config struct {
 	Stage string
 	Auth  Auth // nil só nos testes do health
+	// Categories fica nil nos testes que não a usam.
+	Categories Categories
 	// OriginSecret é o valor do header X-Luna-Origin que só o CloudFront
 	// manda. Vazio (local) desliga a conferência.
 	OriginSecret string
@@ -60,6 +71,13 @@ func NewRouter(cfg Config) *gin.Engine {
 	private := api.Group("", cfg.Auth.RequireSession)
 	private.GET("/me", cfg.Auth.Me)
 	private.POST("/logout", cfg.Auth.Logout)
+	if cat := cfg.Categories; cat != nil {
+		private.GET("/categories", cat.List)
+		private.POST("/categories", cat.Create)
+		private.PUT("/categories/:id", cat.Update)
+		private.POST("/categories/:id/move", cat.Move)
+		private.DELETE("/categories/:id", cat.Delete)
+	}
 
 	// sem sessão, nem a existência de uma rota é revelada: 401 antes do 404
 	r.NoRoute(cfg.Auth.RequireSession, notFound)

@@ -88,8 +88,21 @@ func (stubAuth) RequireSession(c *gin.Context) {
 	c.Next()
 }
 
+// stubCategories responde com o nome da rota (o comportamento está testado em
+// internal/category).
+type stubCategories struct{}
+
+func (stubCategories) reply(c *gin.Context, route string) {
+	c.JSON(http.StatusOK, gin.H{"route": route, "id": c.Param("id")})
+}
+func (s stubCategories) List(c *gin.Context)   { s.reply(c, "list") }
+func (s stubCategories) Create(c *gin.Context) { s.reply(c, "create") }
+func (s stubCategories) Update(c *gin.Context) { s.reply(c, "update") }
+func (s stubCategories) Move(c *gin.Context)   { s.reply(c, "move") }
+func (s stubCategories) Delete(c *gin.Context) { s.reply(c, "delete") }
+
 func TestRouterWithAuth(t *testing.T) {
-	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}})
+	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, Categories: stubCategories{}})
 	tests := []struct {
 		name       string
 		method     string
@@ -102,6 +115,11 @@ func TestRouterWithAuth(t *testing.T) {
 		{"me exige sessão", http.MethodGet, "/api/me", false, http.StatusUnauthorized},
 		{"me com sessão", http.MethodGet, "/api/me", true, http.StatusOK},
 		{"logout exige sessão", http.MethodPost, "/api/logout", false, http.StatusUnauthorized},
+		{"categorias exigem sessão", http.MethodGet, "/api/categories", false, http.StatusUnauthorized},
+		{"criar categoria exige sessão", http.MethodPost, "/api/categories", false, http.StatusUnauthorized},
+		{"editar categoria exige sessão", http.MethodPut, "/api/categories/x", false, http.StatusUnauthorized},
+		{"mover exige sessão", http.MethodPost, "/api/categories/x/move", false, http.StatusUnauthorized},
+		{"excluir categoria exige sessão", http.MethodDelete, "/api/categories/x", false, http.StatusUnauthorized},
 		{"rota desconhecida sem sessão é 401", http.MethodGet, "/api/nao-existe", false, http.StatusUnauthorized},
 		{"rota desconhecida com sessão é 404", http.MethodGet, "/api/nao-existe", true, http.StatusNotFound},
 	}
@@ -161,4 +179,25 @@ func TestRouterRequiresOriginSecret(t *testing.T) {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/nao-existe", nil))
 	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestCategoryRoutes(t *testing.T) {
+	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, Categories: stubCategories{}})
+	tests := []struct{ method, path, route, id string }{
+		{http.MethodGet, "/api/categories", "list", ""},
+		{http.MethodPost, "/api/categories", "create", ""},
+		{http.MethodPut, "/api/categories/moveis", "update", "moveis"},
+		{http.MethodPost, "/api/categories/moveis/move", "move", "moveis"},
+		{http.MethodDelete, "/api/categories/moveis", "delete", "moveis"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			req := httptest.NewRequest(tt.method, tt.path, nil)
+			req.Header.Set("X-Test-Session", "1")
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			require.Equal(t, http.StatusOK, w.Code)
+			assert.JSONEq(t, `{"route":"`+tt.route+`","id":"`+tt.id+`"}`, w.Body.String())
+		})
+	}
 }
