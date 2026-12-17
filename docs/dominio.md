@@ -17,9 +17,10 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 | Recorrência | [`recurrence.go:34`](../backend/internal/domain/recurrence.go) | `OccurrencesBetween` junta fantasmas e registradas |
 | Contas a pagar | [`bills.go:20`](../backend/internal/domain/bills.go) | ordem e D3 |
 | Ações | [`actions.go:12`](../backend/internal/domain/actions.go) | `Reserve`, `Pay`, `Undo`, `DeleteExpense`, `Withdraw`, `Repay` devolvem transações novas; separar e pagar vão de 1 centavo até `MaxAmount` |
-| Alcance | [`scope.go:32`](../backend/internal/domain/scope.go) | `PlanDeleteExpense`, `SplitRecurring`, `FollowingInstallments` |
+| Alcance | [`scope.go:32`](../backend/internal/domain/scope.go) | `PlanDeleteExpense` (alcance obrigatório na fixa e na parcelada: `ErrInvalidScope`), `SplitRecurring`, `FollowingInstallments` |
+| Edição | [`edit.go:43`](../backend/internal/domain/edit.go) | `PlanEditExpense`: só esta (materializa a fantasma, `occurrence_date` fica); esta e as próximas na fixa (encerra e cria o modelo, ou edita no lugar na 1ª ocorrência, e reponta as registradas seguintes) e na parcelada (valor da parcela e datas mensais a partir da editada). Frequência e parcelas não mudam |
 | Parcelas | [`installments.go:6`](../backend/internal/domain/installments.go) | centavos na última (D4) |
-| Despesa nova | [`newexpense.go:43`](../backend/internal/domain/newexpense.go) | `PlanExpense(in, today, newID)`: valida (valor até `MaxAmount`, nome 1–60, descrição até 200, parcelas 2–48) e monta a única, o modelo da fixa ou as N parcelas, com `CreatedAt = today` na única e nas parcelas ([`newexpense.go:80`](../backend/internal/domain/newexpense.go), datas no dia de âncora) |
+| Despesa nova | [`newexpense.go:43`](../backend/internal/domain/newexpense.go) | `PlanExpense(in, today, newID)`: valida (`validateFields`, o mesmo da edição: valor até `MaxAmount`, nome 1–60, descrição até 200; parcelas 2–48) e monta a única, o modelo da fixa ou as N parcelas, com `CreatedAt = today` na única e nas parcelas ([`newexpense.go:90`](../backend/internal/domain/newexpense.go), datas no dia de âncora) |
 | Seed do handoff | `backend/internal/seed/seed.go` | converte `docs/handoff/mock/seed.json` para este modelo |
 
 ## Por que é assim

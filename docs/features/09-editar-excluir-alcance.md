@@ -51,6 +51,8 @@ Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as 
   - a ocorrência é gravada com os campos novos. Na fantasma ela é criada como `occ#<recurring>@<data>` (versão 0); na registrada, vai com trava de versão;
   - `occurrence_date` não muda; `date` pode mudar.
 - **Fixa, "esta e as próximas"**:
+  - a data pode mudar o **dia**, nunca o **mês** da ocorrência (`400 date_outside_month`; achado da revisão: com o mês mudando, a série duplicava num mês e, na edição no lugar, o ID de uma ocorrência passava a ser o da do mês seguinte, e uma ação caía na despesa errada);
+  - a data vem preenchida: **sem mudar, ela não reancora a série** (a regra fica no dia de antes e as datas movidas à mão ficam);
   - o modelo antigo termina na véspera da ocorrência (`SplitRecurring`) e nasce um **modelo novo** a partir da data editada, com os campos novos;
   - se a ocorrência é a primeira do modelo, ele é editado no lugar. Assim não sobra um modelo vazio, que contaria como uso da categoria e travaria a exclusão dela;
   - as **registradas seguintes** do modelo antigo, inclusive as excluídas (que servem de exceção), passam para o modelo novo:
@@ -62,7 +64,7 @@ Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as 
 - **Parcelada, "só esta"**: só aquela parcela.
 - **Parcelada, "esta e as próximas"**:
   - a parcela e as seguintes da compra (`FollowingInstallments`) recebem os campos e o **valor novo de parcela** (decisão do dono: o formulário mostra e edita o valor da parcela, não o total);
-  - a data nova vale para a editada, e as seguintes ficam mensais a partir dela, no mesmo dia (o 31 vira o último dia do mês), como na criação;
+  - se a data mudou, ela vale para a editada e as seguintes ficam mensais a partir dela, no mesmo dia (o 31 vira o último dia do mês), como na criação; sem mudar, as seguintes mantêm as datas;
   - vale para todas as seguintes, inclusive separadas e pagas.
 - **A edição não mexe no saldo**: nenhuma transação. O valor editado é o previsto; numa separada ou paga, o valor efetivo continua sendo o separado ou o pago.
 - **Quem**: qualquer um dos dois edita qualquer despesa.
@@ -81,6 +83,10 @@ Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as 
 - **Nada é apagado**: é `deleted: true` mais os estornos (nunca `DeleteItem`).
 - **Quem**: qualquer um dos dois.
 
+### Limites conhecidos (registrados, sem mudança)
+- **Fixa do dia 31**: o dia da regra é o do `start_date`. "Esta e as próximas" a partir de uma ocorrência de mês curto (28/02) faz a série seguir no dia 28. Guardar o dia à parte seria um atributo novo no modelo; fica para quando incomodar.
+- O "todo dia N" do diálogo de excluir sai da data da ocorrência: numa movida à mão ou num mês curto, mostra o dia dela, não o da regra.
+
 ### Escrita
 - Uma `TransactWriteItems` por ação:
   - as despesas (versão lida, ou 0 na criação);
@@ -89,11 +95,13 @@ Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as 
   - os estornos e o `BALANCE` (só ao excluir com movimento).
 - O limite é de 100 itens: uma parcelada de 48, editada a partir da 1ª, dá 48 despesas mais a categoria. Cabe.
 - **Concorrência**: qualquer versão mudada no meio dá `409 conflict`.
+- **Gravar uma fantasma trava o modelo** (separar, editar ou excluir "só esta"; achado da revisão): o modelo é regravado igual, com a versão lida. Um "esta e as próximas" simultâneo, que reponta as registradas do modelo, vira conflito em vez de deixar a gravada no modelo antigo ao lado da fantasma do novo.
+- **Modelo encerrado antes de começar não conta como uso da categoria** (excluir "esta e as próximas" na 1ª ocorrência; achado da revisão).
 
 ## Contrato da API (tudo atrás de sessão; o `id` no corpo, como na 08)
 | Método e rota | Entrada | Saída | Erros |
 |---|---|---|---|
-| `PUT /api/expenses` | `{id, scope, amount, date, name, description, category_id, responsible_user_id}` | `200 {expense}`: a despesa editada (com o ID novo, se era fantasma) | os `400` da criação (`invalid_amount`, `invalid_name`, `invalid_description`, `invalid_date`, `invalid_responsible`, `invalid_category`), `400 invalid_scope`, `400 invalid_body`, `404 not_found`, `409 conflict`, `415`, `401` |
+| `PUT /api/expenses` | `{id, scope, amount, date, name, description, category_id, responsible_user_id}` | `200 {expense}`: a despesa editada (com o ID novo, se era fantasma) | os `400` da criação (`invalid_amount`, `invalid_name`, `invalid_description`, `invalid_date`, `invalid_responsible`, `invalid_category`), `400 invalid_scope`, `400 date_outside_month`, `400 invalid_body`, `404 not_found`, `409 conflict`, `415`, `401` |
 | `POST /api/expenses/delete` | `{id, scope}` | `204` | `400 invalid_scope`, `400 invalid_body`, `404 not_found`, `409 conflict`, `415`, `401` |
 
 - O `id` pode ser de fantasma (`<recurring_id>@AAAA-MM-DD`). Se a ocorrência já foi gravada, vale a gravada (como na 08).
@@ -132,12 +140,13 @@ Pelo Detalhe, editar e excluir uma despesa lançada. Numa fixa ou parcelada, as 
   - **Cancelar** | **Excluir**, este na variante perigo (contorno e texto `--luna-perigo`);
   - ao excluir, o diálogo e o Detalhe fecham e a lista recarrega.
 - **Diálogo centralizado**: a `Folha` ganha a prop `centro`, um cartão no meio da tela em vez de preso embaixo. Ela reaproveita a pilha, o histórico (o voltar fecha só o diálogo), o foco preso e o `inert`.
-- **Erros** (como na 08), no diálogo:
+- **Erros** (como na 08):
   - conflito: "Essa despesa mudou enquanto você olhava. Feche e abra de novo.";
   - não existe mais: "Essa despesa não existe mais.";
   - genérico: "Não deu para salvar. Tente de novo." / "Não deu para excluir. Tente de novo.";
+  - data em outro mês: "Para mudar esta e as próximas, escolha um dia do mesmo mês." (no campo Data);
   - 409 e 404 recarregam a lista de trás;
-  - os erros de campo da edição aparecem no formulário, como na 07.
+  - **na exclusão**, o erro fica no diálogo; **na edição**, o diálogo fecha e todos os erros aparecem no formulário (os de campo no campo, os outros embaixo), onde dá para corrigir (alinhado na revisão).
 - Enquanto envia, os botões do diálogo ficam desabilitados.
 
 ## Critérios de aceite
