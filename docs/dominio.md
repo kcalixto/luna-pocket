@@ -16,10 +16,10 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 | Saldo | [`balance.go:6`](../backend/internal/domain/balance.go) | `Balance`, `BalanceAt` (D1), `Composition`, `ReservedByUser` |
 | Recorrência | [`recurrence.go:34`](../backend/internal/domain/recurrence.go) | `OccurrencesBetween` junta fantasmas e registradas |
 | Contas a pagar | [`bills.go:20`](../backend/internal/domain/bills.go) | ordem e D3 |
-| Ações | [`actions.go:12`](../backend/internal/domain/actions.go) | `Reserve`, `Pay`, `Undo`, `DeleteExpense`, `Withdraw`, `Repay` devolvem transações novas |
+| Ações | [`actions.go:12`](../backend/internal/domain/actions.go) | `Reserve`, `Pay`, `Undo`, `DeleteExpense`, `Withdraw`, `Repay` devolvem transações novas; separar e pagar vão de 1 centavo até `MaxAmount` |
 | Alcance | [`scope.go:32`](../backend/internal/domain/scope.go) | `PlanDeleteExpense`, `SplitRecurring`, `FollowingInstallments` |
 | Parcelas | [`installments.go:6`](../backend/internal/domain/installments.go) | centavos na última (D4) |
-| Despesa nova | [`newexpense.go:42`](../backend/internal/domain/newexpense.go) | `PlanExpense`: valida (valor até `MaxAmount`, nome 1–60, descrição até 200, parcelas 2–48) e monta a única, o modelo da fixa ou as N parcelas ([`newexpense.go:78`](../backend/internal/domain/newexpense.go), datas no dia de âncora) |
+| Despesa nova | [`newexpense.go:43`](../backend/internal/domain/newexpense.go) | `PlanExpense(in, today, newID)`: valida (valor até `MaxAmount`, nome 1–60, descrição até 200, parcelas 2–48) e monta a única, o modelo da fixa ou as N parcelas, com `CreatedAt = today` na única e nas parcelas ([`newexpense.go:80`](../backend/internal/domain/newexpense.go), datas no dia de âncora) |
 | Seed do handoff | `backend/internal/seed/seed.go` | converte `docs/handoff/mock/seed.json` para este modelo |
 
 ## Por que é assim
