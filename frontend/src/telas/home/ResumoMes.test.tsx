@@ -118,6 +118,21 @@ describe('ResumoMes', () => {
     await waitFor(() => expect(recebido.at(-1)).toMatchObject({ aPagar: 336590, separado: 25000, esperando: 71590, pago: 240000 }))
   })
 
+  it('na home de UserB: os números dela, a barra na cor dela e a folha A receber dela', async () => {
+    const { user } = montar({}, { pessoa: userB })
+    const c = await screen.findByRole('region', { name: 'Resumo do mês' })
+    expect(await within(c).findByTestId('a-pagar')).toHaveTextContent('R$ 990,00')
+    expect(within(c).getByTestId('a-receber')).toHaveTextContent('R$ 6.000,00')
+    expect(within(c).getByRole('progressbar').style.getPropertyValue('--cor-pessoa')).toBe('#F28DB2')
+    const f = await abrirFolha(user)
+    expect(f).toHaveTextContent('Dezembro 2026 · UserB')
+    await user.click(within(f).getByRole('button', { name: 'Nova receita' }))
+    const form = screen.getByRole('dialog', { name: 'Nova receita' })
+    // a receita nova começa com a pessoa da home
+    expect(within(form).getByRole('radio', { name: 'UserB' })).toBeChecked()
+    expect(within(form).getByRole('radio', { name: 'UserA' })).not.toBeChecked()
+  })
+
   it('sobra negativa: vermelha, com "−"', async () => {
     montar({ 'GET /api/month?month=2026-12': mes(DESPESAS, []) })
     const sobra = await within(await screen.findByRole('region', { name: 'Resumo do mês' })).findByTestId('sobra')

@@ -48,4 +48,32 @@ describe('Home', () => {
     expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/month?month=2026-12')).toHaveLength(2)
     expect(onMudou).toHaveBeenCalled() // a pílula de saldo (na Casca) recarrega
   })
+
+  it('o seletor abre a home de UserB: a faixa, os números e a lista dela; "Voltar para a minha home" volta', async () => {
+    const AGUA: DespesaConta = { ...LUZ, id: 'agua', name: 'Água', amount: 9500, effective_amount: 9500, responsible_user_id: 'userB', effective_user_id: 'userB', overdue: false }
+    const fetchMock = mockApi({
+      'GET /api/categories': () => json(200, []),
+      'GET /api/bills?month=2026-12': () => json(200, [{ kind: 'expense', expense: LUZ }]),
+      'GET /api/bills?month=2026-12&user=userB': () => json(200, [{ kind: 'expense', expense: AGUA }]),
+      'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [LUZ, AGUA], incomes: [] }),
+    })
+    render(<Home mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onNovo={() => {}} />)
+    const user = userEvent.setup()
+    const seletor = await screen.findByRole('group', { name: 'Home de' })
+    expect(within(seletor).getByRole('button', { name: 'UserA · você' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('Você está vendo a home de UserB')).not.toBeInTheDocument()
+
+    await user.click(within(seletor).getByRole('button', { name: 'UserB' }))
+    expect(within(seletor).getByRole('button', { name: 'UserB' })).toHaveAttribute('aria-pressed', 'true')
+    const faixa = screen.getByRole('region', { name: 'Você está vendo a home de UserB' })
+    expect(faixa).toHaveTextContent('Dá para separar e pagar as contas de UserB. Os saques são só leitura.')
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Resumo do mês' })).getByTestId('a-pagar')).toHaveTextContent('R$ 95,00'))
+    expect(await screen.findByRole('button', { name: 'Separar Água' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/bills?month=2026-12&user=userB')).toBe(true)
+
+    await user.click(within(faixa).getByRole('button', { name: 'Voltar para a minha home' }))
+    expect(screen.queryByRole('region', { name: /Você está vendo/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Separar Luz' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Resumo do mês' })).getByTestId('a-pagar')).toHaveTextContent('R$ 210,00')
+  })
 })

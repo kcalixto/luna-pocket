@@ -368,3 +368,39 @@ describe('rodapé de Contas a pagar', () => {
     expect(screen.queryByRole('list', { name: 'Totais do mês' })).not.toBeInTheDocument()
   })
 })
+
+describe('ContasAPagar na home de UserB (vista por UserA)', () => {
+  // GET /api/bills?month=2026-12&user=userB sobre o seed
+  const DE_B: Conta[] = [
+    despesa({ id: 'agua', name: 'Água', date: '2026-12-22', amount: 9500, effective_amount: 9500, responsible_user_id: 'userB', effective_user_id: 'userB' }),
+    {
+      kind: 'withdrawal',
+      withdrawal: {
+        id: 'presente',
+        date: '2026-12-06',
+        name: 'Presente da mãe',
+        description: '',
+        category_id: 'contas',
+        amount: 30000,
+        responsible_user_id: 'userB',
+        repaid: 0,
+        remaining: 30000,
+        repayments: [],
+      },
+    },
+  ]
+
+  it('lê a lista dela; o saque é só leitura (sem Restituir, sem abrir); a despesa mantém o Separar', async () => {
+    const { fetchMock, user } = montar({ 'GET /api/bills?month=2026-12&user=userB': () => json(200, DE_B) }, { pessoa: userB })
+    await waitFor(() => expect(linhas()).toHaveLength(2))
+    expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/bills?month=2026-12&user=userB')).toBe(true)
+    const presente = linhas()[1]!
+    expect(presente).toHaveTextContent('Presente da mãe')
+    expect(presente).toHaveTextContent('Só leitura')
+    expect(within(presente).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(presente).getByRole('img', { name: 'Saque de UserB' })).toBeInTheDocument()
+    expect(within(linhas()[0]!).getByRole('button', { name: 'Separar Água' })).toBeInTheDocument()
+    await user.click(presente)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})

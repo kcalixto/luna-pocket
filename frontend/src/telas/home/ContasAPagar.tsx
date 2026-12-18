@@ -19,6 +19,7 @@ type Props = {
   eu: User
   users: User[]
   today?: string // AAAA-MM-DD do /api/me (o "Editar saque" precisa)
+  pessoa?: User // de quem é a home (feature 12); sem ela, de quem está logado
   rodape?: ResumoHome | null // os totais do mês (o card os calcula do /api/month)
   versao: number // sobe quando um lançamento é salvo: recarrega
   onNovo: () => void
@@ -33,8 +34,8 @@ type Aberta =
   | { tipo: 'detalhe' | 'separar' | 'pagar'; despesa: DespesaConta; categoria?: Categoria }
   | { tipo: 'restituir' | 'saque'; saque: SaqueConta; categoria?: Categoria }
 
-async function buscar(mes: string): Promise<Lido> {
-  const [contas, categorias] = await Promise.all([contasAPagar(mes), listarCategorias()])
+async function buscar(mes: string, user?: string): Promise<Lido> {
+  const [contas, categorias] = await Promise.all([contasAPagar(mes, user), listarCategorias()])
   if (!contas) return { tipo: 'erro' }
   return { tipo: 'pronto', contas, categorias: categorias ?? [] }
 }
@@ -42,29 +43,32 @@ async function buscar(mes: string): Promise<Lido> {
 // "Contas a pagar · N" da Home (04-telas.md, Main): as despesas não pagas
 // da pessoa efetiva, na ordem da API (atrasadas primeiro), e depois os saques
 // pendentes dela (feature 11).
-export default function ContasAPagar({ mes, eu, users, today = '', rodape, versao, onNovo, onMudou }: Props) {
+export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, rodape, versao, onNovo, onMudou }: Props) {
   const [tentativa, setTentativa] = useState(0)
   const [aberta, setAberta] = useState<Aberta | null>(null)
   // a leitura guarda de qual pedido veio: pedido novo (mês, versão ou
   // tentativa) mostra o carregando até a resposta dele chegar. Recarga do
   // mesmo mês (depois de separar, pagar ou desfazer) mantém a lista na tela.
-  const pedido = `${mes}|${versao}|${tentativa}`
+  const outra = pessoa.id === eu.id ? undefined : pessoa.id
+  // a lista é do mês e da pessoa: trocar de home mostra o carregando, não a lista da outra
+  const chaveLista = `${mes}|${pessoa.id}`
+  const pedido = `${chaveLista}|${versao}|${tentativa}`
   const [lido, setLido] = useState<{
     pedido: string
     mes: string
     valor: Lido
   } | null>(null)
-  const estado: Estado = lido?.pedido === pedido ? lido.valor : lido?.mes === mes && lido.valor.tipo === 'pronto' ? lido.valor : { tipo: 'carregando' }
+  const estado: Estado = lido?.pedido === pedido ? lido.valor : lido?.mes === chaveLista && lido.valor.tipo === 'pronto' ? lido.valor : { tipo: 'carregando' }
 
   useEffect(() => {
     let ativo = true
-    void buscar(mes).then((valor) => {
-      if (ativo) setLido({ pedido, mes, valor })
+    void buscar(mes, outra).then((valor) => {
+      if (ativo) setLido({ pedido, mes: chaveLista, valor })
     })
     return () => {
       ativo = false
     }
-  }, [mes, pedido])
+  }, [mes, outra, chaveLista, pedido])
 
   const tentarDeNovo = useCallback(() => setTentativa((n) => n + 1), [])
   // depois de uma ação (ou de um 409/404 dela): a lista e quem está em volta recarregam
@@ -206,6 +210,7 @@ export default function ContasAPagar({ mes, eu, users, today = '', rodape, versa
                 <li key={`saque:${c.withdrawal.id}`}>
                   <LinhaSaque
                     saque={c.withdrawal}
+                    soLeitura={c.withdrawal.responsible_user_id !== eu.id}
                     categoria={categoria(c.withdrawal.category_id)}
                     pessoa={pessoa(c.withdrawal.responsible_user_id)}
                     onAbrir={() => setAberta({ tipo: 'saque', saque: c.withdrawal })}

@@ -1100,3 +1100,41 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .pilula-saldo-texto { display: flex; flex-direction: column; line-height: 1.15; }
 .pilula-saldo-rotulo { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--luna-texto-2); }
 .pilula-saldo-valor { font-size: 15px; font-weight: 800; white-space: nowrap; }
+
+/* seletor de home: as duas metades; a ativa na cor da pessoa */
+.seletor-home {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 16px 8px; padding: 5px; min-width: 0;
+  border: 1px solid var(--luna-linha); border-radius: 999px; background: var(--luna-superficie);
+}
+.seletor-home-opcao {
+  --cor-pessoa: var(--luna-luar);
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; min-width: 0; padding: 0 12px;
+  border: 1.5px solid transparent; border-radius: 999px; background: transparent;
+  color: var(--luna-texto-2); font: 700 15px var(--luna-fonte-app); cursor: pointer;
+}
+.seletor-home-opcao span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seletor-home-opcao.ativa {
+  border-color: var(--cor-pessoa); background: color-mix(in srgb, var(--cor-pessoa) 22%, var(--luna-superficie));
+  color: var(--luna-texto); font-weight: 800;
+}
+.seletor-home-opcao:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+
+/* faixa da home da outra pessoa (HomeOutro.png) */
+.faixa-outro {
+  --cor-pessoa: var(--luna-luar);
+  display: flex; gap: 12px; margin: 0 16px 8px; padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--cor-pessoa) 55%, transparent); border-radius: var(--luna-raio-cartao);
+  background: color-mix(in srgb, var(--cor-pessoa) 12%, var(--luna-noite));
+}
+.faixa-outro-icone { flex: none; color: var(--cor-pessoa); margin-top: 2px; }
+.faixa-outro-corpo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.faixa-outro-titulo { margin: 0; font-size: 16px; font-weight: 800; }
+.faixa-outro-texto { margin: 0; font-size: 14px; color: var(--luna-texto-2); }
+.faixa-outro-voltar {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; padding: 0;
+  border: 0; background: transparent; color: var(--luna-luar); font: 700 15px var(--luna-fonte-app); cursor: pointer;
+}
+.faixa-outro-voltar:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; border-radius: 8px; }
+
+/* saque da outra pessoa: sem ação */
+.so-leitura-selo { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--luna-texto-2); white-space: nowrap; }

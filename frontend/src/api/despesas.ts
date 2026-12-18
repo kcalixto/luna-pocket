@@ -84,9 +84,10 @@ export async function lancarEm(caminho: '/expenses' | '/incomes', dados: NovaDes
 }
 
 // null quando falha ou está sem conexão: a tela avisa e oferece tentar de novo
-export async function contasAPagar(mes: string): Promise<Conta[] | null> {
+// user: a home da outra pessoa (feature 12); sem ele, a de quem está logado
+export async function contasAPagar(mes: string, user?: string): Promise<Conta[] | null> {
   try {
-    const res = await apiGet(`/bills?month=${encodeURIComponent(mes)}`)
+    const res = await apiGet(`/bills?month=${encodeURIComponent(mes)}${user ? `&user=${encodeURIComponent(user)}` : ''}`)
     if (!res.ok) return null
     return (await res.json()) as Conta[]
   } catch {

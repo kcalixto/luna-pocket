@@ -114,6 +114,18 @@ describe('App: casca', () => {
     expect(caminho).toBe('/gestao')
   })
 
+  it('a home de UserB não fica: trocar de aba e voltar abre a minha', async () => {
+    mockApi({ ...HOME, 'GET /api/bills?month=2026-12&user=userB': () => json(200, []), 'GET /api/me': () => json(200, meA) })
+    abrir()
+    const user = userEvent.setup()
+    await user.click(within(await screen.findByRole('group', { name: 'Home de' })).getByRole('button', { name: 'UserB' }))
+    expect(screen.getByRole('region', { name: 'Você está vendo a home de UserB' })).toBeInTheDocument()
+    await user.click(within(abas()).getByRole('link', { name: 'Gestão' }))
+    await user.click(within(abas()).getByRole('link', { name: 'Home' }))
+    expect(within(await screen.findByRole('group', { name: 'Home de' })).getByRole('button', { name: 'UserA · você' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('region', { name: /Você está vendo/ })).not.toBeInTheDocument()
+  })
+
   it('abrir /gestao direto mostra a Gestão, com os dois avatares', async () => {
     mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
     abrir('/gestao')

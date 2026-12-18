@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react'
 import type { User } from '../api/auth'
 import type { Categoria } from '../api/categorias'
 import type { SaqueConta } from '../api/despesas'
@@ -11,43 +12,62 @@ type Props = {
   pessoa?: User
   onAbrir: () => void // o "Editar saque"
   onRestituir: () => void
+  // saque da outra pessoa (HomeOutro.png): só leitura, sem abrir e sem Restituir
+  soLeitura?: boolean
 }
 
 // Linha de saque das contas a pagar (Main.png): ladrilho tracejado com o
 // selo do responsável, a etiqueta SAQUE e a descrição, a barra do devolvido,
 // "R$ x de R$ y devolvidos", o que falta em verde-água e a pílula Restituir.
-// Saque nunca atrasa. O corpo e a pílula são botões irmãos.
-export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRestituir }: Props) {
+// Saque nunca atrasa. O corpo e a pílula são botões irmãos. Só leitura, o
+// corpo não é botão e a pílula vira "Só leitura" com o cadeado.
+export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRestituir, soLeitura = false }: Props) {
   const devolvidos = `${formatarReais(s.repaid)} de ${formatarReais(s.amount)} devolvidos`
+  const conteudo = (
+    <>
+      <span className="ladrilho-com-selo ladrilho-saque">
+        <Ladrilho cor={categoria?.color ?? '#8790AD'} icone={categoria?.icon ?? 'ellipsis'} borda="#5FD4C4" />
+        {pessoa && <Avatar nome={pessoa.name} cor={pessoa.color} tamanho={20} rotulo={`Saque de ${pessoa.name}`} className="selo-avatar" />}
+      </span>
+      <span className="linha-despesa-texto">
+        <span className="linha-saque-titulo">
+          <span className="etiqueta-saque">SAQUE</span>
+          <strong className="linha-saque-nome">{s.name}</strong>
+        </span>
+        <progress className="barra-devolvido" aria-label="Devolvido" value={s.repaid} max={s.amount} />
+        <span className="linha-saque-meta">{devolvidos}</span>
+      </span>
+    </>
+  )
   return (
-    <div className="linha-despesa linha-saque">
-      <button
-        type="button"
-        className="linha-despesa-corpo"
-        aria-label={`${s.name}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`}
-        onClick={onAbrir}
-      >
-        <span className="ladrilho-com-selo ladrilho-saque">
-          <Ladrilho cor={categoria?.color ?? '#8790AD'} icone={categoria?.icon ?? 'ellipsis'} borda="#5FD4C4" />
-          {pessoa && <Avatar nome={pessoa.name} cor={pessoa.color} tamanho={20} rotulo={`Saque de ${pessoa.name}`} className="selo-avatar" />}
-        </span>
-        <span className="linha-despesa-texto">
-          <span className="linha-saque-titulo">
-            <span className="etiqueta-saque">SAQUE</span>
-            <strong className="linha-saque-nome">{s.name}</strong>
-          </span>
-          <progress className="barra-devolvido" aria-label="Devolvido" value={s.repaid} max={s.amount} />
-          <span className="linha-saque-meta">{devolvidos}</span>
-        </span>
-      </button>
+    <div className={soLeitura ? 'linha-despesa linha-saque so-leitura' : 'linha-despesa linha-saque'}>
+      {soLeitura ? (
+        <div className="linha-despesa-corpo">{conteudo}</div>
+      ) : (
+        <button
+          type="button"
+          className="linha-despesa-corpo"
+          aria-label={`${s.name}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`}
+          onClick={onAbrir}
+        >
+          {conteudo}
+        </button>
+      )}
       <span className="linha-despesa-lado">
         <span className="linha-saque-falta">
           <span className="linha-saque-falta-rotulo">Falta</span>
           <span className="linha-saque-falta-valor">{formatarReais(s.remaining)}</span>
         </span>
-        <button type="button" className="pilula pilula-restituir" aria-label={`Restituir ${s.name}`} onClick={onRestituir}>
-          Restituir
-        </button>
+        {soLeitura ? (
+          <span className="so-leitura-selo">
+            <Lock size={18} aria-hidden="true" />
+            Só leitura
+          </span>
+        ) : (
+          <button type="button" className="pilula pilula-restituir" aria-label={`Restituir ${s.name}`} onClick={onRestituir}>
+            Restituir
+          </button>
+        )}
       </span>
     </div>
   )

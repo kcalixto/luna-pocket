@@ -10,7 +10,8 @@ import { comSinal } from './sinal'
 
 type Props = {
   mes: string
-  eu: User // a home é de quem está logado até a feature 12
+  eu: User
+  pessoa?: User // de quem é a home (feature 12); sem ela, de quem está logado
   users: User[]
   today: string
   versao: number // sobe quando algo muda na Home (lançamento, ação na lista): recarrega
@@ -30,7 +31,7 @@ async function buscar(mes: string): Promise<Lido> {
 // Receitas), a Sobra do mês e "As contas usam X% da renda" (feature 12). As somas saem
 // da lista limpa do mês (ADR 0004: o front só soma): A pagar pela pessoa
 // efetiva, com o valor efetivo; A receber pelo responsável (02-dados.md).
-export default function ResumoMes({ mes, eu, users, today, versao, onResumo }: Props) {
+export default function ResumoMes({ mes, eu, pessoa = eu, users, today, versao, onResumo }: Props) {
   const [tentativa, setTentativa] = useState(0)
   const [aberta, setAberta] = useState(false)
   const pedido = `${mes}|${versao}|${tentativa}`
@@ -53,9 +54,9 @@ export default function ResumoMes({ mes, eu, users, today, versao, onResumo }: P
   const pronto = lido?.mes === mes ? lido.pronto : null
   const erro = lido?.pedido === pedido && lido.valor.tipo === 'erro'
 
-  const resumo = pronto ? resumoHome(pronto.dados, eu.id) : null
+  const resumo = pronto ? resumoHome(pronto.dados, pessoa.id) : null
   const { aPagar, aReceber, sobra, pct } = resumo ?? { aPagar: 0, aReceber: 0, sobra: 0, pct: null }
-  const minhas = pronto ? pronto.dados.receitas.filter((r) => r.responsible_user_id === eu.id) : []
+  const minhas = pronto ? pronto.dados.receitas.filter((r) => r.responsible_user_id === pessoa.id) : []
 
   // o rodapé da lista recebe os números da última leitura boa
   const chave = resumo ? JSON.stringify(resumo) : ''
@@ -69,7 +70,7 @@ export default function ResumoMes({ mes, eu, users, today, versao, onResumo }: P
       {aberta && pronto && (
         <Receitas
           mes={mes}
-          pessoa={eu}
+          pessoa={pessoa}
           users={users}
           today={today}
           receitas={minhas}
@@ -139,7 +140,7 @@ export default function ResumoMes({ mes, eu, users, today, versao, onResumo }: P
             aria-label={`As contas usam ${formatarPct(pct)} da renda`}
             value={pct === null ? 0 : Math.min(aPagar, aReceber)}
             max={Math.max(aReceber, 1)}
-            style={{ '--cor-pessoa': eu.color } as CSSProperties}
+            style={{ '--cor-pessoa': pessoa.color } as CSSProperties}
           />
         </div>
       </section>

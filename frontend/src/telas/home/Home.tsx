@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import FaixaOutro from './FaixaOutro'
 import type { ResumoHome } from './resumo'
+import SeletorHome from './SeletorHome'
 import type { User } from '../../api/auth'
 import ContasAPagar from './ContasAPagar'
 import ResumoMes from './ResumoMes'
@@ -19,12 +21,18 @@ type Props = {
 export default function Home({ mes, eu, users, today, versao, onNovo, onMudou }: Props) {
   const [mudancas, setMudancas] = useState(0)
   const [resumo, setResumo] = useState<ResumoHome | null>(null)
+  // a home aberta (feature 12): sempre começa na de quem está logado
+  const [pessoaId, setPessoaId] = useState(eu.id)
+  const pessoa = users.find((u) => u.id === pessoaId) ?? eu
   return (
     <>
-      <ResumoMes mes={mes} eu={eu} users={users} today={today} versao={versao + mudancas} onResumo={setResumo} />
+      <SeletorHome eu={eu} users={users} pessoa={pessoa} onEscolher={(u) => setPessoaId(u.id)} />
+      {pessoa.id !== eu.id && <FaixaOutro pessoa={pessoa} onVoltar={() => setPessoaId(eu.id)} />}
+      <ResumoMes mes={mes} eu={eu} pessoa={pessoa} users={users} today={today} versao={versao + mudancas} onResumo={setResumo} />
       <ContasAPagar
         mes={mes}
         eu={eu}
+        pessoa={pessoa}
         users={users}
         today={today}
         rodape={resumo}
