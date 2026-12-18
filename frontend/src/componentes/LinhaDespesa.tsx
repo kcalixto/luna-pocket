@@ -23,7 +23,8 @@ const ESTADO = { pending: 'Pendente', reserved: 'Separada', paid: 'Paga' } as co
 // pronto da API (ADR 0004). O corpo e a pílula são botões irmãos.
 export default function LinhaDespesa({ despesa: d, categoria, pessoa, onAbrir, onAcao }: Props) {
   const nome = nomeComParcela(d)
-  const meta = `${ESTADO[d.status]} · ${d.overdue ? 'venceu' : 'vence'} ${dataCurta(d.date)}`
+  // paga não vence mais: "Paga · 05/12" (as pagas da Gestão, 13)
+  const meta = d.status === 'paid' ? `Paga · ${dataCurta(d.date)}` : `${ESTADO[d.status]} · ${d.overdue ? 'venceu' : 'vence'} ${dataCurta(d.date)}`
   return (
     <div className="linha-despesa">
       <button type="button" className="linha-despesa-corpo" aria-label={`${nome}: ${meta}${pessoa ? `, conta para ${pessoa.name}` : ''}`} onClick={onAbrir}>

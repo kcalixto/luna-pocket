@@ -16,6 +16,9 @@ const HOME = {
   'GET /api/month?month=2027-01': () => json(200, { month: '2027-01', expenses: [], incomes: [] }),
   'GET /api/bills?month=2026-12': () => json(200, []),
   'GET /api/bills?month=2027-01': () => json(200, []),
+  // a Gestão (13): as contas dos dois
+  'GET /api/bills?month=2026-12&user=all': () => json(200, []),
+  'GET /api/bills?month=2027-01&user=all': () => json(200, []),
   'GET /api/categories': () => json(200, []),
   'GET /api/balance': () => json(200, { balance: 83740 }),
 }
@@ -112,6 +115,41 @@ describe('App: casca', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('link', { name: 'Saldo R$\u00a0837,40' }))
     expect(caminho).toBe('/gestao')
+    expect(await screen.findByRole('region', { name: 'Saldo reservado · conta conjunta' })).toBeInTheDocument()
+  })
+
+  it('restituir pela Gestão: a pílula da Home relê o saldo ao voltar', async () => {
+    let atual = 83740
+    const farmacia = {
+      id: 'farmacia',
+      date: '2026-12-02',
+      name: 'Farmácia',
+      description: '',
+      category_id: 'saude',
+      amount: 20000,
+      responsible_user_id: 'userA',
+      repaid: 15000,
+      remaining: 5000,
+      repayments: [{ amount: 15000, date: '2026-12-09' }],
+    }
+    mockApi({
+      ...HOME,
+      'GET /api/me': () => json(200, meA),
+      'GET /api/balance': () => json(200, { balance: atual }),
+      'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [], incomes: [], withdrawals: [farmacia], balance: atual }),
+      'GET /api/bills?month=2026-12&user=all': () => json(200, atual === 83740 ? [{ kind: 'withdrawal', withdrawal: farmacia }] : []),
+      'POST /api/withdrawals/repay': () => {
+        atual = 88740
+        return json(200, { withdrawal: { ...farmacia, repaid: 20000, remaining: 0 } })
+      },
+    })
+    abrir('/gestao')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Restituir Farmácia' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Restituir saque' })).getByRole('button', { name: /^Restituir R\$/ }))
+    await waitFor(() => expect(screen.getByTestId('saldo')).toHaveTextContent('R$ 887,40'))
+    await user.click(within(abas()).getByRole('link', { name: 'Home' }))
+    expect(await screen.findByRole('link', { name: 'Saldo R$\u00a0887,40' })).toBeInTheDocument()
   })
 
   it('a home de UserB não fica: trocar de aba e voltar abre a minha', async () => {

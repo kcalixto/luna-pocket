@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react'
+import { Check, Lock } from 'lucide-react'
 import type { User } from '../api/auth'
 import type { Categoria } from '../api/categorias'
 import type { SaqueConta } from '../api/despesas'
@@ -62,6 +62,12 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
           <span className="so-leitura-selo">
             <Lock size={18} aria-hidden="true" />
             Só leitura
+          </span>
+        ) : s.remaining === 0 ? (
+          // quitado (os restituídos da Gestão, 13): nada a restituir; o corpo abre o Editar saque
+          <span className="saque-quitado">
+            <Check size={18} aria-hidden="true" />
+            Restituído
           </span>
         ) : (
           <button type="button" className="pilula pilula-restituir" aria-label={`Restituir ${s.name}`} onClick={onRestituir}>

@@ -6,6 +6,7 @@ import { mesDe } from '../mes'
 import Ajustes from '../telas/Ajustes'
 import FormDespesa from '../telas/despesa/FormDespesa'
 import FormSaque from '../telas/saque/FormSaque'
+import Gestao from '../telas/gestao/Gestao'
 import Home from '../telas/home/Home'
 import Mensal from '../telas/Mensal'
 import Avatar from './Avatar'
@@ -25,7 +26,7 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   const [form, setForm] = useState<Tipo | 'saque' | null>(null)
   // sobe a cada lançamento salvo: as listas recarregam
   const [versao, setVersao] = useState(0)
-  // sobe a cada ação na lista da Home (separar, pagar, restituir...): a pílula relê o saldo
+  // sobe a cada ação nas listas da Home e da Gestão (separar, pagar, restituir...): a pílula relê o saldo
   const [mudancas, setMudancas] = useState(0)
   const propsMes = { mes, mesAtual, onMudarMes: setMes }
 
@@ -62,7 +63,9 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
                     ))}
                   </span>
                 }
-              />
+              >
+                <Gestao mes={mes} eu={me.user} users={me.users} today={me.today} versao={versao} onMudou={() => setMudancas((n) => n + 1)} />
+              </Mensal>
             }
           />
           <Route path="/graficos" element={<Mensal {...propsMes} titulo="Gráficos" />} />

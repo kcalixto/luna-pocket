@@ -1140,3 +1140,71 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* saque da outra pessoa: sem ação */
 .so-leitura-selo { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--luna-texto-2); white-space: nowrap; }
 .so-leitura .linha-despesa-corpo { cursor: default; }
+
+/* ── Feature 13: Gestão ── */
+.gestao { display: flex; flex-direction: column; gap: 16px; padding: 8px 16px; }
+
+.card-saldo {
+  display: flex; flex-direction: column; gap: 8px; padding: 20px;
+  border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); background: var(--luna-superficie);
+}
+.card-saldo-rotulo {
+  display: flex; align-items: center; gap: 10px; margin: 0;
+  font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--luna-texto-2);
+}
+.card-saldo-valor { margin: 4px 0 0; font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.card-saldo-nota { margin: 0; font-size: 15px; color: var(--luna-texto-2); }
+.composicao { display: flex; flex-direction: column; gap: 14px; margin: 8px 0 0; padding: 16px 0 0; list-style: none; border-top: 1px solid var(--luna-linha); }
+.composicao li { display: flex; flex-direction: column; gap: 8px; }
+.composicao-linha { display: flex; align-items: flex-start; gap: 12px; }
+.composicao-marcador { flex: none; display: grid; place-items: center; width: 18px; height: 22px; }
+.composicao-rotulo { flex: 1; min-width: 0; font-size: 16px; color: var(--luna-texto-2); }
+.composicao-valor { flex: none; font-size: 16px; font-weight: 800; white-space: nowrap; }
+.composicao-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 30px; }
+.chip-pessoa {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px;
+  border-radius: 999px; background: var(--luna-superficie-2); font-size: 14px; color: var(--luna-texto-2);
+}
+.chip-pessoa strong { color: var(--luna-texto); font-weight: 800; }
+
+.totais-mes {
+  margin: 0; padding: 0; list-style: none;
+  border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); background: var(--luna-superficie); overflow: hidden;
+}
+.total-linha { display: flex; align-items: center; gap: 14px; padding: 16px; }
+.total-linha + .total-linha { border-top: 1px solid var(--luna-linha); }
+.total-icone { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--luna-raio-ladrilho); }
+.total-texto { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.total-titulo { font-size: 16px; font-weight: 800; }
+.total-detalhe { font-size: 14px; color: var(--luna-texto-2); }
+.total-valor { flex: none; font-size: 17px; font-weight: 800; white-space: nowrap; }
+.total-receitas .total-icone { color: var(--luna-receita); background: color-mix(in srgb, var(--luna-receita) 14%, transparent); }
+.total-receitas .total-valor { color: var(--luna-receita); }
+.total-despesas .total-icone { color: var(--luna-despesa); background: color-mix(in srgb, var(--luna-despesa) 14%, transparent); }
+.total-despesas .total-valor { color: var(--luna-despesa); }
+.total-saques .total-icone { color: var(--luna-saque); background: color-mix(in srgb, var(--luna-saque) 14%, transparent); }
+.total-saques .total-valor { color: var(--luna-saque); }
+
+.secao-gestao { display: flex; flex-direction: column; gap: 12px; }
+.secao-nota { font-size: 14px; color: var(--luna-texto-2); }
+.lista-vazia { margin: 0; padding: 16px; border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); color: var(--luna-texto-2); }
+
+/* linha recolhível do fim da lista ("2 pagas este mês ▾") */
+.recolhivel + .recolhivel, .lista-contas + .recolhivel { border-top: 1px solid var(--luna-linha); }
+.recolhivel-botao {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 16px;
+  border: 0; background: color-mix(in srgb, var(--luna-superficie-2) 60%, transparent);
+  color: var(--luna-texto-2); font: 600 15px var(--luna-fonte-app); text-align: left; cursor: pointer;
+}
+.recolhivel-botao:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: -2px; }
+.recolhivel-marcador { flex: none; display: grid; place-items: center; }
+.recolhivel-texto { flex: 1; min-width: 0; }
+.recolhivel-valor { flex: none; color: var(--luna-texto); font-weight: 800; white-space: nowrap; }
+.recolhivel-chevron { flex: none; transition: transform 0.2s; }
+.recolhivel-chevron.aberta { transform: rotate(180deg); }
+.recolhivel-lista { border: 0; border-top: 1px solid var(--luna-linha); border-radius: 0; background: transparent; }
+.avatares-pequenos .avatar + .avatar { margin-left: -8px; }
+@media (prefers-reduced-motion: reduce) { .recolhivel-chevron { transition: none; } }
+
+/* saque quitado (os restituídos): sem Restituir */
+.saque-quitado { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 700; color: var(--luna-paga); white-space: nowrap; }

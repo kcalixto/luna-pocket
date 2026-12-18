@@ -1,0 +1,132 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { json, mockApi } from '../../test-api'
+import { CATEGORIAS, CONTAS_TODOS, FARMACIA, MES_API, PRESENTE, saque, userA, userB } from './fixtures-teste'
+import Gestao from './Gestao'
+
+const ROTAS = {
+  'GET /api/categories': () => json(200, CATEGORIAS),
+  'GET /api/month?month=2026-12': () => json(200, MES_API),
+  'GET /api/bills?month=2026-12&user=all': () => json(200, CONTAS_TODOS),
+}
+
+function montar(rotas: Record<string, unknown> = {}, onMudou = vi.fn<() => void>()) {
+  const fetchMock = mockApi({ ...ROTAS, ...(rotas as typeof ROTAS) })
+  render(<Gestao mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onMudou={onMudou} />)
+  return { fetchMock, onMudou, user: userEvent.setup() }
+}
+
+
+describe('Gestão (07-aceite)', () => {
+  it('o card do saldo: valor, a explicação, a composição e os chips por pessoa', async () => {
+    montar()
+    const card = await screen.findByRole('region', { name: 'Saldo reservado · conta conjunta' })
+    expect(within(card).getByTestId('saldo')).toHaveTextContent('R$ 837,40')
+    expect(card).toHaveTextContent('Dinheiro separado para as contas. Receitas não entram aqui.')
+    const comp = within(card).getByRole('list', { name: 'De onde vem o saldo' })
+    const linhas = within(comp).getAllByRole('listitem')
+    expect(linhas[0]).toHaveTextContent(/Separado, aguardando pagamento\s*\+R\$\s1\.150,00/)
+    expect(linhas[0]).toHaveTextContent(/UserA\s*R\$\s250,00/)
+    expect(linhas[0]).toHaveTextContent(/UserB\s*R\$\s900,00/)
+    expect(linhas[1]).toHaveTextContent(/Saques a restituir\s*−R\$\s350,00/)
+    expect(linhas[2]).toHaveTextContent(/Sobras de contas pagas\s*\+R\$\s37,40/)
+  })
+
+  it('os totais do mês', async () => {
+    montar()
+    const totais = await screen.findByRole('list', { name: 'Totais do mês' })
+    const [receitas, despesas, saques] = within(totais).getAllByRole('listitem')
+    expect(receitas).toHaveTextContent(/Receitas.*UserA R\$\s6\.500,00 · UserB R\$\s6\.000,00.*R\$\s12\.500,00/)
+    expect(despesas).toHaveTextContent(/Despesas.*pagas R\$\s3\.080,00 · abertas R\$\s2\.049,90.*R\$\s5\.129,90/)
+    expect(saques).toHaveTextContent(/Saques.*restituído R\$\s150,00 · falta R\$\s350,00.*R\$\s500,00/)
+  })
+
+  it('despesas em aberto dos dois, na ordem da API, com as ações; as pagas recolhidas', async () => {
+    const { user } = montar()
+    const secao = await screen.findByRole('region', { name: /Despesas em aberto/ })
+    expect(within(secao).getByRole('heading')).toHaveTextContent('Despesas em aberto · 8')
+    expect(secao).toHaveTextContent('dos dois')
+    const lista = within(secao).getByRole('list', { name: 'Despesas em aberto' })
+    const nomes = within(lista)
+      .getAllByRole('listitem')
+      .map((li) => li.querySelector('.linha-despesa-nome')?.textContent)
+    expect(nomes).toEqual(['Luz', 'Gás', 'Sofá · 3/10', 'Streaming', 'Internet', 'Água', 'Plano pet', 'Mercado'])
+    expect(within(lista).getByRole('button', { name: 'Separar Água' })).toBeInTheDocument()
+    expect(within(lista).getByRole('button', { name: 'Pagar Mercado' })).toBeInTheDocument()
+
+    const pagas = within(secao).getByRole('button', { name: /2 pagas este mês/ })
+    expect(pagas).toHaveTextContent(/2 pagas este mês\s*R\$\s3\.080,00/)
+    expect(pagas).toHaveAttribute('aria-expanded', 'false')
+    expect(within(secao).queryByRole('list', { name: 'Pagas este mês' })).not.toBeInTheDocument()
+    await user.click(pagas)
+    expect(pagas).toHaveAttribute('aria-expanded', 'true')
+    const abertas = within(secao).getByRole('list', { name: 'Pagas este mês' })
+    expect(within(abertas).getByRole('button', { name: /^Aluguel: Paga · 05\/12/ })).toBeInTheDocument()
+    expect(within(abertas).getByRole('button', { name: /^Condomínio: Paga · 08\/12/ })).toBeInTheDocument()
+    // a paga abre o Detalhe (que tem o desfazer)
+    await user.click(within(abertas).getByRole('button', { name: /^Aluguel/ }))
+    expect(screen.getByRole('dialog', { name: 'Aluguel' })).toBeInTheDocument()
+    await user.click(pagas)
+    expect(pagas).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('saques a restituir dos dois: o meu com Restituir, o do outro só leitura; sem restituídos, sem a linha', async () => {
+    montar()
+    const secao = await screen.findByRole('region', { name: /Saques a restituir/ })
+    expect(within(secao).getByRole('heading')).toHaveTextContent('Saques a restituir · 2')
+    expect(within(secao).getByRole('button', { name: 'Restituir Farmácia' })).toBeInTheDocument()
+    expect(within(secao).queryByRole('button', { name: /Presente da mãe/ })).not.toBeInTheDocument()
+    expect(secao).toHaveTextContent('Só leitura')
+    expect(within(secao).queryByRole('button', { name: /restituíd/ })).not.toBeInTheDocument()
+  })
+
+  it('restituídos do mês numa linha recolhível: o meu abre o Editar saque, o do outro é só leitura', async () => {
+    const meu = saque('cinema', 'Cinema', '2026-12-04', 'lazer', 4000, 'userA', 4000)
+    const dela = saque('taxi', 'Táxi', '2026-12-07', 'lazer', 3000, 'userB', 3000)
+    const { user } = montar({ 'GET /api/month?month=2026-12': () => json(200, { ...MES_API, withdrawals: [FARMACIA, meu, PRESENTE, dela] }) })
+    const secao = await screen.findByRole('region', { name: /Saques a restituir/ })
+    const linha = within(secao).getByRole('button', { name: /2 restituídos este mês/ })
+    expect(linha).toHaveTextContent(/2 restituídos este mês\s*R\$\s70,00/)
+    await user.click(linha)
+    const lista = within(secao).getByRole('list', { name: 'Restituídos este mês' })
+    expect(within(lista).getByText('Táxi')).toBeInTheDocument()
+    expect(within(lista).queryByRole('button', { name: /Táxi/ })).not.toBeInTheDocument()
+    // quitado não tem Restituir
+    expect(within(lista).queryByRole('button', { name: /^Restituir/ })).not.toBeInTheDocument()
+    await user.click(within(lista).getByRole('button', { name: /^Cinema/ }))
+    expect(screen.getByRole('dialog', { name: 'Editar saque' })).toBeInTheDocument()
+  })
+
+  it('separar pela Gestão recarrega tudo e avisa a Casca', async () => {
+    const luz = MES_API.expenses.find((d) => d.id === 'luz')!
+    const separada = { ...luz, status: 'reserved' as const, reservation: { user_id: 'userA', amount: 21000, date: '2026-12-16' } }
+    const { fetchMock, onMudou, user } = montar({
+      'GET /api/balance': () => json(200, { balance: 83740 }),
+      'POST /api/expenses/reserve': () => json(200, { expense: separada }),
+      'GET /api/month?month=2026-12': [() => json(200, MES_API), () => json(200, { ...MES_API, balance: 104740 })],
+    })
+    await user.click(await screen.findByRole('button', { name: 'Separar Luz' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Separar dinheiro' })).getByRole('button', { name: /^Separar R\$/ }))
+    await waitFor(() => expect(screen.getByTestId('saldo')).toHaveTextContent('R$ 1.047,40'))
+    expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12&user=all')).toHaveLength(2)
+    expect(onMudou).toHaveBeenCalledTimes(1)
+  })
+
+  it('carregando e erro com tentar de novo', async () => {
+    const { user } = montar({ 'GET /api/month?month=2026-12': [() => json(500, {}), () => json(200, MES_API)] })
+    expect(screen.getByRole('status', { name: 'Carregando' })).toBeInTheDocument()
+    expect(await screen.findByText('Não deu para carregar a Gestão.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByTestId('saldo')).toHaveTextContent('R$ 837,40')
+  })
+
+  it('listas vazias: os textos curtos', async () => {
+    montar({
+      'GET /api/bills?month=2026-12&user=all': () => json(200, []),
+      'GET /api/month?month=2026-12': () => json(200, { ...MES_API, expenses: [], withdrawals: [] }),
+    })
+    expect(await screen.findByText('Nenhuma despesa em aberto.')).toBeInTheDocument()
+    expect(screen.getByText('Nenhum saque a restituir.')).toBeInTheDocument()
+  })
+})
