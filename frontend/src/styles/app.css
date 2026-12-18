@@ -1152,7 +1152,7 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
   display: flex; align-items: center; gap: 10px; margin: 0;
   font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--luna-texto-2);
 }
-.card-saldo-valor { margin: 4px 0 0; font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.card-saldo-valor { margin: 4px 0 0; font-size: 46px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 .card-saldo-nota { margin: 0; font-size: 15px; color: var(--luna-texto-2); }
 .composicao { display: flex; flex-direction: column; gap: 14px; margin: 8px 0 0; padding: 16px 0 0; list-style: none; border-top: 1px solid var(--luna-linha); }
 .composicao li { display: flex; flex-direction: column; gap: 8px; }
@@ -1202,7 +1202,7 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .recolhivel-valor { flex: none; color: var(--luna-texto); font-weight: 800; white-space: nowrap; }
 .recolhivel-chevron { flex: none; transition: transform 0.2s; }
 .recolhivel-chevron.aberta { transform: rotate(180deg); }
-.recolhivel-lista { border: 0; border-top: 1px solid var(--luna-linha); border-radius: 0; background: transparent; }
+.cartao-contas .recolhivel-lista { border: 0; border-top: 1px solid var(--luna-linha); border-radius: 0; background: transparent; }
 .avatares-pequenos .avatar + .avatar { margin-left: -8px; }
 @media (prefers-reduced-motion: reduce) { .recolhivel-chevron { transition: none; } }
 

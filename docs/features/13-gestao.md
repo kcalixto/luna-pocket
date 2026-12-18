@@ -126,7 +126,7 @@ Nada muda na tabela. A composição e o separado por pessoa já são calculados 
 
 ## Verificação em dev
 - `GET /api/month?month=2026-12` e `GET /api/bills?month=2026-12&user=all` sem cookie → `401`; health e `/` → `200`.
-- O bundle tem "SALDO RESERVADO" e "pagas este mês".
+- O bundle tem "Saldo reservado · conta conjunta" (a caixa alta vem do CSS) e "pagas este mês".
 - `BALANCE` = soma das transações (a feature não grava nada).
 
 ## Perguntas em aberto

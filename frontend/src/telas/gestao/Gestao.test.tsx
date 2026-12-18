@@ -17,7 +17,6 @@ function montar(rotas: Record<string, unknown> = {}, onMudou = vi.fn<() => void>
   return { fetchMock, onMudou, user: userEvent.setup() }
 }
 
-
 describe('Gestão (07-aceite)', () => {
   it('o card do saldo: valor, a explicação, a composição e os chips por pessoa', async () => {
     montar()
@@ -31,6 +30,25 @@ describe('Gestão (07-aceite)', () => {
     expect(linhas[0]).toHaveTextContent(/UserB\s*R\$\s900,00/)
     expect(linhas[1]).toHaveTextContent(/Saques a restituir\s*−R\$\s350,00/)
     expect(linhas[2]).toHaveTextContent(/Sobras de contas pagas\s*\+R\$\s37,40/)
+  })
+
+  it('sobra negativa (pagou mais que o separado) sai com o menos tipográfico', async () => {
+    montar({
+      'GET /api/month?month=2026-12': () =>
+        json(200, { ...MES_API, balance: 78740, composition: { reserved_awaiting: 25000, withdrawals_to_repay: 35000, paid_leftovers: -1260 } }),
+    })
+    const comp = await screen.findByRole('list', { name: 'De onde vem o saldo' })
+    expect(within(comp).getAllByRole('listitem')[2]).toHaveTextContent(/Sobras de contas pagas\s*−R\$\s12,60$/)
+  })
+
+  it('lançar pelo "+" (versão nova) recarrega a Gestão', async () => {
+    const fetchMock = mockApi(ROTAS)
+    const props = { mes: '2026-12', eu: userA, users: [userA, userB], today: '2026-12-16' }
+    const { rerender } = render(<Gestao {...props} versao={0} />)
+    await screen.findByTestId('saldo')
+    rerender(<Gestao {...props} versao={1} />)
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/month?month=2026-12')).toHaveLength(2))
+    expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12&user=all')).toHaveLength(2)
   })
 
   it('os totais do mês', async () => {
@@ -58,10 +76,13 @@ describe('Gestão (07-aceite)', () => {
     const pagas = within(secao).getByRole('button', { name: /2 pagas este mês/ })
     expect(pagas).toHaveTextContent(/2 pagas este mês\s*R\$\s3\.080,00/)
     expect(pagas).toHaveAttribute('aria-expanded', 'false')
+    // fechada, a lista não existe: o aria-controls só aponta para ela aberta
+    expect(pagas).not.toHaveAttribute('aria-controls')
     expect(within(secao).queryByRole('list', { name: 'Pagas este mês' })).not.toBeInTheDocument()
     await user.click(pagas)
     expect(pagas).toHaveAttribute('aria-expanded', 'true')
     const abertas = within(secao).getByRole('list', { name: 'Pagas este mês' })
+    expect(pagas).toHaveAttribute('aria-controls', abertas.id)
     expect(within(abertas).getByRole('button', { name: /^Aluguel: Paga · 05\/12/ })).toBeInTheDocument()
     expect(within(abertas).getByRole('button', { name: /^Condomínio: Paga · 08\/12/ })).toBeInTheDocument()
     // a paga abre o Detalhe (que tem o desfazer)
@@ -92,8 +113,9 @@ describe('Gestão (07-aceite)', () => {
     const lista = within(secao).getByRole('list', { name: 'Restituídos este mês' })
     expect(within(lista).getByText('Táxi')).toBeInTheDocument()
     expect(within(lista).queryByRole('button', { name: /Táxi/ })).not.toBeInTheDocument()
-    // quitado não tem Restituir
+    // quitado não tem Restituir: o selo "Restituído" (o do outro continua "Só leitura")
     expect(within(lista).queryByRole('button', { name: /^Restituir/ })).not.toBeInTheDocument()
+    expect(within(lista).getByText('Restituído')).toBeInTheDocument()
     await user.click(within(lista).getByRole('button', { name: /^Cinema/ }))
     expect(screen.getByRole('dialog', { name: 'Editar saque' })).toBeInTheDocument()
   })

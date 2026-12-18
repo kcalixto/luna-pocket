@@ -3,6 +3,7 @@ import type { SaldoComposto } from '../../api/mes'
 import Avatar from '../../componentes/Avatar'
 import MarcadorEstado from '../../componentes/MarcadorEstado'
 import { formatarReais } from '../../dinheiro'
+import { sempreComSinal } from '../home/sinal'
 
 type Props = { saldo: SaldoComposto; users: User[] }
 
@@ -27,7 +28,7 @@ export default function CardSaldo({ saldo: s, users }: Props) {
               <MarcadorEstado estado="reserved" />
             </span>
             <span className="composicao-rotulo">Separado, aguardando pagamento</span>
-            <span className="composicao-valor">+{formatarReais(s.separadoAguardando)}</span>
+            <span className="composicao-valor">{sempreComSinal(s.separadoAguardando)}</span>
           </span>
           <span className="composicao-chips">
             {users.map((u) => (
@@ -54,7 +55,7 @@ export default function CardSaldo({ saldo: s, users }: Props) {
               <img src="/lua.svg" alt="" width="16" height="16" />
             </span>
             <span className="composicao-rotulo">Sobras de contas pagas</span>
-            <span className="composicao-valor">+{formatarReais(s.sobras)}</span>
+            <span className="composicao-valor">{sempreComSinal(s.sobras)}</span>
           </span>
         </li>
       </ul>

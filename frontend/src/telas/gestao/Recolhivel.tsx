@@ -14,7 +14,7 @@ export default function Recolhivel({ resumo, rotuloLista, children }: Props) {
   const id = useId()
   return (
     <div className="recolhivel">
-      <button type="button" className="recolhivel-botao" aria-expanded={aberta} aria-controls={id} onClick={() => setAberta((a) => !a)}>
+      <button type="button" className="recolhivel-botao" aria-expanded={aberta} aria-controls={aberta ? id : undefined} onClick={() => setAberta((a) => !a)}>
         {resumo}
         <ChevronDown className={aberta ? 'recolhivel-chevron aberta' : 'recolhivel-chevron'} size={20} aria-hidden="true" />
       </button>
