@@ -56,9 +56,14 @@ const CONHECIDOS: readonly string[] = ['invalid_amount', 'invalid_name', 'invali
 export type ResultadoDespesa = { ok: true; valor: number } | { ok: false; erro: ErroDespesa }
 
 // valor: itens gravados (1, ou as N parcelas)
-export async function lancarDespesa(dados: NovaDespesa): Promise<ResultadoDespesa> {
+export function lancarDespesa(dados: NovaDespesa): Promise<ResultadoDespesa> {
+  return lancarEm('/expenses', dados)
+}
+
+// Lançar despesa ou receita: o mesmo corpo e os mesmos erros (feature 10).
+export async function lancarEm(caminho: '/expenses' | '/incomes', dados: NovaDespesa): Promise<ResultadoDespesa> {
   try {
-    const res = await apiPost('/expenses', dados)
+    const res = await apiPost(caminho, dados)
     const body = (await res.json().catch(() => ({}))) as { count?: number; error?: string }
     if (res.ok && typeof body.count === 'number') return { ok: true, valor: body.count }
     if (body.error && CONHECIDOS.includes(body.error)) return { ok: false, erro: body.error as ErroDespesa }
@@ -138,10 +143,24 @@ const CAMPOS: readonly string[] = ['invalid_amount', 'invalid_name', 'invalid_ca
 
 // Devolve a despesa editada (com o ID novo, se era fantasma).
 export async function editarDespesa(id: string, alcance: Alcance | undefined, dados: EdicaoDespesa): Promise<ResultadoEdicao> {
+  const r = await editarEm<DespesaConta>('/expenses', 'expense', id, alcance, dados)
+  return r.ok ? { ok: true, despesa: r.valor } : r
+}
+
+// Editar despesa ou receita: o mesmo corpo e os mesmos erros; a resposta vem
+// em {expense} ou {income} (feature 10).
+export async function editarEm<T>(
+  caminho: '/expenses' | '/incomes',
+  chave: 'expense' | 'income',
+  id: string,
+  alcance: Alcance | undefined,
+  dados: EdicaoDespesa,
+): Promise<{ ok: true; valor: T } | { ok: false; erro: ErroEdicao }> {
   try {
-    const res = await apiSend('PUT', '/expenses', { id, scope: alcance, ...dados })
-    const body = (await res.json().catch(() => ({}))) as { expense?: DespesaConta; error?: string }
-    if (res.ok && body.expense) return { ok: true, despesa: body.expense }
+    const res = await apiSend('PUT', caminho, { id, scope: alcance, ...dados })
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown> & { error?: string }
+    const valor = body[chave] as T | undefined
+    if (res.ok && valor) return { ok: true, valor }
     if (res.status === 409) return { ok: false, erro: 'conflito' }
     if (res.status === 404) return { ok: false, erro: 'not_found' }
     if (body.error && CAMPOS.includes(body.error)) return { ok: false, erro: body.error as ErroEdicao }
@@ -153,9 +172,13 @@ export async function editarDespesa(id: string, alcance: Alcance | undefined, da
 
 export type ResultadoExclusao = { ok: true } | { ok: false; erro: 'not_found' | 'conflito' | 'falha' }
 
-export async function excluirDespesa(id: string, alcance?: Alcance): Promise<ResultadoExclusao> {
+export function excluirDespesa(id: string, alcance?: Alcance): Promise<ResultadoExclusao> {
+  return excluirEm('/expenses/delete', id, alcance)
+}
+
+export async function excluirEm(caminho: '/expenses/delete' | '/incomes/delete', id: string, alcance?: Alcance): Promise<ResultadoExclusao> {
   try {
-    const res = await apiPost('/expenses/delete', { id, scope: alcance })
+    const res = await apiPost(caminho, { id, scope: alcance })
     if (res.ok) return { ok: true }
     if (res.status === 409) return { ok: false, erro: 'conflito' }
     if (res.status === 404) return { ok: false, erro: 'not_found' }
