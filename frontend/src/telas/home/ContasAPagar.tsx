@@ -2,15 +2,11 @@ import { CircleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
-import { type Conta, type DespesaConta, type SaqueConta, contasAPagar } from '../../api/despesas'
+import { type Conta, contasAPagar } from '../../api/despesas'
 import EstadoVazio from '../../componentes/EstadoVazio'
 import LinhaDespesa from '../../componentes/LinhaDespesa'
 import LinhaSaque from '../../componentes/LinhaSaque'
-import Detalhe from '../despesa/Detalhe'
-import Pagar from '../despesa/Pagar'
-import Separar from '../despesa/Separar'
-import FormSaque from '../saque/FormSaque'
-import Restituir from '../saque/Restituir'
+import FolhaConta, { type Aberta } from './FolhaConta'
 import RodapeContas from './RodapeContas'
 import type { ResumoHome } from './resumo'
 
@@ -28,11 +24,6 @@ type Props = {
 
 type Estado = { tipo: 'carregando' } | { tipo: 'erro' } | { tipo: 'pronto'; contas: Conta[]; categorias: Categoria[] }
 type Lido = { tipo: 'erro' } | { tipo: 'pronto'; contas: Conta[]; categorias: Categoria[] }
-// a folha aberta guarda a despesa (ou o saque) do momento em que abriu
-// (e a categoria: uma recarga que falha não a tira do Detalhe aberto)
-type Aberta =
-  | { tipo: 'detalhe' | 'separar' | 'pagar'; despesa: DespesaConta; categoria?: Categoria }
-  | { tipo: 'restituir' | 'saque'; saque: SaqueConta; categoria?: Categoria }
 
 async function buscar(mes: string, user?: string): Promise<Lido> {
   const [contas, categorias] = await Promise.all([contasAPagar(mes, user), listarCategorias()])
@@ -87,45 +78,7 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
 
   // as folhas ficam fora dos ramos de carregando/erro: a recarga não as fecha
   const folha = aberta && (
-    <>
-      {aberta.tipo === 'detalhe' && (
-        <Detalhe
-          despesa={aberta.despesa}
-          categoria={aberta.categoria}
-          eu={eu}
-          users={users}
-          onMudou={mudou}
-          onExcluida={() => concluir(aberta)}
-          onFechar={() => setAberta(null)}
-        />
-      )}
-      {aberta.tipo === 'separar' && (
-        <Separar despesa={aberta.despesa} eu={eu} users={users} onFeito={() => concluir(aberta)} onFechar={() => setAberta(null)} onDesatualizada={mudou} />
-      )}
-      {aberta.tipo === 'pagar' && <Pagar despesa={aberta.despesa} onFeito={() => concluir(aberta)} onFechar={() => setAberta(null)} onDesatualizada={mudou} />}
-      {aberta.tipo === 'restituir' && (
-        <Restituir
-          saque={aberta.saque}
-          categoria={aberta.categoria}
-          onFeito={() => concluir(aberta)}
-          onFechar={() => setAberta(null)}
-          onDesatualizada={mudou}
-        />
-      )}
-      {aberta.tipo === 'saque' && (
-        <FormSaque
-          eu={eu}
-          users={users}
-          today={today}
-          saque={aberta.saque}
-          onSalvo={() => concluir(aberta)}
-          onMudou={mudou}
-          onExcluido={() => concluir(aberta)}
-          onFechar={() => setAberta(null)}
-          onDesatualizada={mudou}
-        />
-      )}
-    </>
+    <FolhaConta aberta={aberta} eu={eu} users={users} today={today} onFechar={() => setAberta(null)} onConcluida={() => concluir(aberta)} onMudou={mudou} />
   )
 
   // a folha fica sempre na mesma posição (o 2º filho do fragmento): a lista
