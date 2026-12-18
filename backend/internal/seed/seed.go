@@ -132,7 +132,7 @@ func convert(raw rawSeed) (data Data, err error) {
 
 	for _, s := range raw.Saques {
 		w := domain.Withdrawal{
-			ID: s.ID, Date: domain.MustDate(s.Data), Description: s.Descricao, CategoryID: s.CategoriaID,
+			ID: s.ID, Date: domain.MustDate(s.Data), Name: s.Descricao, CategoryID: s.CategoriaID,
 			Amount: s.Valor, ResponsibleUserID: s.ResponsavelID,
 		}
 		data.Withdrawals = append(data.Withdrawals, w)

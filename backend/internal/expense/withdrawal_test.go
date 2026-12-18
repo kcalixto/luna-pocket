@@ -26,12 +26,12 @@ func (s *stubService) farmacia() domain.WithdrawalView {
 }
 
 func (s *stubService) CreateWithdrawal(_ context.Context, in domain.NewWithdrawal) (domain.WithdrawalView, error) {
-	s.wdCalls = append(s.wdCalls, fmt.Sprintf("create:%s:%s", in.Description, in.ResponsibleUserID))
+	s.wdCalls = append(s.wdCalls, fmt.Sprintf("create:%s:%s", in.Name, in.ResponsibleUserID))
 	s.wdCreate = in
 	if s.createErr != nil {
 		return domain.WithdrawalView{}, s.createErr
 	}
-	w := domain.Withdrawal{ID: "novo", Date: in.Date, Description: in.Description, CategoryID: in.CategoryID, Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID}
+	w := domain.Withdrawal{ID: "novo", Date: in.Date, Name: in.Name, Description: in.Description, CategoryID: in.CategoryID, Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID}
 	return domain.ViewWithdrawal(w, domain.NewLedger(nil)), nil
 }
 
@@ -69,28 +69,31 @@ func withdrawalOf(t *testing.T, body []byte) map[string]any {
 func TestCreateWithdrawal(t *testing.T) {
 	r, svc := setup(t)
 	w := do(r, http.MethodPost, "/api/withdrawals",
-		`{"date":"2026-12-16","description":"Mercado","category_id":"saude","amount":20000,"responsible_user_id":"userB"}`)
+		`{"date":"2026-12-16","name":"Mercado","description":"da semana","category_id":"saude","amount":20000,"responsible_user_id":"userB"}`)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	assert.Equal(t, domain.NewWithdrawal{Date: today, Description: "Mercado", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userB"}, svc.wdCreate)
+	assert.Equal(t, domain.NewWithdrawal{Date: today, Name: "Mercado", Description: "da semana", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userB"}, svc.wdCreate)
 	got := withdrawalOf(t, w.Body.Bytes())
 	assert.Equal(t, "novo", got["id"])
+	assert.Equal(t, "Mercado", got["name"])
+	assert.Equal(t, "da semana", got["description"])
 	assert.Equal(t, float64(20000), got["remaining"])
 	assert.Equal(t, []any{}, got["repayments"])
 }
 
 func TestCreateWithdrawalErrors(t *testing.T) {
 	cases := map[error]string{
-		domain.ErrInvalidAmount:                "invalid_amount",
-		domain.ErrInvalidDate:                  "invalid_date",
-		domain.ErrInvalidWithdrawalDescription: "invalid_description",
-		ledger.ErrInvalidCategory:              "invalid_category",
-		ledger.ErrInvalidResponsible:           "invalid_responsible",
+		domain.ErrInvalidAmount:      "invalid_amount",
+		domain.ErrInvalidDate:        "invalid_date",
+		domain.ErrInvalidName:        "invalid_name",
+		domain.ErrInvalidDescription: "invalid_description",
+		ledger.ErrInvalidCategory:    "invalid_category",
+		ledger.ErrInvalidResponsible: "invalid_responsible",
 	}
 	for err, code := range cases {
 		t.Run(code, func(t *testing.T) {
 			r, svc := setup(t)
 			svc.createErr = fmt.Errorf("novo saque: %w", err)
-			w := do(r, http.MethodPost, "/api/withdrawals", `{"date":"2026-12-16","description":"x","category_id":"saude","amount":1,"responsible_user_id":"userA"}`)
+			w := do(r, http.MethodPost, "/api/withdrawals", `{"date":"2026-12-16","name":"x","category_id":"saude","amount":1,"responsible_user_id":"userA"}`)
 			assert.Equal(t, http.StatusBadRequest, w.Code)
 			assert.JSONEq(t, `{"error":"`+code+`"}`, w.Body.String())
 		})
@@ -111,9 +114,9 @@ func TestWithdrawalActionsUseTheSessionUser(t *testing.T) {
 
 	w = do(r, http.MethodPost, "/api/withdrawals/undo", `{"id":"farmacia"}`)
 	require.Equal(t, http.StatusOK, w.Code)
-	w = do(r, http.MethodPut, "/api/withdrawals", `{"id":"farmacia","date":"2026-12-02","description":"Remédio","category_id":"saude","amount":30000,"responsible_user_id":"userB"}`)
+	w = do(r, http.MethodPut, "/api/withdrawals", `{"id":"farmacia","date":"2026-12-02","name":"Remédio","description":"","category_id":"saude","amount":30000,"responsible_user_id":"userB"}`)
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Equal(t, domain.WithdrawalEdit{Date: domain.MustDate("2026-12-02"), Description: "Remédio", CategoryID: "saude", Amount: 30000}, svc.wdEdit)
+	assert.Equal(t, domain.WithdrawalEdit{Date: domain.MustDate("2026-12-02"), Name: "Remédio", CategoryID: "saude", Amount: 30000}, svc.wdEdit)
 	w = do(r, http.MethodPost, "/api/withdrawals/delete", `{"id":"farmacia"}`)
 	require.Equal(t, http.StatusNoContent, w.Code)
 
@@ -139,7 +142,7 @@ func TestWithdrawalActionErrors(t *testing.T) {
 	routes := []struct{ method, path, body string }{
 		{http.MethodPost, "/api/withdrawals/repay", `{"id":"farmacia","amount":1}`},
 		{http.MethodPost, "/api/withdrawals/undo", `{"id":"farmacia"}`},
-		{http.MethodPut, "/api/withdrawals", `{"id":"farmacia","date":"2026-12-02","description":"x","category_id":"saude","amount":1}`},
+		{http.MethodPut, "/api/withdrawals", `{"id":"farmacia","date":"2026-12-02","name":"x","category_id":"saude","amount":1}`},
 		{http.MethodPost, "/api/withdrawals/delete", `{"id":"farmacia"}`},
 	}
 	for _, c := range cases {

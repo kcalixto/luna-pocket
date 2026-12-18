@@ -293,11 +293,12 @@ func TestCategoriesRoundTripWithVersionAndDeleted(t *testing.T) {
 }
 
 func TestDeletedWithdrawalRoundTrip(t *testing.T) {
-	w := domain.Withdrawal{ID: "w", Date: domain.MustDate("2026-12-02"), Description: "Farmácia", CategoryID: "saude", Amount: 100, ResponsibleUserID: "userA", Deleted: true}
+	w := domain.Withdrawal{ID: "w", Date: domain.MustDate("2026-12-02"), Name: "Farmácia", Description: "remédios", CategoryID: "saude", Amount: 100, ResponsibleUserID: "userA", Deleted: true}
 	in := captureCommit(t, store.Change{Withdrawals: []store.WithdrawalWrite{{Withdrawal: w, Version: 3}}})
 	items := putItems(in, "WITHDRAWAL")
 	require.Len(t, items, 1)
 	assert.Contains(t, items[0], "deleted")
+	assert.Equal(t, "Farmácia", items[0]["name"].(*types.AttributeValueMemberS).Value)
 
 	db := &mockDB{}
 	queryReturns(db, "WITHDRAWAL", items)
@@ -305,4 +306,21 @@ func TestDeletedWithdrawalRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, w, got[0].Value)
 	assert.Equal(t, 4, got[0].Version)
+}
+
+// Os saques de dev gravados antes da feature 12 só têm "description", que era
+// o nome deles: na leitura ela vira o nome, com a descrição vazia.
+func TestWithdrawalWithoutNameReadsDescriptionAsName(t *testing.T) {
+	item := map[string]types.AttributeValue{
+		"pk": &types.AttributeValueMemberS{Value: "WITHDRAWAL"}, "sk": &types.AttributeValueMemberS{Value: "farmacia"},
+		"date": &types.AttributeValueMemberS{Value: "2026-12-02"}, "description": &types.AttributeValueMemberS{Value: "Farmácia"},
+		"category_id": &types.AttributeValueMemberS{Value: "saude"}, "amount": &types.AttributeValueMemberN{Value: "20000"},
+		"responsible_user_id": &types.AttributeValueMemberS{Value: "userA"}, "version": &types.AttributeValueMemberN{Value: "1"},
+	}
+	db := &mockDB{}
+	queryReturns(db, "WITHDRAWAL", []map[string]types.AttributeValue{item})
+	got, err := store.New(db, table).Withdrawals(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "Farmácia", got[0].Value.Name)
+	assert.Empty(t, got[0].Value.Description)
 }

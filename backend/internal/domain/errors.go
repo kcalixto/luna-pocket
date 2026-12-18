@@ -18,8 +18,6 @@ var (
 	ErrInvalidScope        = errors.New("escolha onde aplicar: só esta ou esta e as próximas")
 	ErrDateOutsideMonth    = errors.New("em esta e as próximas, a data muda o dia, não o mês")
 	ErrBelowRepaid         = errors.New("o valor não pode ficar abaixo do já devolvido")
-	// ErrInvalidWithdrawalDescription: a descrição é o nome do saque.
-	ErrInvalidWithdrawalDescription = errors.New("descrição deve ter de 1 a 60 caracteres")
 	// ErrGhostNotMaterialized: a ocorrência fantasma precisa ser gravada
 	// (Materialize) antes de receber uma transação.
 	ErrGhostNotMaterialized = errors.New("ocorrência ainda não registrada")

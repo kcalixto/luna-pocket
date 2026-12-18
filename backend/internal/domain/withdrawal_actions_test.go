@@ -28,10 +28,10 @@ func TestWithdrawalViewMovements(t *testing.T) {
 }
 
 func TestPlanWithdrawal(t *testing.T) {
-	in := domain.NewWithdrawal{Date: today, Description: "  Farmácia  ", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userA"}
+	in := domain.NewWithdrawal{Date: today, Name: "  Farmácia  ", Description: "  remédios do mês  ", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userA"}
 	w, tx, err := domain.PlanWithdrawal(in, seqIDs())
 	require.NoError(t, err)
-	assert.Equal(t, domain.Withdrawal{ID: "novo-1", Date: today, Description: "Farmácia", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userA"}, w)
+	assert.Equal(t, domain.Withdrawal{ID: "novo-1", Date: today, Name: "Farmácia", Description: "remédios do mês", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userA"}, w)
 	assert.Equal(t, domain.Transaction{ID: "novo-2", Kind: domain.KindWithdrawal, Delta: -20000, Date: today, UserID: "userA", WithdrawalID: "novo-1"}, tx)
 
 	cases := map[string]struct {
@@ -41,8 +41,9 @@ func TestPlanWithdrawal(t *testing.T) {
 		"valor zero":      {func(n *domain.NewWithdrawal) { n.Amount = 0 }, domain.ErrInvalidAmount},
 		"valor acima":     {func(n *domain.NewWithdrawal) { n.Amount = domain.MaxAmount + 1 }, domain.ErrInvalidAmount},
 		"sem data":        {func(n *domain.NewWithdrawal) { n.Date = domain.Date{} }, domain.ErrInvalidDate},
-		"sem descrição":   {func(n *domain.NewWithdrawal) { n.Description = "   " }, domain.ErrInvalidWithdrawalDescription},
-		"descrição longa": {func(n *domain.NewWithdrawal) { n.Description = strings.Repeat("a", 61) }, domain.ErrInvalidWithdrawalDescription},
+		"sem nome":        {func(n *domain.NewWithdrawal) { n.Name = "   " }, domain.ErrInvalidName},
+		"nome longo":      {func(n *domain.NewWithdrawal) { n.Name = strings.Repeat("a", 61) }, domain.ErrInvalidName},
+		"descrição longa": {func(n *domain.NewWithdrawal) { n.Description = strings.Repeat("a", 201) }, domain.ErrInvalidDescription},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -129,12 +130,13 @@ func TestUndoRepaymentSameDayTakesTheHigherN(t *testing.T) {
 func TestPlanEditWithdrawal(t *testing.T) {
 	data := loadSeed(t)
 	v := farmacia(t, nil)
-	edit := domain.WithdrawalEdit{Date: v.Date, Description: "Remédio", CategoryID: "saude", Amount: 20000}
+	edit := domain.WithdrawalEdit{Date: v.Date, Name: "Remédio", Description: "", CategoryID: "saude", Amount: 20000}
 
 	w, txs, err := domain.PlanEditWithdrawal(v, edit, today, seqIDs())
 	require.NoError(t, err)
 	assert.Empty(t, txs, "sem mudar o valor, nada no saldo")
-	assert.Equal(t, "Remédio", w.Description)
+	assert.Equal(t, "Remédio", w.Name)
+	assert.Empty(t, w.Description, "a descrição é opcional")
 	assert.Equal(t, "userA", w.ResponsibleUserID)
 
 	edit.Amount = 30000
@@ -153,9 +155,12 @@ func TestPlanEditWithdrawal(t *testing.T) {
 	edit.Amount = 10000
 	_, _, err = domain.PlanEditWithdrawal(v, edit, today, seqIDs())
 	assert.ErrorIs(t, err, domain.ErrBelowRepaid)
-	edit.Amount, edit.Description = 20000, ""
+	edit.Amount, edit.Name = 20000, ""
 	_, _, err = domain.PlanEditWithdrawal(v, edit, today, seqIDs())
-	assert.ErrorIs(t, err, domain.ErrInvalidWithdrawalDescription)
+	assert.ErrorIs(t, err, domain.ErrInvalidName)
+	edit.Name, edit.Description = "Remédio", strings.Repeat("a", 201)
+	_, _, err = domain.PlanEditWithdrawal(v, edit, today, seqIDs())
+	assert.ErrorIs(t, err, domain.ErrInvalidDescription)
 }
 
 func TestPlanDeleteWithdrawal(t *testing.T) {

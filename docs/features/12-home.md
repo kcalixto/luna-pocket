@@ -1,6 +1,6 @@
 # 12 · Home completa (e o Nome no saque)
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Fechar a Home: o % da renda no card, o rodapé de Contas a pagar, a pílula de saldo e a home da outra pessoa (com os saques dela só leitura). Antes disso, um ajuste da 11: o saque ganha **Nome** obrigatório, com a descrição opcional, como a despesa e a receita.

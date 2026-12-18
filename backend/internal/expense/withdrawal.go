@@ -10,6 +10,7 @@ import (
 
 type newWithdrawalJSON struct {
 	Date              string `json:"date"`
+	Name              string `json:"name"`
 	Description       string `json:"description"`
 	CategoryID        string `json:"category_id"`
 	Amount            int64  `json:"amount"`
@@ -21,6 +22,7 @@ type newWithdrawalJSON struct {
 type editWithdrawalJSON struct {
 	ID          string `json:"id"`
 	Date        string `json:"date"`
+	Name        string `json:"name"`
 	Description string `json:"description"`
 	CategoryID  string `json:"category_id"`
 	Amount      int64  `json:"amount"`
@@ -43,7 +45,7 @@ func (h *Handler) CreateWithdrawal(c *gin.Context) {
 		return
 	}
 	v, err := h.svc.CreateWithdrawal(c.Request.Context(), domain.NewWithdrawal{
-		Date: date, Description: in.Description, CategoryID: in.CategoryID,
+		Date: date, Name: in.Name, Description: in.Description, CategoryID: in.CategoryID,
 		Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID,
 	})
 	if err != nil {
@@ -64,7 +66,7 @@ func (h *Handler) EditWithdrawal(c *gin.Context) {
 		return
 	}
 	v, err := h.svc.EditWithdrawal(c.Request.Context(), h.userID(c), in.ID, domain.WithdrawalEdit{
-		Date: date, Description: in.Description, CategoryID: in.CategoryID, Amount: in.Amount,
+		Date: date, Name: in.Name, Description: in.Description, CategoryID: in.CategoryID, Amount: in.Amount,
 	})
 	respondWithdrawal(c, v, err)
 }

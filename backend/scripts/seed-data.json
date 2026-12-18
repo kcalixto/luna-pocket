@@ -561,7 +561,7 @@
     "date": {
       "S": "2026-12-02"
     },
-    "description": {
+    "name": {
       "S": "Farmácia"
     },
     "pk": {
@@ -587,7 +587,7 @@
     "date": {
       "S": "2026-12-06"
     },
-    "description": {
+    "name": {
       "S": "Presente da mãe"
     },
     "pk": {

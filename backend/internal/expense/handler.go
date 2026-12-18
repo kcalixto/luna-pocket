@@ -141,6 +141,7 @@ type paymentJSON struct {
 type withdrawalJSON struct {
 	ID                string          `json:"id"`
 	Date              string          `json:"date"`
+	Name              string          `json:"name"`
 	Description       string          `json:"description"`
 	CategoryID        string          `json:"category_id"`
 	Amount            int64           `json:"amount"`
@@ -183,7 +184,7 @@ func toExpenseJSON(v domain.ExpenseView) *expenseJSON {
 
 func toWithdrawalJSON(v domain.WithdrawalView) *withdrawalJSON {
 	return &withdrawalJSON{
-		ID: v.ID, Date: v.Date.String(), Description: v.Description, CategoryID: v.CategoryID,
+		ID: v.ID, Date: v.Date.String(), Name: v.Name, Description: v.Description, CategoryID: v.CategoryID,
 		Amount: v.Amount, ResponsibleUserID: v.ResponsibleUserID, Repaid: v.Repaid, Remaining: v.Remaining,
 		Repayments: repaymentsJSON(v.Repayments),
 	}
@@ -374,7 +375,6 @@ var badRequests = []struct {
 	{domain.ErrInvalidDate, "invalid_date"},
 	{domain.ErrInvalidName, "invalid_name"},
 	{domain.ErrInvalidDescription, "invalid_description"},
-	{domain.ErrInvalidWithdrawalDescription, "invalid_description"},
 	{domain.ErrExceedsRemaining, "exceeds_remaining"},
 	{domain.ErrBelowRepaid, "below_repaid"},
 	{domain.ErrInvalidInstallments, "invalid_installments"},

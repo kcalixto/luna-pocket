@@ -48,7 +48,7 @@ func TestCreateWithdrawal(t *testing.T) {
 	svc, f := setup(t)
 	ctx := context.Background()
 	v, err := svc.CreateWithdrawal(ctx, domain.NewWithdrawal{
-		Date: domain.MustDate("2026-12-16"), Description: "Mercado", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userA",
+		Date: domain.MustDate("2026-12-16"), Name: "Mercado", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userA",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, int64(20000), v.Remaining)
@@ -64,7 +64,7 @@ func TestCreateWithdrawal(t *testing.T) {
 }
 
 func TestCreateWithdrawalRejects(t *testing.T) {
-	ok := domain.NewWithdrawal{Date: domain.MustDate("2026-12-16"), Description: "x", CategoryID: "saude", Amount: 100, ResponsibleUserID: "userA"}
+	ok := domain.NewWithdrawal{Date: domain.MustDate("2026-12-16"), Name: "x", CategoryID: "saude", Amount: 100, ResponsibleUserID: "userA"}
 	cases := map[string]struct {
 		mut  func(*domain.NewWithdrawal)
 		want error
@@ -72,7 +72,7 @@ func TestCreateWithdrawalRejects(t *testing.T) {
 		"responsável": {func(n *domain.NewWithdrawal) { n.ResponsibleUserID = "z" }, ledger.ErrInvalidResponsible},
 		"categoria":   {func(n *domain.NewWithdrawal) { n.CategoryID = "nada" }, ledger.ErrInvalidCategory},
 		"valor":       {func(n *domain.NewWithdrawal) { n.Amount = 0 }, domain.ErrInvalidAmount},
-		"descrição":   {func(n *domain.NewWithdrawal) { n.Description = "" }, domain.ErrInvalidWithdrawalDescription},
+		"nome":        {func(n *domain.NewWithdrawal) { n.Name = "" }, domain.ErrInvalidName},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -153,10 +153,10 @@ func TestRepayTwiceInParallelConflicts(t *testing.T) {
 func TestEditWithdrawal(t *testing.T) {
 	svc, f := setup(t)
 	ctx := context.Background()
-	edit := domain.WithdrawalEdit{Date: domain.MustDate("2026-12-02"), Description: "Remédio", CategoryID: "saude", Amount: 20000}
+	edit := domain.WithdrawalEdit{Date: domain.MustDate("2026-12-02"), Name: "Remédio", CategoryID: "saude", Amount: 20000}
 	v, err := svc.EditWithdrawal(ctx, "userA", "farmacia", edit)
 	require.NoError(t, err)
-	assert.Equal(t, "Remédio", v.Description)
+	assert.Equal(t, "Remédio", v.Name)
 	assert.Empty(t, f.commits[0].Transactions, "sem mudar o valor, nada no saldo")
 	require.Len(t, f.commits[0].Categories, 1)
 
@@ -201,7 +201,7 @@ func TestWithdrawalOfTheOtherPersonIsReadOnly(t *testing.T) {
 		"restituir": func(s *ledger.Service) error { _, err := s.Repay(ctx, "userA", "presente", 100); return err },
 		"desfazer":  func(s *ledger.Service) error { _, err := s.UndoRepayment(ctx, "userA", "presente"); return err },
 		"editar": func(s *ledger.Service) error {
-			_, err := s.EditWithdrawal(ctx, "userA", "presente", domain.WithdrawalEdit{Date: domain.MustDate("2026-12-06"), Description: "x", CategoryID: "presentes", Amount: 100})
+			_, err := s.EditWithdrawal(ctx, "userA", "presente", domain.WithdrawalEdit{Date: domain.MustDate("2026-12-06"), Name: "x", CategoryID: "presentes", Amount: 100})
 			return err
 		},
 		"excluir": func(s *ledger.Service) error { return s.DeleteWithdrawal(ctx, "userA", "presente") },
@@ -225,7 +225,7 @@ func TestWithdrawalActionsNotFound(t *testing.T) {
 func TestOldPendingWithdrawalShowsInTheCurrentMonth(t *testing.T) {
 	svc, _ := setup(t)
 	_, err := svc.CreateWithdrawal(context.Background(), domain.NewWithdrawal{
-		Date: domain.MustDate("2026-11-20"), Description: "Velho", CategoryID: "saude", Amount: 1000, ResponsibleUserID: "userA",
+		Date: domain.MustDate("2026-11-20"), Name: "Velho", CategoryID: "saude", Amount: 1000, ResponsibleUserID: "userA",
 	})
 	require.NoError(t, err)
 	_, wds := billsOf(t, svc, "userA", dec)

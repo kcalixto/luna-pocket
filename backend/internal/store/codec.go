@@ -109,6 +109,7 @@ type withdrawalItem struct {
 	PK                string `dynamodbav:"pk"`
 	SK                string `dynamodbav:"sk"`
 	Date              string `dynamodbav:"date"`
+	Name              string `dynamodbav:"name,omitempty"`
 	Description       string `dynamodbav:"description,omitempty"`
 	CategoryID        string `dynamodbav:"category_id"`
 	Amount            int64  `dynamodbav:"amount"`
@@ -119,7 +120,7 @@ type withdrawalItem struct {
 
 func withdrawalFrom(w domain.Withdrawal, version int) withdrawalItem {
 	return withdrawalItem{
-		PK: pkWithdrawal, SK: w.ID, Date: w.Date.String(), Description: w.Description,
+		PK: pkWithdrawal, SK: w.ID, Date: w.Date.String(), Name: w.Name, Description: w.Description,
 		CategoryID: w.CategoryID, Amount: w.Amount, ResponsibleUserID: w.ResponsibleUserID, Deleted: w.Deleted, Version: version,
 	}
 }
@@ -129,8 +130,13 @@ func (it withdrawalItem) toDomain() (domain.Withdrawal, error) {
 	if err != nil {
 		return domain.Withdrawal{}, err
 	}
+	// gravado antes da feature 12: a descrição era o nome
+	name, desc := it.Name, it.Description
+	if name == "" {
+		name, desc = desc, ""
+	}
 	return domain.Withdrawal{
-		ID: it.SK, Date: date, Description: it.Description, CategoryID: it.CategoryID,
+		ID: it.SK, Date: date, Name: name, Description: desc, CategoryID: it.CategoryID,
 		Amount: it.Amount, ResponsibleUserID: it.ResponsibleUserID, Deleted: it.Deleted,
 	}, nil
 }

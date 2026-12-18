@@ -33,6 +33,9 @@ func TestLoadHandoffSeed(t *testing.T) {
 		entryIDs(data.Expenses))
 	assert.ElementsMatch(t, []string{"rec-2"}, entryIDs(data.Incomes))
 	assert.Len(t, data.Withdrawals, 2)
+	// o "descricao" do saque no handoff é o nome dele na lista (feature 12)
+	assert.Equal(t, "Farmácia", data.Withdrawals[0].Name)
+	assert.Empty(t, data.Withdrawals[0].Description)
 
 	// 6 separações + 3 pagamentos + 2 saques + 1 restituição
 	assert.Len(t, data.Transactions, 12)

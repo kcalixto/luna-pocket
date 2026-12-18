@@ -87,7 +87,8 @@ type Recurring struct {
 type Withdrawal struct {
 	ID                string
 	Date              Date
-	Description       string
+	Name              string // o nome na lista (feature 12; antes era a descrição)
+	Description       string // opcional
 	CategoryID        string
 	Amount            int64
 	ResponsibleUserID string // só ele restitui, edita e exclui

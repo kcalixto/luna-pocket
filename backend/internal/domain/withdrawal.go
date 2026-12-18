@@ -6,11 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
-
-// maxWithdrawalDesc: a descrição é o nome do saque na lista.
-const maxWithdrawalDesc = 60
 
 // Repayment é uma restituição ativa de um saque.
 type Repayment struct {
@@ -90,6 +86,7 @@ func repaymentSeq(id string) int {
 // NewWithdrawal é o que o formulário "Novo saque" manda.
 type NewWithdrawal struct {
 	Date              Date
+	Name              string
 	Description       string
 	CategoryID        string
 	Amount            int64
@@ -99,33 +96,22 @@ type NewWithdrawal struct {
 // WithdrawalEdit é o que o "Editar saque" manda. O responsável não muda.
 type WithdrawalEdit struct {
 	Date        Date
+	Name        string
 	Description string
 	CategoryID  string
 	Amount      int64
 }
 
-func validateWithdrawal(amount int64, date Date, desc string) (string, error) {
-	desc = strings.TrimSpace(desc)
-	switch {
-	case amount <= 0 || amount > MaxAmount:
-		return "", ErrInvalidAmount
-	case date.IsZero():
-		return "", ErrInvalidDate
-	case desc == "" || utf8.RuneCountInString(desc) > maxWithdrawalDesc:
-		return "", ErrInvalidWithdrawalDescription
-	}
-	return desc, nil
-}
-
 // PlanWithdrawal valida o saque novo e devolve o saque e a transação dele
 // (−valor). Categoria e responsável são conferidos no ledger.
 func PlanWithdrawal(in NewWithdrawal, newID IDFunc) (Withdrawal, Transaction, error) {
-	desc, err := validateWithdrawal(in.Amount, in.Date, in.Description)
+	// as mesmas regras de nome e descrição da despesa
+	name, desc, err := validateFields(in.Amount, in.Date, in.Name, in.Description)
 	if err != nil {
 		return Withdrawal{}, Transaction{}, err
 	}
 	w := Withdrawal{
-		ID: newID(), Date: in.Date, Description: desc, CategoryID: in.CategoryID,
+		ID: newID(), Date: in.Date, Name: name, Description: desc, CategoryID: in.CategoryID,
 		Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID,
 	}
 	tx := Transaction{ID: newID(), Kind: KindWithdrawal, Delta: -w.Amount, Date: w.Date, UserID: w.ResponsibleUserID, WithdrawalID: w.ID}
@@ -161,7 +147,7 @@ func UndoRepayment(w WithdrawalView, date Date) (Transaction, error) {
 // valor novo, e o saldo anda só a diferença. Sem mudar o valor, nenhuma
 // transação.
 func PlanEditWithdrawal(v WithdrawalView, in WithdrawalEdit, date Date, newID IDFunc) (Withdrawal, []Transaction, error) {
-	desc, err := validateWithdrawal(in.Amount, in.Date, in.Description)
+	name, desc, err := validateFields(in.Amount, in.Date, in.Name, in.Description)
 	if err != nil {
 		return Withdrawal{}, nil, err
 	}
@@ -169,7 +155,7 @@ func PlanEditWithdrawal(v WithdrawalView, in WithdrawalEdit, date Date, newID ID
 		return Withdrawal{}, nil, ErrBelowRepaid
 	}
 	w := v.Withdrawal
-	w.Date, w.Description, w.CategoryID, w.Amount = in.Date, desc, in.CategoryID, in.Amount
+	w.Date, w.Name, w.Description, w.CategoryID, w.Amount = in.Date, name, desc, in.CategoryID, in.Amount
 	if in.Amount == v.Amount {
 		return w, nil, nil
 	}
