@@ -32,7 +32,7 @@ export default function CardSaldo({ saldo: s, users }: Props) {
           <span className="composicao-chips">
             {users.map((u) => (
               <span key={u.id} className="chip-pessoa">
-                <Avatar nome={u.name} cor={u.color} tamanho={22} decorativo />
+                <Avatar nome={u.name} cor={u.color} tamanho={20} decorativo />
                 <span>{u.name}</span>
                 <strong>{formatarReais(s.porPessoa[u.id] ?? 0)}</strong>
               </span>

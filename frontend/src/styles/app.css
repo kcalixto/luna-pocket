@@ -1150,7 +1150,7 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 }
 .card-saldo-rotulo {
   display: flex; align-items: center; gap: 10px; margin: 0;
-  font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--luna-texto-2);
+  font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--luna-texto-2);
 }
 .card-saldo-valor { margin: 4px 0 0; font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 .card-saldo-nota { margin: 0; font-size: 15px; color: var(--luna-texto-2); }
@@ -1160,10 +1160,10 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .composicao-marcador { flex: none; display: grid; place-items: center; width: 18px; height: 22px; }
 .composicao-rotulo { flex: 1; min-width: 0; font-size: 16px; color: var(--luna-texto-2); }
 .composicao-valor { flex: none; font-size: 16px; font-weight: 800; white-space: nowrap; }
-.composicao-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 30px; }
+.composicao-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 26px; }
 .chip-pessoa {
-  display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px;
-  border-radius: 999px; background: var(--luna-superficie-2); font-size: 14px; color: var(--luna-texto-2);
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px;
+  border-radius: 999px; background: var(--luna-superficie-2); font-size: 12px; color: var(--luna-texto-2); white-space: nowrap;
 }
 .chip-pessoa strong { color: var(--luna-texto); font-weight: 800; }
 
@@ -1192,13 +1192,13 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* linha recolhível do fim da lista ("2 pagas este mês ▾") */
 .recolhivel + .recolhivel, .lista-contas + .recolhivel { border-top: 1px solid var(--luna-linha); }
 .recolhivel-botao {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 16px;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px 14px;
   border: 0; background: color-mix(in srgb, var(--luna-superficie-2) 60%, transparent);
   color: var(--luna-texto-2); font: 600 15px var(--luna-fonte-app); text-align: left; cursor: pointer;
 }
 .recolhivel-botao:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: -2px; }
 .recolhivel-marcador { flex: none; display: grid; place-items: center; }
-.recolhivel-texto { flex: 1; min-width: 0; }
+.recolhivel-texto { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recolhivel-valor { flex: none; color: var(--luna-texto); font-weight: 800; white-space: nowrap; }
 .recolhivel-chevron { flex: none; transition: transform 0.2s; }
 .recolhivel-chevron.aberta { transform: rotate(180deg); }
