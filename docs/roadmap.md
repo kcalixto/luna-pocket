@@ -20,7 +20,7 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 | 11 | Saque e restituição | Formulário, linha na Home, restituição parcial, desfazer a última, editar e excluir; a API recusa a outra pessoa (a vista só leitura vem na 12) | Restituir, Main | feita |
 | 12 | Home completa | % da renda, rodapé, pílula de saldo, home da outra pessoa com os saques só leitura (o card com A pagar / A receber / Sobra veio na 10); antes, o Nome obrigatório no saque (ajuste da 11) | Main, HomeOutro, `07-aceite.md` (Homes) | feita |
 | 13 | Gestão | Saldo em destaque e composição, totais do mês, separado por pessoa, despesas dos dois | Gestao, `07-aceite.md` (Gestão) | feita |
-| 14 | Gráficos | Despesas, saques e receitas por categoria com filtros; % da renda | Graficos, GraficosSaques | spec |
+| 14 | Gráficos | Despesas, saques e receitas por categoria com filtros; % da renda | Graficos, GraficosSaques | em andamento |
 | 15 | Calculadora do valor | Calculadora no campo de valor | Calculadora, `calculadora.mjs` | feita na 07 (decisão do dono, 2026-12-17) |
 | 16 | PWA e aceite final | Manifest, ícone da lua, cache de leitura offline, checklist completo de `07-aceite.md` | `07-aceite.md` (Interface) | — |
 

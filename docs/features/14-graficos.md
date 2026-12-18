@@ -1,6 +1,6 @@
 # 14 · Gráficos
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 A aba Gráficos mostra para onde vai o dinheiro do mês:
