@@ -39,6 +39,8 @@ describe('Home', () => {
     const user = userEvent.setup()
     const card = await screen.findByRole('region', { name: 'Resumo do mês' })
     expect(within(card).getByTestId('a-pagar')).toHaveTextContent('R$ 210,00')
+    // o rodapé da lista usa os números do card
+    expect(await screen.findByRole('list', { name: 'Totais do mês' })).toHaveTextContent(/Esperando separação\s*R\$\s210,00/)
 
     await user.click(await screen.findByRole('button', { name: /^Luz/ }))
     await user.click(within(screen.getByRole('dialog', { name: 'Luz' })).getByRole('button', { name: 'Excluir' }))
@@ -69,6 +71,8 @@ describe('Home', () => {
     expect(faixa).toHaveTextContent('Dá para separar e pagar as contas de UserB. Os saques são só leitura.')
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Resumo do mês' })).getByTestId('a-pagar')).toHaveTextContent('R$ 95,00'))
     expect(await screen.findByRole('button', { name: 'Separar Água' })).toBeInTheDocument()
+    // o rodapé também é dela
+    expect(screen.getByRole('list', { name: 'Totais do mês' })).toHaveTextContent(/Esperando separação\s*R\$\s95,00/)
     expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/bills?month=2026-12&user=userB')).toBe(true)
 
     await user.click(within(faixa).getByRole('button', { name: 'Voltar para a minha home' }))

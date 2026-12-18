@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { type CSSProperties, useCallback, useEffect, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
 import { type Mes, lerMes } from '../../api/mes'
@@ -54,15 +54,14 @@ export default function ResumoMes({ mes, eu, pessoa = eu, users, today, versao, 
   const pronto = lido?.mes === mes ? lido.pronto : null
   const erro = lido?.pedido === pedido && lido.valor.tipo === 'erro'
 
-  const resumo = pronto ? resumoHome(pronto.dados, pessoa.id) : null
+  const resumo = useMemo(() => (pronto ? resumoHome(pronto.dados, pessoa.id) : null), [pronto, pessoa.id])
   const { aPagar, aReceber, sobra, pct } = resumo ?? { aPagar: 0, aReceber: 0, sobra: 0, pct: null }
   const minhas = pronto ? pronto.dados.receitas.filter((r) => r.responsible_user_id === pessoa.id) : []
 
   // o rodapé da lista recebe os números da última leitura boa
-  const chave = resumo ? JSON.stringify(resumo) : ''
   useEffect(() => {
-    onResumo?.(chave ? (JSON.parse(chave) as ResumoHome) : null)
-  }, [chave, onResumo])
+    onResumo?.(resumo)
+  }, [resumo, onResumo])
 
   return (
     <>

@@ -1139,3 +1139,4 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 /* saque da outra pessoa: sem ação */
 .so-leitura-selo { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--luna-texto-2); white-space: nowrap; }
+.so-leitura .linha-despesa-corpo { cursor: default; }

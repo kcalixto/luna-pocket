@@ -109,6 +109,16 @@ describe('Novo saque', () => {
     await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
     expect(await within(f).findByText('Essa categoria foi excluída. Escolha outra.')).toBeInTheDocument()
   })
+
+  it('nome recusado pela API: o aviso no campo Nome', async () => {
+    const { user } = montar({ 'POST /api/withdrawals': () => json(400, { error: 'invalid_name' }) })
+    const f = form('Novo saque')
+    await valor(user, f, '10')
+    await user.type(within(f).getByLabelText('Nome'), 'x')
+    await escolherSaude(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    expect(await within(f).findByText('Dê um nome para o saque.')).toBeInTheDocument()
+  })
 })
 
 describe('Editar saque', () => {

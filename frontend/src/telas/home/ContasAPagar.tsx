@@ -161,8 +161,10 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
         <>
           <EstadoVazio mes={mes} onNovo={onNovo} />
           {rodape && rodape.aPagar > 0 && (
-            <div className="cartao-contas">
-              <RodapeContas resumo={rodape} />
+            <div className="contas-a-pagar">
+              <div className="cartao-contas">
+                <RodapeContas resumo={rodape} />
+              </div>
             </div>
           )}
         </>
@@ -174,7 +176,7 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
   function lista(contas: Conta[]) {
     // saque nunca atrasa
     const atrasadas = contas.filter((c) => c.kind === 'expense' && c.expense.overdue).length
-    const pessoa = (id: string) => users.find((u) => u.id === id)
+    const usuario = (id: string) => users.find((u) => u.id === id)
     return (
       <section className="contas-a-pagar" aria-labelledby="contas-titulo">
         <header className="secao-cabecalho">
@@ -196,7 +198,7 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
                   <LinhaDespesa
                     despesa={c.expense}
                     categoria={categoria(c.expense.category_id)}
-                    pessoa={pessoa(c.expense.effective_user_id)}
+                    pessoa={usuario(c.expense.effective_user_id)}
                     onAbrir={() => setAberta({ tipo: 'detalhe', despesa: c.expense, categoria: categoria(c.expense.category_id) })}
                     onAcao={() =>
                       setAberta({
@@ -212,7 +214,7 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
                     saque={c.withdrawal}
                     soLeitura={c.withdrawal.responsible_user_id !== eu.id}
                     categoria={categoria(c.withdrawal.category_id)}
-                    pessoa={pessoa(c.withdrawal.responsible_user_id)}
+                    pessoa={usuario(c.withdrawal.responsible_user_id)}
                     onAbrir={() => setAberta({ tipo: 'saque', saque: c.withdrawal })}
                     onRestituir={() => setAberta({ tipo: 'restituir', saque: c.withdrawal, categoria: categoria(c.withdrawal.category_id) })}
                   />

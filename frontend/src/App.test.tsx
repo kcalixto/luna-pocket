@@ -126,6 +126,38 @@ describe('App: casca', () => {
     expect(screen.queryByRole('region', { name: /Você está vendo/ })).not.toBeInTheDocument()
   })
 
+  it('restituir pela lista da Home: a pílula relê o saldo (R$ 837,40 → R$ 887,40)', async () => {
+    let atual = 83740
+    const farmacia = {
+      id: 'farmacia',
+      date: '2026-12-02',
+      name: 'Farmácia',
+      description: '',
+      category_id: 'saude',
+      amount: 20000,
+      responsible_user_id: 'userA',
+      repaid: 15000,
+      remaining: 5000,
+      repayments: [{ amount: 15000, date: '2026-12-09' }],
+    }
+    mockApi({
+      ...HOME,
+      'GET /api/me': () => json(200, meA),
+      'GET /api/balance': () => json(200, { balance: atual }),
+      'GET /api/bills?month=2026-12': () => json(200, [{ kind: 'withdrawal', withdrawal: farmacia }]),
+      'POST /api/withdrawals/repay': () => {
+        atual = 88740
+        return json(200, { withdrawal: { ...farmacia, repaid: 20000, remaining: 0 } })
+      },
+    })
+    abrir()
+    const user = userEvent.setup()
+    await screen.findByRole('link', { name: 'Saldo R$\u00a0837,40' })
+    await user.click(await screen.findByRole('button', { name: 'Restituir Farmácia' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Restituir saque' })).getByRole('button', { name: /^Restituir R\$/ }))
+    expect(await screen.findByRole('link', { name: 'Saldo R$\u00a0887,40' })).toBeInTheDocument()
+  })
+
   it('abrir /gestao direto mostra a Gestão, com os dois avatares', async () => {
     mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
     abrir('/gestao')
