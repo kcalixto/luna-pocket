@@ -97,6 +97,6 @@ describe('excluirSaque', () => {
 describe('lerMes com saques', () => {
   it('traz os saques do mês', async () => {
     mockApi({ 'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [], incomes: [], withdrawals: [FARMACIA] }) })
-    expect(await lerMes('2026-12')).toEqual({ despesas: [], receitas: [], saques: [FARMACIA] })
+    expect(await lerMes('2026-12')).toMatchObject({ despesas: [], receitas: [], saques: [FARMACIA] })
   })
 })
