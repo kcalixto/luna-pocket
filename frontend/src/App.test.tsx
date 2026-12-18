@@ -152,10 +152,45 @@ describe('App: casca', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(mais).toHaveFocus()
 
-    // até o formulário chegar (11), Saque só fecha a folha
-    await user.click(mais)
+  })
+
+  it('"+" → Saque abre "Novo saque"; salvar fecha e recarrega a Home', async () => {
+    const saude = { id: 'saude', name: 'Saúde', color: '#5FD4C4', icon: 'heart-pulse', count: 0 }
+    const novo = {
+      id: 'novo',
+      date: '2026-12-16',
+      description: 'Mercado',
+      category_id: 'saude',
+      amount: 20000,
+      responsible_user_id: 'userA',
+      repaid: 0,
+      remaining: 20000,
+      repayments: [],
+    }
+    const fetchMock = mockApi({
+      ...HOME,
+      'GET /api/me': () => json(200, meA),
+      'GET /api/categories': () => json(200, [saude]),
+      'GET /api/balance': () => json(200, { balance: 83740 }),
+      'POST /api/withdrawals': () => json(201, { withdrawal: novo }),
+      'GET /api/bills?month=2026-12': [() => json(200, []), () => json(200, [{ kind: 'withdrawal', withdrawal: novo }])],
+    })
+    abrir()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Novo lançamento' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Saque/ }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const form = await screen.findByRole('dialog', { name: 'Novo saque' })
+    await user.click(within(form).getByRole('button', { name: /Toque para calcular/ }))
+    await user.keyboard('200')
+    await user.click(screen.getByRole('button', { name: /^Usar R\$/ }))
+    await user.type(within(form).getByLabelText('Descrição'), 'Mercado')
+    await user.click(within(form).getByRole('button', { name: /Categoria/ }))
+    await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Saúde' }))
+    await user.click(within(form).getByRole('button', { name: 'Salvar saque' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(post[0]).toBe('/api/withdrawals')
+    expect(await screen.findByRole('button', { name: 'Restituir Mercado' })).toBeInTheDocument()
   })
 
   it('"+" → Receita abre "Nova receita" e salva em /incomes', async () => {

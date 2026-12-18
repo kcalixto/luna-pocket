@@ -32,6 +32,21 @@ function despesa(d: Partial<DespesaConta> & Pick<DespesaConta, 'id' | 'name' | '
   }
 }
 
+const FARMACIA_CONTA = {
+  kind: 'withdrawal' as const,
+  withdrawal: {
+    id: 'farmacia',
+    date: '2026-12-02',
+    description: 'Farmácia',
+    category_id: 'contas',
+    amount: 20000,
+    responsible_user_id: 'userA',
+    repaid: 15000,
+    remaining: 5000,
+    repayments: [{ amount: 15000, date: '2026-12-09' }],
+  },
+}
+
 // GET /api/bills?month=2026-12 de UserA sobre o seed (internal/expense)
 const DEZEMBRO: Conta[] = [
   despesa({ id: 'luz', name: 'Luz', date: '2026-12-10', overdue: true, amount: 21000, effective_amount: 21000 }),
@@ -49,10 +64,7 @@ const DEZEMBRO: Conta[] = [
   despesa({ id: 'sofa', name: 'Sofá', date: '2026-12-15', overdue: true, frequency: 'installment', category_id: 'moveis', installment: { n: 3, of: 10 }, amount: 45000, effective_amount: 45000 }),
   despesa({ id: 'streaming@2026-12-18', name: 'Streaming', date: '2026-12-18', frequency: 'fixed', category_id: 'lazer', amount: 5590, effective_amount: 5590 }),
   despesa({ id: 'internet', name: 'Internet', date: '2026-12-20', status: 'reserved', amount: 12000, effective_amount: 12000, reservation: { user_id: 'userA', amount: 12000, date: '2026-12-02' } }),
-  {
-    kind: 'withdrawal',
-    withdrawal: { id: 'farmacia', date: '2026-12-02', description: 'Farmácia', category_id: 'contas', amount: 20000, responsible_user_id: 'userA', repaid: 15000, remaining: 5000, repayments: [{ amount: 15000, date: '2026-12-09' }] },
-  },
+  FARMACIA_CONTA,
 ]
 
 function montar(rotas: Parameters<typeof mockApi>[0], props: Partial<Parameters<typeof ContasAPagar>[0]> = {}) {
@@ -66,18 +78,71 @@ function montar(rotas: Parameters<typeof mockApi>[0], props: Partial<Parameters<
 const linhas = () => within(screen.getByRole('list', { name: 'Contas a pagar' })).getAllByRole('listitem')
 
 describe('ContasAPagar', () => {
-  it('a lista de UserA em dezembro, na ordem da API, só com as despesas e "3 atrasadas"', async () => {
+  it('a lista de UserA em dezembro, na ordem da API, com o saque Farmácia por último e "3 atrasadas"', async () => {
     montar({ 'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO) })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
-    expect(linhas().map((l) => l.querySelector('.linha-despesa-nome')?.textContent)).toEqual(['Luz', 'Gás', 'Sofá · 3/10', 'Streaming', 'Internet'])
-    expect(screen.getByRole('heading', { name: 'Contas a pagar · 5' })).toBeInTheDocument()
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    expect(linhas().map((l) => l.querySelector('.linha-despesa-nome, .linha-saque-nome')?.textContent)).toEqual([
+      'Luz',
+      'Gás',
+      'Sofá · 3/10',
+      'Streaming',
+      'Internet',
+      'Farmácia',
+    ])
+    expect(screen.getByRole('heading', { name: 'Contas a pagar · 6' })).toBeInTheDocument()
     expect(screen.getByText('3 atrasadas')).toBeInTheDocument()
-    expect(screen.queryByText('Farmácia')).not.toBeInTheDocument()
+  })
+
+  it('a linha do saque (Main.png): SAQUE, a barra, o devolvido, o que falta e Restituir', async () => {
+    montar({ 'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO) })
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    const farmacia = linhas()[5]!
+    expect(farmacia).toHaveTextContent('SAQUE')
+    expect(farmacia).toHaveTextContent('R$ 150,00 de R$ 200,00 devolvidos')
+    expect(farmacia).toHaveTextContent('Falta')
+    expect(farmacia).toHaveTextContent('R$ 50,00')
+    expect(within(farmacia).getByRole('progressbar', { name: 'Devolvido' })).toHaveAttribute('value', '15000')
+    expect(within(farmacia).getByRole('img', { name: 'Saque de UserA' })).toBeInTheDocument()
+    expect(within(farmacia).getByRole('button', { name: 'Restituir Farmácia' })).toBeInTheDocument()
+    // saque não atrasa: não entra na contagem
+    expect(screen.getByText('3 atrasadas')).toBeInTheDocument()
+  })
+
+  it('restituir pela pílula: a folha abre, fecha ao confirmar, e a lista e o card recarregam', async () => {
+    const semSaque = DEZEMBRO.slice(0, 5)
+    const quitado = { ...FARMACIA_CONTA.withdrawal, repaid: 20000, remaining: 0 }
+    const { user, onMudou } = montar({
+      'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, semSaque)],
+      'GET /api/balance': () => json(200, { balance: 83740 }),
+      'POST /api/withdrawals/repay': () => json(200, { withdrawal: quitado }),
+    })
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    await user.click(screen.getByRole('button', { name: 'Restituir Farmácia' }))
+    const folha = screen.getByRole('dialog', { name: 'Restituir saque' })
+    await user.click(within(folha).getByRole('button', { name: 'Restituir R$\u00a050,00' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    expect(onMudou).toHaveBeenCalled()
+  })
+
+  it('o toque no saque abre o "Editar saque"; salvar fecha e recarrega', async () => {
+    const { user, onMudou } = montar({
+      'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO),
+      'GET /api/balance': () => json(200, { balance: 83740 }),
+      'PUT /api/withdrawals': () => json(200, { withdrawal: FARMACIA_CONTA.withdrawal }),
+    })
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    await user.click(screen.getByRole('button', { name: /^Farmácia: saque/ }))
+    const form = screen.getByRole('dialog', { name: 'Editar saque' })
+    expect(within(form).getByLabelText('Descrição')).toHaveValue('Farmácia')
+    await user.click(within(form).getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(onMudou).toHaveBeenCalled()
   })
 
   it('a meta: pendente ou separada, "vence" ou "venceu", e a atrasada em laranja', async () => {
     montar({ 'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO) })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
     const [luz, gas, , streaming, internet] = linhas()
     expect(luz).toHaveTextContent('Pendente · venceu 10/12')
     // o texto já diz o estado: o marcador é só a forma, sem leitura dobrada
@@ -93,7 +158,7 @@ describe('ContasAPagar', () => {
 
   it('o valor efetivo à direita e o avatar da pessoa efetiva no selo (Gás: UserA, que separou)', async () => {
     montar({ 'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO) })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
     const gas = linhas()[1]!
     expect(gas).toHaveTextContent('R$ 130,00')
     expect(within(gas).getByRole('img', { name: 'Conta para UserA' })).toBeInTheDocument()
@@ -101,7 +166,7 @@ describe('ContasAPagar', () => {
 
   it('a pílula do próximo passo: Separar na pendente, Pagar na separada', async () => {
     montar({ 'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO) })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
     const [luz, gas, , , internet] = linhas()
     expect(within(luz!).getByRole('button', { name: 'Separar Luz' })).toHaveTextContent('Separar')
     expect(within(gas!).getByRole('button', { name: 'Pagar Gás' })).toHaveTextContent('Pagar')
@@ -118,7 +183,7 @@ describe('ContasAPagar', () => {
       'GET /api/balance': () => json(200, { balance: 83740 }),
       'POST /api/expenses/reserve': () => json(200, { expense: luzSeparada }),
     })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
     await user.click(within(linhas()[0]!).getByRole('button', { name: 'Separar Luz' }))
     const folha = screen.getByRole('dialog', { name: 'Separar dinheiro' })
     expect(await within(folha).findByTestId('previa-saldo')).toHaveTextContent(/R\$ 1\.047,40/)
@@ -137,7 +202,7 @@ describe('ContasAPagar', () => {
       'GET /api/balance': () => json(200, { balance: 83740 }),
       'POST /api/expenses/reserve': () => json(409, { error: 'not_pending' }),
     })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
     await user.click(within(linhas()[0]!).getByRole('button', { name: 'Separar Luz' }))
     await user.click(within(screen.getByRole('dialog', { name: 'Separar dinheiro' })).getByRole('button', { name: /^Separar R\$/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Essa despesa mudou')
@@ -152,7 +217,7 @@ describe('ContasAPagar', () => {
       'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(500, {})],
       'POST /api/expenses/undo': () => json(200, { expense: { ...gas, status: 'pending', effective_user_id: 'userB', reservation: undefined } }),
     })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
     await user.click(within(linhas()[1]!).getByRole('button', { name: /^Gás/ }))
     await user.click(within(screen.getByRole('dialog', { name: 'Gás' })).getByRole('button', { name: 'Desfazer separação' }))
     expect(await screen.findByText('Não deu para carregar as contas.')).toBeInTheDocument()
@@ -167,12 +232,12 @@ describe('ContasAPagar', () => {
       'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, depois)],
       'POST /api/expenses/undo': () => json(200, { expense: gasPendente }),
     })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
     await user.click(within(linhas()[1]!).getByRole('button', { name: /^Gás/ }))
     const detalhe = screen.getByRole('dialog', { name: 'Gás' })
     await user.click(within(detalhe).getByRole('button', { name: 'Desfazer separação' }))
     // o Gás passou a contar para UserB: sai da lista de UserA, e o Detalhe fica
-    await waitFor(() => expect(linhas()).toHaveLength(4))
+    await waitFor(() => expect(linhas()).toHaveLength(5))
     expect(screen.getByRole('dialog', { name: 'Gás' })).toBeInTheDocument()
     expect(within(screen.getByRole('dialog', { name: 'Gás' })).getByRole('button', { name: 'Separar R$\u00a0130,00' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2)
@@ -185,11 +250,11 @@ describe('ContasAPagar', () => {
       'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, depois)],
       'POST /api/expenses/delete': () => new Response(null, { status: 204 }),
     })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
     await user.click(within(linhas()[0]!).getByRole('button', { name: /^Luz/ }))
     await user.click(within(screen.getByRole('dialog', { name: 'Luz' })).getByRole('button', { name: 'Excluir' }))
     await user.click(within(screen.getByRole('dialog', { name: 'Excluir “Luz”?' })).getByRole('button', { name: 'Excluir' }))
-    await waitFor(() => expect(linhas()).toHaveLength(4))
+    await waitFor(() => expect(linhas()).toHaveLength(5))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2)
   })
@@ -210,7 +275,7 @@ describe('ContasAPagar', () => {
     const { user } = montar({ 'GET /api/bills?month=2026-12': [() => json(500, {}), () => json(200, DEZEMBRO)] })
     expect(await screen.findByText('Não deu para carregar as contas.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
   })
 
   it('troca de mês ou versão nova recarrega', async () => {
@@ -218,7 +283,7 @@ describe('ContasAPagar', () => {
       'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO),
       'GET /api/bills?month=2027-01': () => json(200, []),
     })
-    await waitFor(() => expect(linhas()).toHaveLength(5))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
     rerender(<ContasAPagar mes="2027-01" eu={userA} users={[userA, userB]} versao={0} onNovo={vi.fn<() => void>()} />)
     expect(await screen.findByText('Nada lançado em janeiro.')).toBeInTheDocument()
     rerender(<ContasAPagar mes="2027-01" eu={userA} users={[userA, userB]} versao={1} onNovo={vi.fn<() => void>()} />)

@@ -2,39 +2,44 @@ import { CircleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
-import { type DespesaConta, contasAPagar } from '../../api/despesas'
+import { type Conta, type DespesaConta, type SaqueConta, contasAPagar } from '../../api/despesas'
 import EstadoVazio from '../../componentes/EstadoVazio'
 import LinhaDespesa from '../../componentes/LinhaDespesa'
+import LinhaSaque from '../../componentes/LinhaSaque'
 import Detalhe from '../despesa/Detalhe'
 import Pagar from '../despesa/Pagar'
 import Separar from '../despesa/Separar'
+import FormSaque from '../saque/FormSaque'
+import Restituir from '../saque/Restituir'
 
 type Props = {
   mes: string
   eu: User
   users: User[]
+  today?: string // AAAA-MM-DD do /api/me (o "Editar saque" precisa)
   versao: number // sobe quando um lançamento é salvo: recarrega
   onNovo: () => void
   onMudou?: () => void // uma ação na lista mudou o mês (o card do topo recarrega)
 }
 
-type Estado = { tipo: 'carregando' } | { tipo: 'erro' } | { tipo: 'pronto'; despesas: DespesaConta[]; categorias: Categoria[] }
-type Lido = { tipo: 'erro' } | { tipo: 'pronto'; despesas: DespesaConta[]; categorias: Categoria[] }
-// a folha aberta guarda a despesa do momento em que abriu
+type Estado = { tipo: 'carregando' } | { tipo: 'erro' } | { tipo: 'pronto'; contas: Conta[]; categorias: Categoria[] }
+type Lido = { tipo: 'erro' } | { tipo: 'pronto'; contas: Conta[]; categorias: Categoria[] }
+// a folha aberta guarda a despesa (ou o saque) do momento em que abriu
 // (e a categoria: uma recarga que falha não a tira do Detalhe aberto)
-type Aberta = { tipo: 'detalhe' | 'separar' | 'pagar'; despesa: DespesaConta; categoria?: Categoria }
+type Aberta =
+  | { tipo: 'detalhe' | 'separar' | 'pagar'; despesa: DespesaConta; categoria?: Categoria }
+  | { tipo: 'restituir' | 'saque'; saque: SaqueConta; categoria?: Categoria }
 
 async function buscar(mes: string): Promise<Lido> {
   const [contas, categorias] = await Promise.all([contasAPagar(mes), listarCategorias()])
   if (!contas) return { tipo: 'erro' }
-  // os saques pendentes entram na lista na feature 11
-  const despesas = contas.flatMap((c) => (c.kind === 'expense' ? [c.expense] : []))
-  return { tipo: 'pronto', despesas, categorias: categorias ?? [] }
+  return { tipo: 'pronto', contas, categorias: categorias ?? [] }
 }
 
 // "Contas a pagar · N" da Home (04-telas.md, Main): as despesas não pagas
-// da pessoa efetiva, na ordem da API (atrasadas primeiro).
-export default function ContasAPagar({ mes, eu, users, versao, onNovo, onMudou }: Props) {
+// da pessoa efetiva, na ordem da API (atrasadas primeiro), e depois os saques
+// pendentes dela (feature 11).
+export default function ContasAPagar({ mes, eu, users, today = '', versao, onNovo, onMudou }: Props) {
   const [tentativa, setTentativa] = useState(0)
   const [aberta, setAberta] = useState<Aberta | null>(null)
   // a leitura guarda de qual pedido veio: pedido novo (mês, versão ou
@@ -91,6 +96,28 @@ export default function ContasAPagar({ mes, eu, users, versao, onNovo, onMudou }
         <Separar despesa={aberta.despesa} eu={eu} users={users} onFeito={() => concluir(aberta)} onFechar={() => setAberta(null)} onDesatualizada={mudou} />
       )}
       {aberta.tipo === 'pagar' && <Pagar despesa={aberta.despesa} onFeito={() => concluir(aberta)} onFechar={() => setAberta(null)} onDesatualizada={mudou} />}
+      {aberta.tipo === 'restituir' && (
+        <Restituir
+          saque={aberta.saque}
+          categoria={aberta.categoria}
+          onFeito={() => concluir(aberta)}
+          onFechar={() => setAberta(null)}
+          onDesatualizada={mudou}
+        />
+      )}
+      {aberta.tipo === 'saque' && (
+        <FormSaque
+          eu={eu}
+          users={users}
+          today={today}
+          saque={aberta.saque}
+          onSalvo={() => concluir(aberta)}
+          onMudou={mudou}
+          onExcluido={() => concluir(aberta)}
+          onFechar={() => setAberta(null)}
+          onDesatualizada={mudou}
+        />
+      )}
     </>
   )
 
@@ -121,18 +148,19 @@ export default function ContasAPagar({ mes, eu, users, versao, onNovo, onMudou }
         </div>
       )
     }
-    if (estado.despesas.length === 0) return <EstadoVazio mes={mes} onNovo={onNovo} />
-    return lista(estado.despesas)
+    if (estado.contas.length === 0) return <EstadoVazio mes={mes} onNovo={onNovo} />
+    return lista(estado.contas)
   }
 
-  function lista(despesas: DespesaConta[]) {
-    const atrasadas = despesas.filter((d) => d.overdue).length
+  function lista(contas: Conta[]) {
+    // saque nunca atrasa
+    const atrasadas = contas.filter((c) => c.kind === 'expense' && c.expense.overdue).length
     const pessoa = (id: string) => users.find((u) => u.id === id)
     return (
       <section className="contas-a-pagar" aria-labelledby="contas-titulo">
         <header className="secao-cabecalho">
           <h2 id="contas-titulo" className="secao-titulo">
-            Contas a pagar <span className="secao-contagem">· {despesas.length}</span>
+            Contas a pagar <span className="secao-contagem">· {contas.length}</span>
           </h2>
           {atrasadas > 0 && (
             <span className="aviso-atrasadas">
@@ -142,22 +170,34 @@ export default function ContasAPagar({ mes, eu, users, versao, onNovo, onMudou }
           )}
         </header>
         <ul className="lista-contas" aria-label="Contas a pagar">
-          {despesas.map((d) => (
-            <li key={d.id}>
-              <LinhaDespesa
-                despesa={d}
-                categoria={categoria(d.category_id)}
-                pessoa={pessoa(d.effective_user_id)}
-                onAbrir={() => setAberta({ tipo: 'detalhe', despesa: d, categoria: categoria(d.category_id) })}
-                onAcao={() =>
-                  setAberta({
-                    tipo: d.status === 'reserved' ? 'pagar' : 'separar',
-                    despesa: d,
-                  })
-                }
-              />
-            </li>
-          ))}
+          {contas.map((c) =>
+            c.kind === 'expense' ? (
+              <li key={c.expense.id}>
+                <LinhaDespesa
+                  despesa={c.expense}
+                  categoria={categoria(c.expense.category_id)}
+                  pessoa={pessoa(c.expense.effective_user_id)}
+                  onAbrir={() => setAberta({ tipo: 'detalhe', despesa: c.expense, categoria: categoria(c.expense.category_id) })}
+                  onAcao={() =>
+                    setAberta({
+                      tipo: c.expense.status === 'reserved' ? 'pagar' : 'separar',
+                      despesa: c.expense,
+                    })
+                  }
+                />
+              </li>
+            ) : (
+              <li key={`saque:${c.withdrawal.id}`}>
+                <LinhaSaque
+                  saque={c.withdrawal}
+                  categoria={categoria(c.withdrawal.category_id)}
+                  pessoa={pessoa(c.withdrawal.responsible_user_id)}
+                  onAbrir={() => setAberta({ tipo: 'saque', saque: c.withdrawal })}
+                  onRestituir={() => setAberta({ tipo: 'restituir', saque: c.withdrawal, categoria: categoria(c.withdrawal.category_id) })}
+                />
+              </li>
+            ),
+          )}
         </ul>
       </section>
     )

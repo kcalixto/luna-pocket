@@ -5,6 +5,7 @@ import type { Tipo } from '../api/despesas'
 import { mesDe } from '../mes'
 import Ajustes from '../telas/Ajustes'
 import FormDespesa from '../telas/despesa/FormDespesa'
+import FormSaque from '../telas/saque/FormSaque'
 import Home from '../telas/home/Home'
 import Mensal from '../telas/Mensal'
 import Avatar from './Avatar'
@@ -19,8 +20,8 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   const mesAtual = mesDe(me.today)
   const [mes, setMes] = useState(mesAtual)
   const [novo, setNovo] = useState(false)
-  // o formulário aberto pelo "+" (despesa ou receita; saque na feature 11)
-  const [form, setForm] = useState<Tipo | null>(null)
+  // o formulário aberto pelo "+": despesa, receita (FormDespesa) ou saque (FormSaque)
+  const [form, setForm] = useState<Tipo | 'saque' | null>(null)
   // sobe a cada lançamento salvo: as listas recarregam
   const [versao, setVersao] = useState(0)
   const propsMes = { mes, mesAtual, onMudarMes: setMes }
@@ -63,12 +64,24 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
         <NovoLancamento
           onEscolher={(tipo) => {
             setNovo(false)
-            if (tipo !== 'saque') setForm(tipo)
+            setForm(tipo)
           }}
           onFechar={() => setNovo(false)}
         />
       )}
-      {form && (
+      {form === 'saque' && (
+        <FormSaque
+          eu={me.user}
+          users={me.users}
+          today={me.today}
+          onSalvo={() => {
+            setForm(null)
+            setVersao((v) => v + 1)
+          }}
+          onFechar={() => setForm(null)}
+        />
+      )}
+      {form && form !== 'saque' && (
         <FormDespesa
           key={form}
           tipo={form}

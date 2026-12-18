@@ -19,7 +19,7 @@ export default function Home({ mes, eu, users, today, versao, onNovo }: Props) {
   return (
     <>
       <ResumoMes mes={mes} eu={eu} users={users} today={today} versao={versao + mudancas} />
-      <ContasAPagar mes={mes} eu={eu} users={users} versao={versao} onNovo={onNovo} onMudou={() => setMudancas((n) => n + 1)} />
+      <ContasAPagar mes={mes} eu={eu} users={users} today={today} versao={versao} onNovo={onNovo} onMudou={() => setMudancas((n) => n + 1)} />
     </>
   )
 }

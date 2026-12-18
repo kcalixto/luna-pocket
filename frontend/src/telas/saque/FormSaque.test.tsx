@@ -1,0 +1,202 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { Saque } from '../../api/saques'
+import { json, mockApi } from '../../test-api'
+import FormSaque from './FormSaque'
+import { FARMACIA, SAUDE, userA, userB } from './fixtures-teste'
+
+type Rotas = Parameters<typeof mockApi>[0]
+
+function montar(rotas: Rotas = {}, saque?: Saque) {
+  const fetchMock = mockApi({
+    'GET /api/balance': () => json(200, { balance: 83740 }),
+    'GET /api/categories': () => json(200, [SAUDE]),
+    ...rotas,
+  })
+  const onSalvo = vi.fn<(s: Saque) => void>()
+  const onMudou = vi.fn<() => void>()
+  const onExcluido = vi.fn<() => void>()
+  const onFechar = vi.fn<() => void>()
+  const onDesatualizada = vi.fn<() => void>()
+  render(
+    <FormSaque
+      eu={userA}
+      users={[userA, userB]}
+      today="2026-12-16"
+      saque={saque}
+      onSalvo={onSalvo}
+      onMudou={onMudou}
+      onExcluido={onExcluido}
+      onFechar={onFechar}
+      onDesatualizada={onDesatualizada}
+    />,
+  )
+  return { user: userEvent.setup(), fetchMock, onSalvo, onMudou, onExcluido, onFechar, onDesatualizada }
+}
+
+const form = (nome: string) => screen.getByRole('dialog', { name: nome })
+const corpoDe = (fetchMock: ReturnType<typeof mockApi>, metodo: string, url: string) => {
+  const chamada = fetchMock.mock.calls.find(([u, init]) => init?.method === metodo && String(u) === url)
+  return chamada ? JSON.parse(String(chamada[1]!.body)) : undefined
+}
+
+async function valor(user: ReturnType<typeof userEvent.setup>, dialogo: HTMLElement, teclas: string) {
+  await user.click(within(dialogo).getByRole('button', { name: /Toque para calcular/ }))
+  const calc = screen.getByRole('dialog', { name: 'Calculadora' })
+  await user.click(within(calc).getByRole('button', { name: 'Limpar' }))
+  await user.keyboard(teclas)
+  await user.click(within(calc).getByRole('button', { name: /^Usar R\$/ }))
+}
+
+async function escolherSaude(user: ReturnType<typeof userEvent.setup>, dialogo: HTMLElement) {
+  await user.click(within(dialogo).getByRole('button', { name: /Categoria/ }))
+  await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Saúde' }))
+}
+
+describe('Novo saque', () => {
+  it('os campos: valor, data de hoje, descrição, categoria e responsável (quem está logado)', async () => {
+    montar()
+    const f = form('Novo saque')
+    expect(within(f).getByRole('button', { name: /Toque para calcular/ })).toHaveTextContent('R$ 0,00')
+    expect(within(f).getByLabelText('Data')).toHaveValue('2026-12-16')
+    expect(within(f).getByLabelText('Descrição')).toHaveValue('')
+    const quem = within(f).getByRole('group', { name: 'Responsável · quem devolve' })
+    expect(within(quem).getByRole('radio', { name: /UserA · você/ })).toBeChecked()
+    expect(within(f).queryByText('Frequência')).not.toBeInTheDocument()
+    expect(within(f).getByRole('button', { name: 'Salvar saque' })).toBeInTheDocument()
+  })
+
+  it('a prévia do saldo tira o valor (R$ 837,40 → R$ 637,40) e salvar manda o saque', async () => {
+    const novo = { ...FARMACIA, id: 'novo', description: 'Mercado', repaid: 0, remaining: 20000, repayments: [] }
+    const { user, fetchMock, onSalvo } = montar({ 'POST /api/withdrawals': () => json(201, { withdrawal: novo }) })
+    const f = form('Novo saque')
+    await valor(user, f, '200')
+    expect(await within(f).findByTestId('previa-saldo')).toHaveTextContent(/R\$ 837,40.*R\$ 637,40/)
+    await user.type(within(f).getByLabelText('Descrição'), ' Mercado ')
+    await escolherSaude(user, f)
+    await user.click(within(f).getByRole('radio', { name: /UserB/ }))
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalledWith(novo))
+    expect(corpoDe(fetchMock, 'POST', '/api/withdrawals')).toEqual({
+      date: '2026-12-16',
+      description: 'Mercado',
+      category_id: 'saude',
+      amount: 20000,
+      responsible_user_id: 'userB',
+    })
+  })
+
+  it('sem valor, descrição ou categoria: avisa no campo e não manda', async () => {
+    const { user, fetchMock } = montar()
+    const f = form('Novo saque')
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    expect(within(f).getByText('Digite o valor.')).toBeInTheDocument()
+    expect(within(f).getByText('Dê uma descrição para o saque.')).toBeInTheDocument()
+    expect(within(f).getByText('Escolha a categoria.')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  })
+
+  it('categoria excluída no meio: o campo pede outra', async () => {
+    const { user } = montar({ 'POST /api/withdrawals': () => json(400, { error: 'invalid_category' }) })
+    const f = form('Novo saque')
+    await valor(user, f, '10')
+    await user.type(within(f).getByLabelText('Descrição'), 'x')
+    await escolherSaude(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    expect(await within(f).findByText('Essa categoria foi excluída. Escolha outra.')).toBeInTheDocument()
+  })
+})
+
+describe('Editar saque', () => {
+  it('preenchido; o responsável travado; x à esquerda e lixeira; sem prévia até o valor mudar', async () => {
+    montar({}, FARMACIA)
+    const f = form('Editar saque')
+    expect(within(f).getByRole('button', { name: /Toque para calcular/ })).toHaveTextContent('R$ 200,00')
+    expect(within(f).getByLabelText('Data')).toHaveValue('2026-12-02')
+    expect(within(f).getByLabelText('Descrição')).toHaveValue('Farmácia')
+    expect(await within(f).findByText('Saúde')).toBeInTheDocument()
+    const quem = within(f).getByRole('group', { name: 'Responsável · quem devolve' })
+    expect(within(quem).getByRole('radio', { name: /UserA · você/ })).toBeChecked()
+    expect(within(quem).getByRole('radio', { name: /UserB/ })).toBeDisabled()
+    expect(within(f).getByRole('button', { name: 'Fechar' })).toBeInTheDocument()
+    expect(within(f).getByRole('button', { name: 'Excluir' })).toBeInTheDocument()
+    expect(within(f).queryByTestId('previa-saldo')).not.toBeInTheDocument()
+    expect(within(f).getByRole('button', { name: 'Salvar alterações' })).toBeInTheDocument()
+  })
+
+  it('mudar o valor mostra a diferença no saldo (R$ 837,40 → R$ 737,40) e salva sem responsável', async () => {
+    const editado = { ...FARMACIA, amount: 30000, remaining: 15000 }
+    const { user, fetchMock, onSalvo } = montar({ 'PUT /api/withdrawals': () => json(200, { withdrawal: editado }) }, FARMACIA)
+    const f = form('Editar saque')
+    await within(f).findByText('Saúde')
+    await valor(user, f, '300')
+    expect(await within(f).findByTestId('previa-saldo')).toHaveTextContent(/R\$ 837,40.*R\$ 737,40/)
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalledWith(editado))
+    expect(corpoDe(fetchMock, 'PUT', '/api/withdrawals')).toEqual({
+      id: 'farmacia',
+      date: '2026-12-02',
+      description: 'Farmácia',
+      category_id: 'saude',
+      amount: 30000,
+    })
+  })
+
+  it('abaixo do devolvido: o aviso no valor', async () => {
+    const { user } = montar({ 'PUT /api/withdrawals': () => json(400, { error: 'below_repaid' }) }, FARMACIA)
+    const f = form('Editar saque')
+    await within(f).findByText('Saúde')
+    await valor(user, f, '100')
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    expect(await within(f).findByText('O valor não pode ficar abaixo do já devolvido (R$ 150,00).')).toBeInTheDocument()
+  })
+
+  it('conflito: o aviso geral e a lista de trás recarrega', async () => {
+    const { user, onDesatualizada } = montar({ 'PUT /api/withdrawals': () => json(409, { error: 'conflict' }) }, FARMACIA)
+    const f = form('Editar saque')
+    await within(f).findByText('Saúde')
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    expect(await within(f).findByText('Esse saque mudou enquanto você olhava. Feche e abra de novo.')).toBeInTheDocument()
+    expect(onDesatualizada).toHaveBeenCalled()
+  })
+
+  it('desfazer a última restituição: o formulário continua aberto com o saque novo', async () => {
+    const semRestituicao = { ...FARMACIA, repaid: 0, remaining: 20000, repayments: [] }
+    const { user, fetchMock, onMudou, onSalvo } = montar({ 'POST /api/withdrawals/undo': () => json(200, { withdrawal: semRestituicao }) }, FARMACIA)
+    const f = form('Editar saque')
+    const botao = within(f).getByRole('button', { name: 'Desfazer última restituição · R$ 150,00 em 09/12' })
+    expect(f).toHaveTextContent('Tira R$ 150,00 do saldo.')
+    await user.click(botao)
+    await waitFor(() => expect(onMudou).toHaveBeenCalled())
+    expect(corpoDe(fetchMock, 'POST', '/api/withdrawals/undo')).toEqual({ id: 'farmacia' })
+    expect(form('Editar saque')).toBeInTheDocument()
+    expect(within(f).queryByRole('button', { name: /Desfazer/ })).not.toBeInTheDocument()
+    expect(onSalvo).not.toHaveBeenCalled()
+  })
+
+  it('sem restituição, não há desfazer', () => {
+    montar({}, { ...FARMACIA, repaid: 0, remaining: 20000, repayments: [] })
+    expect(within(form('Editar saque')).queryByRole('button', { name: /Desfazer/ })).not.toBeInTheDocument()
+  })
+
+  it('excluir: o diálogo diz o que volta ao saldo; confirmar exclui', async () => {
+    const { user, fetchMock, onExcluido } = montar({ 'POST /api/withdrawals/delete': () => new Response(null, { status: 204 }) }, FARMACIA)
+    await user.click(within(form('Editar saque')).getByRole('button', { name: 'Excluir' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Excluir “Farmácia”?' })
+    expect(dialogo).toHaveTextContent('Saque de R$ 200,00 em 02/12.')
+    expect(dialogo).toHaveTextContent('Devolve R$ 50,00 ao saldo.')
+    await user.click(within(dialogo).getByRole('button', { name: 'Excluir' }))
+    await waitFor(() => expect(onExcluido).toHaveBeenCalled())
+    expect(corpoDe(fetchMock, 'POST', '/api/withdrawals/delete')).toEqual({ id: 'farmacia' })
+  })
+
+  it('excluir com 403: o aviso fica no diálogo', async () => {
+    const { user, onExcluido } = montar({ 'POST /api/withdrawals/delete': () => json(403, { error: 'not_responsible' }) }, FARMACIA)
+    await user.click(within(form('Editar saque')).getByRole('button', { name: 'Excluir' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Excluir “Farmácia”?' })
+    await user.click(within(dialogo).getByRole('button', { name: 'Excluir' }))
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Só quem fez o saque pode mexer nele.')
+    expect(onExcluido).not.toHaveBeenCalled()
+  })
+})

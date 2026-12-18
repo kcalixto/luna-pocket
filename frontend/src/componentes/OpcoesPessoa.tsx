@@ -9,14 +9,15 @@ type Props = {
   onMudar: (userId: string) => void
   eu?: User // marca "· você"
   className?: string
+  travado?: boolean // o responsável do saque não muda depois de lançado
 }
 
 // Os dois avatares como rádio (Responsável na Nova despesa, Quem está
 // separando no Separar). A legend é filha direta do fieldset para dar nome ao
 // grupo; o rótulo visível fica com quem usa.
-export default function OpcoesPessoa({ nome, legenda, users, valor, onMudar, eu, className }: Props) {
+export default function OpcoesPessoa({ nome, legenda, users, valor, onMudar, eu, className, travado = false }: Props) {
   return (
-    <fieldset className={className ?? 'grupo-pessoa'}>
+    <fieldset className={className ?? 'grupo-pessoa'} disabled={travado}>
       <legend className="visualmente-oculto">{legenda}</legend>
       <div className="opcoes-pessoa">
         {users.map((u) => (
