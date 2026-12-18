@@ -1,6 +1,6 @@
 # 13 · Gestão
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 A aba Gestão mostra a conta conjunta inteira:

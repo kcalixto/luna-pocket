@@ -26,11 +26,21 @@ func (s *stubService) Month(_ context.Context, m domain.Month) (ledger.MonthView
 		v.Expenses = append(v.Expenses, domain.ViewExpense(e, l, today))
 	}
 	v.Incomes = domain.OccurrencesInMonth(s.data.IncomeRecurring, s.data.Incomes, m)
+	var registered []domain.ExpenseView
+	for _, e := range s.data.Expenses {
+		registered = append(registered, domain.ViewExpense(e, l, today))
+	}
+	var all []domain.WithdrawalView
 	for _, w := range s.data.Withdrawals {
+		wv := domain.ViewWithdrawal(w, l)
+		all = append(all, wv)
 		if m.Contains(w.Date) {
-			v.Withdrawals = append(v.Withdrawals, domain.ViewWithdrawal(w, l))
+			v.Withdrawals = append(v.Withdrawals, wv)
 		}
 	}
+	v.Balance = domain.Balance(l)
+	v.Composition = domain.Composition(registered, all)
+	v.ReservedByUser = domain.ReservedByUser([]string{"userA", "userB"}, registered)
 	return v, nil
 }
 
@@ -107,6 +117,23 @@ func TestMonth(t *testing.T) {
 	assert.Equal(t, "2026-12-05", salary["date"])
 	assert.NotContains(t, salary, "status", "receita não tem estado")
 	assert.NotContains(t, salary, "installment")
+}
+
+func TestMonthHasTheBalanceAndItsComposition(t *testing.T) {
+	r, _ := setup(t)
+	w := do(r, http.MethodGet, "/api/month?month=2026-12", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var body struct {
+		Balance        int64            `json:"balance"`
+		Composition    map[string]int64 `json:"composition"`
+		ReservedByUser map[string]int64 `json:"reserved_by_user"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	// 07-aceite (Gestão): R$ 837,40 = 1.150,00 − 350,00 + 37,40; UserA 250,00 · UserB 900,00
+	assert.Equal(t, int64(83740), body.Balance)
+	assert.Equal(t, map[string]int64{"reserved_awaiting": 115000, "withdrawals_to_repay": 35000, "paid_leftovers": 3740}, body.Composition)
+	assert.Equal(t, map[string]int64{"userA": 25000, "userB": 90000}, body.ReservedByUser)
 }
 
 func TestMonthErrors(t *testing.T) {
