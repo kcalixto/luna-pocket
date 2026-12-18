@@ -101,9 +101,47 @@ Nada muda no DynamoDB. No aparelho, só o cache `luna-api` do service worker (Ca
 ## Aceite final
 Os itens de `07-aceite.md`, com a prova. Esta tabela é preenchida durante a feature.
 
-| Item | Prova |
+O oráculo: `backend/internal/domain/oracle_test.go` é a porta dos testes do `dominio.mjs` com o `seed.json` (hoje = 16/12/2026). Caminhos do front relativos a `frontend/src/`, do backend a `backend/internal/`.
+
+| Item de `07-aceite.md` | Prova |
 |---|---|
-| _(preenchido na implementação)_ | |
+| **Regras** | |
+| Saldo R$ 837,40; composição +1.150,00 / −350,00 / +37,40 | `domain/balance_test.go`, `ledger/ledger_test.go`, `expense/income_test.go` (`/api/month`); na tela, `componentes/PilulaSaldo.test.tsx` e `telas/gestao/Gestao.test.tsx` |
+| Separar a Luz por 210,00 → 1.047,40; desfazer → 837,40 | `domain/actions_test.go`, `ledger/ledger_test.go`, `telas/gestao/Gestao.test.tsx` |
+| Pagar a Internet por 115,00 deixa 5,00 de sobra; pagar mais é aceito | `domain/actions_test.go`, `domain/balance_test.go`, `telas/despesa/Pagar.test.tsx` |
+| Gás: responsável UserB, separado por UserA, na home de UserA com o avatar de UserA | `domain/bills_test.go`, `domain/oracle_test.go`, `telas/home/ContasAPagar.test.tsx` |
+| Atrasadas: Luz, Gás e Sofá em laranja; Gás com a meia-lua laranja | `domain/expense_test.go`, `domain/bills_test.go`, `componentes/MarcadorEstado.test.tsx` |
+| Desfazer: paga → separada → pendente; pendente sem desfazer | `domain/actions_test.go`, `expense/handler_test.go`, `telas/despesa/Detalhe.test.tsx` |
+| Restituir 25,00 da Farmácia; acima do que falta é recusado | `domain/withdrawal_actions_test.go`, `expense/withdrawal_test.go`, `telas/saque/Restituir.test.tsx` |
+| Saque nunca atrasa e some quando falta = 0 | `domain/bills_test.go`, `domain/oracle_test.go` |
+| Excluir Streaming "não finalizadas" remove dezembro e janeiro | `domain/scope_test.go`, `ledger/edit_test.go` |
+| Móveis não pode ser excluída; depois de mover para Moradia, pode | `domain/category_test.go`, `httpapi/router_test.go`, `telas/ajustes/ExcluirCategoria.test.tsx` |
+| Parcelada de 100,00 em 3 → 33,33 · 33,33 · 33,34 | `domain/installments_test.go`, `domain/newexpense_test.go` |
+| **Home de UserA** | |
+| A pagar 3.365,90 · A receber 6.500,00 (abre Receitas) · Sobra 3.134,10 · 51,8% | `domain/oracle_test.go`, `telas/home/resumo.test.ts`, `telas/home/ResumoMes.test.tsx` |
+| Lista Luz, Gás, Sofá · 3/10, Streaming, Internet, Farmácia; "3 atrasadas" | `domain/bills_test.go`, `telas/home/ContasAPagar.test.tsx` |
+| Rodapé 250,00 · 715,90 · 2.400,00 | `telas/home/ContasAPagar.test.tsx`, `telas/home/resumo.test.ts` |
+| A pílula mostra 837,40 e abre a Gestão | `componentes/PilulaSaldo.test.tsx`, `App.test.tsx` |
+| **Home de UserB (vista por UserA)** | |
+| 1.764,00 · 6.000,00 · 29,4%; Água, Plano pet, Mercado, Presente da mãe | `domain/oracle_test.go`, `telas/home/resumo.test.ts`, `telas/home/Home.test.tsx` |
+| A faixa "Você está vendo a home de UserB"; saque "Só leitura" | `telas/home/Home.test.tsx`, `telas/home/ContasAPagar.test.tsx`; a API recusa: `expense/withdrawal_test.go` |
+| UserA separa e paga as despesas de UserB | `ledger/ledger_test.go`, `telas/despesa/Separar.test.tsx`, `telas/home/Home.test.tsx` |
+| **Gestão** | |
+| Receitas 12.500,00 · Despesas 5.129,90 (3.080,00 / 2.049,90) · Saques 500,00 (150,00 / 350,00) | `telas/gestao/totais.test.ts`, `telas/gestao/Gestao.test.tsx` |
+| Separado por pessoa 250,00 / 900,00 | `expense/income_test.go` (`reserved_by_user`), `telas/gestao/Gestao.test.tsx` |
+| 8 em aberto + "2 pagas este mês · R$ 3.080,00" | `telas/gestao/Gestao.test.tsx` |
+| **Gráficos** | |
+| Por categoria: Moradia 3.080,00 … Lazer 55,90 | `telas/graficos/agrupar.test.ts`, `telas/graficos/Graficos.test.tsx` |
+| Saques Pendente: Presentes 300,00 · Saúde 50,00; Restituído: Saúde 150,00 | `telas/graficos/agrupar.test.ts`, `telas/graficos/Graficos.test.tsx` |
+| % da renda 51,8% · 29,4% | `telas/graficos/Graficos.test.tsx` |
+| **Interface** | |
+| O visual bate com as capturas | Prévia local a 390 px comparada com as capturas em cada feature (04 a 14, registrado em cada spec); tokens em `styles/tokens.css` |
+| Estado por forma (vazio, meia-lua, check, tracejado), não só por cor | `componentes/MarcadorEstado.test.tsx` (os SVGs do handoff); o saque com o ladrilho tracejado |
+| Toques ≥ 44 px, rótulos nos ícones, contraste ≥ 4,5:1 | Revisão de acessibilidade do `code-reviewer` em cada feature; ícones sem texto com `aria-label` (testes por nome acessível em toda a suíte) |
+| Calculadora `1200 + 3300` → "Usar R$ 4.500,00" | `calculadora.test.ts`, `telas/despesa/Calculadora.test.tsx`, `telas/despesa/FormDespesa.test.tsx` |
+| Estrelas de fundo; sem animação com `prefers-reduced-motion` | `componentes/Estrelas.tsx` em todas as telas (`App.tsx`); `styles/movimento.test.ts` confere que toda animação do `app.css` é desligada (achou e corrigiu o diálogo do centro) |
+| Instalável: manifest com a lua, "Luna", `#0B1020`; abre na Home de quem está logado | `pwa-config.test.ts`; `App.test.tsx` ("com sessão, abrir / mostra a Home de quem está logado"); conferido no build (`manifest.webmanifest`, PNG `200 image/png`) |
+| Nenhuma tela ou função fora do MVP | Rotas da `Casca`: Home, Gestão, Gráficos, Ajustes (perfil e categorias) e as folhas de lançamento; nada de metas, cartão, notificações ou cadastro (revisado em cada feature) |
 
 ## Perguntas em aberto
 Nenhuma. As duas decisões do dono (ações offline e ícone) estão no Escopo.
