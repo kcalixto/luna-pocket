@@ -28,7 +28,7 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 
 Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no código.
 
-- **Feature 16 (offline)**: `me()` em `frontend/src/api/auth.ts` trata do mesmo jeito "sem conexão" e "sem sessão"; para abrir o último estado offline, separar os dois casos.
+- ~~**Feature 16 (offline)**: separar "sem conexão" de "sem sessão" na `me()`~~: resolvido na 16.
 - **`ConditionCheck` no `Commit`** (achado da revisão da 07): lançar regrava a categoria para travar a versão, o que dá `409` num rename simultâneo à toa. Um item de só conferência não subiria a versão.
 - **Formulários de receita e saque** (10 e 11): reaproveitar `Calculadora` e `EscolherCategoria` de `frontend/src/telas/despesa/`.
 - ~~**Desfazer a restituição final** (11)~~: resolvido na 13 (a linha "N restituídos este mês" da Gestão abre o Editar saque).

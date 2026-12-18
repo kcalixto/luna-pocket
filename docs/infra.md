@@ -82,7 +82,8 @@ Scripts de uso único em [`backend/scripts/`](../backend/scripts) (`aws` + `jq`)
 ## Armadilhas
 
 - **`CustomErrorResponses` valem para a distribuição inteira.** No Livraria, o fallback de SPA é um `404 → /index.html`. Aqui isso transformaria um 404 da API em HTML. O fallback é a `SiteRouter`, associada só ao comportamento default ([`serverless.yml:152`](../backend/serverless.yml)). Sem `s3:ListBucket` na policy, arquivo inexistente no bucket responde 403, e não 404.
-- **O service worker não pode capturar a API**: `navigateFallbackDenylist` em [`vite.config.ts:61`](../frontend/vite.config.ts).
+- **Navegar para `/api` nunca cai no `index.html` do precache**: `navigateFallbackDenylist` no [`vite.config.ts`](../frontend/vite.config.ts). As leituras da API passam pelo service worker só pela regra `runtimeCaching` de [`pwa-config.ts`](../frontend/src/pwa-config.ts) (feature 16): o `urlPattern` e o plugin viram texto dentro do `sw.js` (o workbox-build serializa as funções), então não podem usar `import` nem nada de fora do próprio corpo.
+- **Ícones do PWA**: PNG em `frontend/public/icones/`, gerados uma vez por `node frontend/scripts/icones.mjs` (sem dependência; a lua do Lucide desenhada como dois discos).
 - **Não ligue `HandleMethodNotAllowed` no Gin**: o default manda método sem rota para o `NoRoute` em JSON ([`router.go`](../backend/internal/httpapi/router.go)); ligado, o Gin responde 405 em texto.
 - **Deploy feito e o navegador mostra a versão antiga** (a aba anônima mostra a nova): é o service worker do PWA, não o CloudFront, que o CI já invalida (`deploy.yml`). Detalhe em `frontend/CLAUDE.md`.
 - **Cache dos objetos do site**: o `s3 sync` grava `assets/*` com `immutable` (um ano) e o resto com `no-cache`. Sem isso, o navegador guardava o `index.html` por heurística e, depois de um deploy com `--delete`, pedia um JS que não existe mais: tela em branco.
