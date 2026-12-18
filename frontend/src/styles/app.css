@@ -591,7 +591,7 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* ── Folha alta (formulário que ocupa a tela): x à esquerda, título ao centro ── */
 .folha-alta { height: 96dvh; max-height: 96dvh; padding-bottom: 0; }
 .folha-alta .folha-cabecalho { justify-content: flex-start; align-items: center; position: relative; }
-.folha-alta .folha-cabecalho > div { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+.folha-alta .folha-cabecalho > div:not(.folha-acoes) { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
 .folha-alta .folha-titulo { margin: 0; }
 .folha-alta .folha-cabecalho .botao-icone { position: relative; }
 
@@ -924,6 +924,8 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 /* ── Feature 09: diálogo de alcance, editar e excluir ── */
 .folha-acoes { display: flex; gap: 10px; flex-shrink: 0; }
+/* no formulário alto: o x à esquerda (como no FormDespesa.png) e a lixeira à direita */
+.folha-alta .folha-acoes { position: relative; flex: 1; justify-content: space-between; }
 .botao-circulo { width: 48px; height: 48px; border: 1px solid var(--luna-linha); border-radius: 50%; color: var(--luna-texto); }
 
 /* Alcance.png: cartão no meio da tela, sem alça nem x */
@@ -1020,3 +1022,4 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .conta-sobra-total { padding-top: 10px; border-top: 1px solid var(--luna-linha); }
 .conta-sobra-total dt { color: var(--luna-texto); font-weight: 800; }
 .folha-receitas > .botao-secundario { margin-top: 0; max-width: none; }
+.bloco-valor-receita .bloco-valor-numero { color: var(--luna-receita); }

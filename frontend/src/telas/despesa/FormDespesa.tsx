@@ -209,11 +209,11 @@ export default function FormDespesa({ tipo = 'despesa', eu, users, today, despes
       acoes={
         onExcluir && (
           <>
-            <button type="button" className="botao-icone botao-circulo" aria-label="Excluir" onClick={onExcluir}>
-              <Trash2 size={20} aria-hidden="true" />
-            </button>
             <button type="button" className="botao-icone" aria-label="Fechar" onClick={onFechar}>
               <X size={22} aria-hidden="true" />
+            </button>
+            <button type="button" className="botao-icone botao-circulo" aria-label="Excluir" onClick={onExcluir}>
+              <Trash2 size={20} aria-hidden="true" />
             </button>
           </>
         )
@@ -223,7 +223,7 @@ export default function FormDespesa({ tipo = 'despesa', eu, users, today, despes
         <div className="campo">
           <button
             type="button"
-            className={erros.valor ? 'bloco-valor invalido' : 'bloco-valor'}
+            className={`bloco-valor${receita ? ' bloco-valor-receita' : ''}${erros.valor ? ' invalido' : ''}`}
             aria-describedby={erros.valor ? ids.erroValor : undefined}
             onClick={() => setCalculando(true)}
           >
