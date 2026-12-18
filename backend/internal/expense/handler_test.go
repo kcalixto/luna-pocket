@@ -141,7 +141,7 @@ func (s *stubService) CreateExpense(_ context.Context, in domain.NewExpense) (in
 
 func (s *stubService) Bills(_ context.Context, userID string, m domain.Month) ([]domain.Bill, error) {
 	s.billsUser = userID
-	if userID != "userA" && userID != "userB" {
+	if userID != "userA" && userID != "userB" && userID != domain.AllUsers {
 		return nil, ledger.ErrInvalidUser
 	}
 	l := domain.NewLedger(s.data.Transactions)
@@ -306,6 +306,19 @@ func TestBillsOfAnotherUser(t *testing.T) {
 	w = do(r, http.MethodGet, "/api/bills?month=2026-12&user=fulano", "")
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	assert.JSONEq(t, `{"error":"invalid_user"}`, w.Body.String())
+}
+
+// A Gestão (feature 13): ?user=all são as contas dos dois.
+func TestBillsOfEveryone(t *testing.T) {
+	r, svc := setup(t)
+	w := do(r, http.MethodGet, "/api/bills?month=2026-12&user=all", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, domain.AllUsers, svc.billsUser)
+	var raw []struct {
+		Kind string `json:"kind"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	assert.Len(t, raw, 10, "8 despesas dos dois e 2 saques")
 }
 
 func TestBillsInvalidMonth(t *testing.T) {

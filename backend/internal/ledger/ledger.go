@@ -99,8 +99,9 @@ func (s *Service) Month(ctx context.Context, m domain.Month) (MonthView, error) 
 // Bills devolve as contas a pagar da pessoa no mês (com as atrasadas e os
 // saques pendentes de meses anteriores quando o mês é o atual, D3).
 func (s *Service) Bills(ctx context.Context, userID string, m domain.Month) ([]domain.Bill, error) {
-	// a home de qualquer um dos dois (feature 12); outro id é recusado
-	if !slices.Contains(s.opt.Users, userID) {
+	// a home de qualquer um dos dois (feature 12) ou os dois juntos (a
+	// Gestão, 13); outro id é recusado
+	if userID != domain.AllUsers && !slices.Contains(s.opt.Users, userID) {
 		return nil, fmt.Errorf("contas a pagar de %s: %w", userID, ErrInvalidUser)
 	}
 	st, err := s.load(ctx)

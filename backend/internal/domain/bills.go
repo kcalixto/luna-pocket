@@ -9,6 +9,9 @@ type Bill struct {
 	Overdue    bool
 }
 
+// AllUsers no lugar do id de uma pessoa: as contas dos dois (a Gestão, 13).
+const AllUsers = "all"
+
 // BillsToPay monta a lista "Contas a pagar" da pessoa no mês:
 //   - despesas não pagas em que ela é a pessoa efetiva, atrasadas primeiro e
 //     depois por vencimento;
@@ -16,14 +19,15 @@ type Bill struct {
 //
 // No mês atual também entram as despesas atrasadas e os saques pendentes de
 // meses anteriores (decisão D3). Quem chama passa as despesas de todos os
-// meses que podem ter atrasadas, não só as do mês.
+// meses que podem ter atrasadas, não só as do mês. Com AllUsers, a mesma
+// regra sem o filtro de pessoa (as despesas dos dois numa ordem só).
 func BillsToPay(userID string, month Month, today Date, expenses []ExpenseView, withdrawals []WithdrawalView) []Bill {
 	current := month.Equal(today.Month())
 
 	var exp []Bill
 	for i := range expenses {
 		v := expenses[i]
-		if v.Status == StatusPaid || v.EffectiveUserID != userID {
+		if v.Status == StatusPaid || (userID != AllUsers && v.EffectiveUserID != userID) {
 			continue
 		}
 		m := v.Date.Month()
@@ -41,7 +45,7 @@ func BillsToPay(userID string, month Month, today Date, expenses []ExpenseView, 
 	var wd []Bill
 	for i := range withdrawals {
 		w := withdrawals[i]
-		if w.ResponsibleUserID != userID || !w.Pending {
+		if (userID != AllUsers && w.ResponsibleUserID != userID) || !w.Pending {
 			continue
 		}
 		m := w.Date.Month()

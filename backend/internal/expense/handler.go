@@ -207,8 +207,9 @@ func (h *Handler) Bills(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_month"})
 		return
 	}
-	// ?user=: a home da outra pessoa (feature 12). Ler é permitido aos dois
-	// (conta conjunta); agir no saque dela a API recusa.
+	// ?user=: a home da outra pessoa (feature 12), ou all para os dois (a
+	// Gestão, 13). Ler é permitido aos dois (conta conjunta); agir no saque
+	// da outra pessoa a API recusa.
 	user := c.Query("user")
 	if user == "" {
 		user = h.userID(c)

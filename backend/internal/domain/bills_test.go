@@ -32,6 +32,16 @@ func TestBillsToPayOrder(t *testing.T) {
 		billKeys(domain.BillsToPay("userB", dec, today, vs, ws)))
 }
 
+// A Gestão (feature 13): as contas dos dois, a mesma regra sem o filtro de
+// pessoa; as despesas dos dois numa ordem só (atrasadas, vencimento).
+func TestBillsToPayOfEveryone(t *testing.T) {
+	data := loadSeed(t)
+	vs := expenseViews(data, data.Transactions, domain.MustMonth("2026-11"), jan)
+	ws := withdrawalViews(data, data.Transactions)
+	assert.Equal(t, []string{"luz", "gas", "sofa", "streaming", "internet", "agua", "pet", "mercado", "farmacia", "presente"},
+		billKeys(domain.BillsToPay(domain.AllUsers, dec, today, vs, ws)))
+}
+
 func TestBillsToPayFlagsOverdue(t *testing.T) {
 	data := loadSeed(t)
 	vs := expenseViews(data, data.Transactions, dec, dec)

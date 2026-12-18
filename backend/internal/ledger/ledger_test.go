@@ -108,6 +108,22 @@ func TestBillsOfTheOtherPerson(t *testing.T) {
 	assert.ErrorIs(t, err, ledger.ErrInvalidUser)
 }
 
+// A Gestão (feature 13): as contas dos dois.
+func TestBillsOfEveryone(t *testing.T) {
+	svc, _ := setup(t)
+	bills, err := svc.Bills(context.Background(), domain.AllUsers, dec)
+	require.NoError(t, err)
+	var keys []string
+	for _, b := range bills {
+		if b.Expense != nil {
+			keys = append(keys, key(*b.Expense))
+		} else {
+			keys = append(keys, b.Withdrawal.ID)
+		}
+	}
+	assert.Equal(t, []string{"luz", "gas", "sofa", "streaming", "internet", "agua", "pet", "mercado", "farmacia", "presente"}, keys)
+}
+
 func TestReserveGhostMaterializesInSameCommit(t *testing.T) {
 	svc, f := setup(t)
 	v, err := svc.Reserve(context.Background(), "streaming@2026-12-18", "userA", 5590)
