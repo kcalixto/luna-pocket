@@ -51,7 +51,7 @@ const DEZEMBRO: Conta[] = [
   despesa({ id: 'internet', name: 'Internet', date: '2026-12-20', status: 'reserved', amount: 12000, effective_amount: 12000, reservation: { user_id: 'userA', amount: 12000, date: '2026-12-02' } }),
   {
     kind: 'withdrawal',
-    withdrawal: { id: 'farmacia', date: '2026-12-02', description: 'Farmácia', category_id: 'contas', amount: 20000, responsible_user_id: 'userA', repaid: 15000, remaining: 5000 },
+    withdrawal: { id: 'farmacia', date: '2026-12-02', description: 'Farmácia', category_id: 'contas', amount: 20000, responsible_user_id: 'userA', repaid: 15000, remaining: 5000, repayments: [{ amount: 15000, date: '2026-12-09' }] },
   },
 ]
 

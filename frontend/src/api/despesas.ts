@@ -52,6 +52,8 @@ export type SaqueConta = {
   responsible_user_id: string
   repaid: number
   remaining: number
+  // as restituições ativas, da mais antiga para a mais recente (feature 11)
+  repayments: { amount: number; date: string }[]
 }
 
 export type Conta = { kind: 'expense'; expense: DespesaConta } | { kind: 'withdrawal'; withdrawal: SaqueConta }

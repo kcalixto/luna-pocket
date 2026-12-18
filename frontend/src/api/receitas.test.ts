@@ -84,7 +84,7 @@ describe('lerMes', () => {
     const fetchMock = mockApi({
       'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [], incomes: [SALARIO] }),
     })
-    expect(await lerMes('2026-12')).toEqual({ despesas: [], receitas: [SALARIO] })
+    expect(await lerMes('2026-12')).toEqual({ despesas: [], receitas: [SALARIO], saques: [] })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
