@@ -61,15 +61,15 @@ Sem rota nova e sem mudança no backend.
 Nada muda no DynamoDB. No aparelho, só o cache `luna-api` do service worker (Cache Storage), apagado ao sair.
 
 ## Critérios de aceite
-- [ ] O manifest do build tem `name` "Luna", `theme_color` `#0B1020`, `start_url` `/`, `display` `standalone` e os ícones (SVG, 192, 512 e maskable 512). Os PNG existem, e o `index.html` tem o `apple-touch-icon`.
-- [ ] O service worker do build guarda `GET /api/*` com rede primeiro no cache `luna-api`. Não guarda `/api/health`, `POST`, `PUT`, `DELETE` nem respostas que não sejam `200`.
-- [ ] Uma leitura com `x-luna-cache: hit` mostra a faixa "Sem conexão · mostrando o último estado salvo.". A faixa também aparece com o evento `offline` e some quando uma leitura volta da rede.
-- [ ] O evento `online` faz as telas abertas recarregarem.
-- [ ] Sem rede e sem nada guardado, o app abre o Login com "Sem conexão. Tente de novo quando a internet voltar.". Com um `401`, abre o Login sem aviso, como hoje.
-- [ ] Sair (logout) apaga o cache `luna-api`, e um `401` no `/api/me` também.
-- [ ] Logado, abrir `/` mostra a Home de quem está logado.
-- [ ] Na prévia local do build, com a API parada, o app reabre o último estado com a faixa. Com a API de volta, a faixa some.
-- [ ] Todos os itens de `07-aceite.md` estão marcados abaixo, com a prova.
+- [x] O manifest do build tem `name` "Luna", `theme_color` `#0B1020`, `start_url` `/`, `display` `standalone` e os ícones (SVG, 192, 512 e maskable 512). Os PNG existem, e o `index.html` tem o `apple-touch-icon`.
+- [x] O service worker do build guarda `GET /api/*` com rede primeiro no cache `luna-api`. Não guarda `/api/health`, `POST`, `PUT`, `DELETE` nem respostas que não sejam `200`.
+- [x] Uma leitura com `x-luna-cache: hit` mostra a faixa "Sem conexão · mostrando o último estado salvo.". A faixa também aparece com o evento `offline` e some quando uma leitura volta da rede.
+- [x] O evento `online` faz as telas abertas recarregarem.
+- [x] Sem rede e sem nada guardado, o app abre o Login com "Sem conexão. Tente de novo quando a internet voltar.". Com um `401`, abre o Login sem aviso, como hoje.
+- [x] Sair (logout) apaga o cache `luna-api`, e um `401` no `/api/me` também.
+- [x] Logado, abrir `/` mostra a Home de quem está logado.
+- [x] Na prévia local do build, com a API parada, o app reabre o último estado com a faixa. Com a API de volta, a faixa some.
+- [x] Todos os itens de `07-aceite.md` estão marcados abaixo, com a prova.
 
 ## Plano de testes (TDD)
 1. Front `src/pwa-config.ts`: o manifest e a regra de cache saem do `vite.config.ts` para um módulo testável. O `pwa-config.test.ts` cobre:
@@ -142,6 +142,15 @@ O oráculo: `backend/internal/domain/oracle_test.go` é a porta dos testes do `d
 | Estrelas de fundo; sem animação com `prefers-reduced-motion` | `componentes/Estrelas.tsx` em todas as telas (`App.tsx`); `styles/movimento.test.ts` confere que toda animação do `app.css` é desligada (achou e corrigiu o diálogo do centro) |
 | Instalável: manifest com a lua, "Luna", `#0B1020`; abre na Home de quem está logado | `pwa-config.test.ts`; `App.test.tsx` ("com sessão, abrir / mostra a Home de quem está logado"); conferido no build (`manifest.webmanifest`, PNG `200 image/png`) |
 | Nenhuma tela ou função fora do MVP | Rotas da `Casca`: Home, Gestão, Gráficos, Ajustes (perfil e categorias) e as folhas de lançamento; nada de metas, cartão, notificações ou cadastro (revisado em cada feature) |
+
+## Revisão (code-reviewer)
+Nenhuma regra de negócio tocada. O `sw.js` gerado foi conferido: as funções serializadas não dependem de nada de fora, e escrita, `401`, `5xx` e o health nunca entram no cache. Corrigido:
+- **(média)** em Ajustes (que não relê com a `versao`), a faixa ficava presa depois de a conexão voltar: o evento `online` agora zera a marca da leitura do cache (`conexao.ts`);
+- **(baixa)** uma leitura a caminho na hora de sair podia recriar o `luna-api` depois do `caches.delete`: o app apaga de novo ao voltar ao Login;
+- **(baixa)** precache com os ícones repetidos (`includeManifestIcons: false`); o texto da spec sobre o script de ícones;
+- testes: a faixa pela leitura do cache no `App` e sair em Ajustes apagando o cache.
+
+Fica como está (decisão da spec, os 5 s): numa rede muito lenta, logo depois de salvar, a lista pode vir do cache sem o lançamento novo. A faixa "Sem conexão" aparece nesse caso, e a próxima leitura da rede atualiza a tela.
 
 ## Perguntas em aberto
 Nenhuma. As duas decisões do dono (ações offline e ícone) estão no Escopo.
