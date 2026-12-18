@@ -24,7 +24,7 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
       <button
         type="button"
         className="linha-despesa-corpo"
-        aria-label={`${s.description}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`}
+        aria-label={`${s.name}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`}
         onClick={onAbrir}
       >
         <span className="ladrilho-com-selo ladrilho-saque">
@@ -34,7 +34,7 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
         <span className="linha-despesa-texto">
           <span className="linha-saque-titulo">
             <span className="etiqueta-saque">SAQUE</span>
-            <strong className="linha-saque-nome">{s.description}</strong>
+            <strong className="linha-saque-nome">{s.name}</strong>
           </span>
           <progress className="barra-devolvido" aria-label="Devolvido" value={s.repaid} max={s.amount} />
           <span className="linha-saque-meta">{devolvidos}</span>
@@ -45,7 +45,7 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
           <span className="linha-saque-falta-rotulo">Falta</span>
           <span className="linha-saque-falta-valor">{formatarReais(s.remaining)}</span>
         </span>
-        <button type="button" className="pilula pilula-restituir" aria-label={`Restituir ${s.description}`} onClick={onRestituir}>
+        <button type="button" className="pilula pilula-restituir" aria-label={`Restituir ${s.name}`} onClick={onRestituir}>
           Restituir
         </button>
       </span>

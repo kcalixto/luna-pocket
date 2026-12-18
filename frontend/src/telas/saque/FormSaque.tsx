@@ -1,4 +1,4 @@
-import { AlignLeft, Calculator, Calendar, ChevronRight, Tag, Trash2, Undo2, UserRound, X } from 'lucide-react'
+import { AlignLeft, Calculator, Calendar, ChevronRight, PenLine, Tag, Trash2, Undo2, UserRound, X } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
@@ -29,13 +29,13 @@ type Props = {
 }
 
 const SEM_VALOR = 'Digite o valor.'
-const SEM_DESCRICAO = 'Dê uma descrição para o saque.'
+const SEM_NOME = 'Dê um nome para o saque.'
 const SEM_CATEGORIA = 'Escolha a categoria.'
 const SEM_DATA = 'Escolha a data.'
 const CATEGORIA_EXCLUIDA = 'Essa categoria foi excluída. Escolha outra.'
 const RESPONSAVEL = 'Responsável · quem devolve'
 
-type Erros = { valor?: string; descricao?: string; categoria?: string; data?: string; geral?: string }
+type Erros = { valor?: string; nome?: string; categoria?: string; data?: string; geral?: string }
 
 // Novo e Editar saque (não desenhados; 04-telas.md: data, descrição,
 // categoria, valor e responsável), no padrão do FormDespesa. Mostra a prévia
@@ -46,6 +46,7 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
   const editando = atualSaque !== undefined
   const [valor, setValor] = useState(saque?.amount ?? 0)
   const [data, setData] = useState(saque?.date ?? today)
+  const [nome, setNome] = useState(saque?.name ?? '')
   const [descricao, setDescricao] = useState(saque?.description ?? '')
   const [categoria, setCategoria] = useState<Categoria | null>(null)
   const [responsavel, setResponsavel] = useState(saque?.responsible_user_id ?? eu.id)
@@ -58,7 +59,7 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
   const [erros, setErros] = useState<Erros>({})
   const [salvando, setSalvando] = useState(false)
   const [desfazendo, setDesfazendo] = useState(false)
-  const ids = { data: useId(), descricao: useId(), erroValor: useId(), erroDescricao: useId(), erroData: useId(), erroCategoria: useId() }
+  const ids = { data: useId(), nome: useId(), descricao: useId(), erroValor: useId(), erroNome: useId(), erroData: useId(), erroCategoria: useId() }
 
   const carregar = useCallback(async () => {
     setCategorias(undefined)
@@ -92,12 +93,12 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
     if (salvando) return
     const novos: Erros = {}
     if (valor <= 0) novos.valor = SEM_VALOR
-    if (descricao.trim() === '') novos.descricao = SEM_DESCRICAO
+    if (nome.trim() === '') novos.nome = SEM_NOME
     if (!categoria) novos.categoria = SEM_CATEGORIA
     if (data === '') novos.data = SEM_DATA
     setErros(novos)
     if (Object.keys(novos).length > 0 || !categoria) return
-    const dados = { date: data, description: descricao.trim(), category_id: categoria.id, amount: valor }
+    const dados = { date: data, name: nome.trim(), description: descricao.trim(), category_id: categoria.id, amount: valor }
     setSalvando(true)
     const r = atualSaque ? await editarSaque(atualSaque.id, dados) : await lancarSaque({ ...dados, responsible_user_id: responsavel })
     setSalvando(false)
@@ -116,8 +117,8 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
       case 'below_repaid':
         setErros({ valor: mensagemSaque(erro, 'salvar', atualSaque!) })
         break
-      case 'invalid_description':
-        setErros({ descricao: SEM_DESCRICAO })
+      case 'invalid_name':
+        setErros({ nome: SEM_NOME })
         break
       case 'invalid_date':
         setErros({ data: SEM_DATA })
@@ -226,6 +227,33 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
           </div>
 
           <div className="linha-campo">
+            <PenLine size={22} className="linha-campo-icone" aria-hidden="true" />
+            <div className="linha-campo-corpo">
+              <label className="linha-campo-rotulo" htmlFor={ids.nome}>
+                Nome
+              </label>
+              <input
+                id={ids.nome}
+                className="linha-campo-entrada"
+                value={nome}
+                maxLength={60}
+                autoComplete="off"
+                aria-invalid={Boolean(erros.nome)}
+                aria-describedby={erros.nome ? ids.erroNome : undefined}
+                onChange={(e) => {
+                  setNome(e.target.value)
+                  limpar('nome')
+                }}
+              />
+              {erros.nome && (
+                <p id={ids.erroNome} className="campo-erro" role="alert">
+                  {erros.nome}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="linha-campo">
             <AlignLeft size={22} className="linha-campo-icone" aria-hidden="true" />
             <div className="linha-campo-corpo">
               <label className="linha-campo-rotulo" htmlFor={ids.descricao}>
@@ -235,20 +263,13 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
                 id={ids.descricao}
                 className="linha-campo-entrada"
                 value={descricao}
-                maxLength={60}
+                maxLength={200}
                 autoComplete="off"
-                aria-invalid={Boolean(erros.descricao)}
-                aria-describedby={erros.descricao ? ids.erroDescricao : undefined}
                 onChange={(e) => {
                   setDescricao(e.target.value)
-                  limpar('descricao')
+                  limpar('geral')
                 }}
               />
-              {erros.descricao && (
-                <p id={ids.erroDescricao} className="campo-erro" role="alert">
-                  {erros.descricao}
-                </p>
-              )}
             </div>
           </div>
 
@@ -343,7 +364,7 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
       )}
       {excluindo && atualSaque && (
         <DialogoAlcance
-          titulo={`Excluir “${atualSaque.description}”?`}
+          titulo={`Excluir “${atualSaque.name}”?`}
           subtitulo={`Saque de ${formatarReais(atualSaque.amount)} em ${dataCurta(atualSaque.date)}.`}
           nota={atualSaque.remaining > 0 ? `Devolve ${formatarReais(atualSaque.remaining)} ao saldo.` : undefined}
           rotulo="Excluir"

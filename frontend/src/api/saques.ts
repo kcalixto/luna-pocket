@@ -7,7 +7,8 @@ export type Saque = SaqueConta
 
 export type NovoSaque = {
   date: string
-  description: string
+  name: string
+  description: string // opcional (vazia)
   category_id: string
   amount: number
   responsible_user_id: string
@@ -18,6 +19,7 @@ export type EdicaoSaque = Omit<NovoSaque, 'responsible_user_id'>
 
 export type ErroSaque =
   | 'invalid_amount'
+  | 'invalid_name'
   | 'invalid_description'
   | 'invalid_category'
   | 'invalid_date'
@@ -34,6 +36,7 @@ export type ResultadoSaque = { ok: true; saque: Saque } | { ok: false; erro: Err
 
 const CONHECIDOS: readonly string[] = [
   'invalid_amount',
+  'invalid_name',
   'invalid_description',
   'invalid_category',
   'invalid_date',

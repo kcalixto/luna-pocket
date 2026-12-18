@@ -46,7 +46,8 @@ export type DespesaConta = Lancamento & {
 export type SaqueConta = {
   id: string
   date: string
-  description: string
+  name: string // o nome na lista (feature 12)
+  description: string // opcional
   category_id: string
   amount: number
   responsible_user_id: string

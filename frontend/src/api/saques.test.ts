@@ -11,7 +11,8 @@ afterEach(() => {
 const FARMACIA: Saque = {
   id: 'farmacia',
   date: '2026-12-02',
-  description: 'Farmácia',
+  name: 'Farmácia',
+  description: '',
   category_id: 'saude',
   amount: 20000,
   responsible_user_id: 'userA',
@@ -25,26 +26,27 @@ const corpo = (fetchMock: ReturnType<typeof mockApi>, i = 0) => JSON.parse(Strin
 describe('lancarSaque', () => {
   it('manda o corpo para /withdrawals e devolve o saque', async () => {
     const fetchMock = mockApi({ 'POST /api/withdrawals': () => json(201, { withdrawal: FARMACIA }) })
-    const dados = { date: '2026-12-02', description: 'Farmácia', category_id: 'saude', amount: 20000, responsible_user_id: 'userA' }
+    const dados = { date: '2026-12-02', name: 'Farmácia', description: 'remédios', category_id: 'saude', amount: 20000, responsible_user_id: 'userA' }
     expect(await lancarSaque(dados)).toEqual({ ok: true, saque: FARMACIA })
     expect(corpo(fetchMock)).toEqual(dados)
   })
 
   it.each([
+    [json(400, { error: 'invalid_name' }), 'invalid_name'],
     [json(400, { error: 'invalid_description' }), 'invalid_description'],
     [json(400, { error: 'invalid_category' }), 'invalid_category'],
     [json(400, { error: 'invalid_amount' }), 'invalid_amount'],
     [json(500, {}), 'falha'],
   ])('traduz %#', async (resposta, erro) => {
     mockApi({ 'POST /api/withdrawals': () => resposta })
-    expect(await lancarSaque({ date: '', description: '', category_id: '', amount: 0, responsible_user_id: 'userA' })).toEqual({ ok: false, erro })
+    expect(await lancarSaque({ date: '', name: '', description: '', category_id: '', amount: 0, responsible_user_id: 'userA' })).toEqual({ ok: false, erro })
   })
 })
 
 describe('editarSaque', () => {
   it('manda PUT com o id e os campos (sem responsável)', async () => {
     const fetchMock = mockApi({ 'PUT /api/withdrawals': () => json(200, { withdrawal: FARMACIA }) })
-    const dados = { date: '2026-12-02', description: 'Remédio', category_id: 'saude', amount: 30000 }
+    const dados = { date: '2026-12-02', name: 'Remédio', description: '', category_id: 'saude', amount: 30000 }
     expect(await editarSaque('farmacia', dados)).toEqual({ ok: true, saque: FARMACIA })
     expect(corpo(fetchMock)).toEqual({ id: 'farmacia', ...dados })
   })
@@ -56,7 +58,7 @@ describe('editarSaque', () => {
     [json(409, { error: 'conflict' }), 'conflito'],
   ])('traduz %#', async (resposta, erro) => {
     mockApi({ 'PUT /api/withdrawals': () => resposta })
-    expect(await editarSaque('farmacia', { date: '2026-12-02', description: 'x', category_id: 'saude', amount: 1 })).toEqual({ ok: false, erro })
+    expect(await editarSaque('farmacia', { date: '2026-12-02', name: 'x', description: '', category_id: 'saude', amount: 1 })).toEqual({ ok: false, erro })
   })
 })
 

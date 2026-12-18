@@ -60,6 +60,7 @@ describe('Novo saque', () => {
     const f = form('Novo saque')
     expect(within(f).getByRole('button', { name: /Toque para calcular/ })).toHaveTextContent('R$ 0,00')
     expect(within(f).getByLabelText('Data')).toHaveValue('2026-12-16')
+    expect(within(f).getByLabelText('Nome')).toHaveValue('')
     expect(within(f).getByLabelText('Descrição')).toHaveValue('')
     const quem = within(f).getByRole('group', { name: 'Responsável · quem devolve' })
     expect(within(quem).getByRole('radio', { name: /UserA · você/ })).toBeChecked()
@@ -68,19 +69,21 @@ describe('Novo saque', () => {
   })
 
   it('a prévia do saldo tira o valor (R$ 837,40 → R$ 637,40) e salvar manda o saque', async () => {
-    const novo = { ...FARMACIA, id: 'novo', description: 'Mercado', repaid: 0, remaining: 20000, repayments: [] }
+    const novo = { ...FARMACIA, id: 'novo', name: 'Mercado', description: 'da semana', repaid: 0, remaining: 20000, repayments: [] }
     const { user, fetchMock, onSalvo } = montar({ 'POST /api/withdrawals': () => json(201, { withdrawal: novo }) })
     const f = form('Novo saque')
     await valor(user, f, '200')
     expect(await within(f).findByTestId('previa-saldo')).toHaveTextContent(/R\$ 837,40.*R\$ 637,40/)
-    await user.type(within(f).getByLabelText('Descrição'), ' Mercado ')
+    await user.type(within(f).getByLabelText('Nome'), ' Mercado ')
+    await user.type(within(f).getByLabelText('Descrição'), ' da semana ')
     await escolherSaude(user, f)
     await user.click(within(f).getByRole('radio', { name: /UserB/ }))
     await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
     await waitFor(() => expect(onSalvo).toHaveBeenCalledWith(novo))
     expect(corpoDe(fetchMock, 'POST', '/api/withdrawals')).toEqual({
       date: '2026-12-16',
-      description: 'Mercado',
+      name: 'Mercado',
+      description: 'da semana',
       category_id: 'saude',
       amount: 20000,
       responsible_user_id: 'userB',
@@ -92,7 +95,7 @@ describe('Novo saque', () => {
     const f = form('Novo saque')
     await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
     expect(within(f).getByText('Digite o valor.')).toBeInTheDocument()
-    expect(within(f).getByText('Dê uma descrição para o saque.')).toBeInTheDocument()
+    expect(within(f).getByText('Dê um nome para o saque.')).toBeInTheDocument()
     expect(within(f).getByText('Escolha a categoria.')).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
@@ -101,7 +104,7 @@ describe('Novo saque', () => {
     const { user } = montar({ 'POST /api/withdrawals': () => json(400, { error: 'invalid_category' }) })
     const f = form('Novo saque')
     await valor(user, f, '10')
-    await user.type(within(f).getByLabelText('Descrição'), 'x')
+    await user.type(within(f).getByLabelText('Nome'), 'x')
     await escolherSaude(user, f)
     await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
     expect(await within(f).findByText('Essa categoria foi excluída. Escolha outra.')).toBeInTheDocument()
@@ -114,7 +117,8 @@ describe('Editar saque', () => {
     const f = form('Editar saque')
     expect(within(f).getByRole('button', { name: /Toque para calcular/ })).toHaveTextContent('R$ 200,00')
     expect(within(f).getByLabelText('Data')).toHaveValue('2026-12-02')
-    expect(within(f).getByLabelText('Descrição')).toHaveValue('Farmácia')
+    expect(within(f).getByLabelText('Nome')).toHaveValue('Farmácia')
+    expect(within(f).getByLabelText('Descrição')).toHaveValue('Remédios do mês')
     expect(await within(f).findByText('Saúde')).toBeInTheDocument()
     const quem = within(f).getByRole('group', { name: 'Responsável · quem devolve' })
     expect(within(quem).getByRole('radio', { name: /UserA · você/ })).toBeChecked()
@@ -137,7 +141,8 @@ describe('Editar saque', () => {
     expect(corpoDe(fetchMock, 'PUT', '/api/withdrawals')).toEqual({
       id: 'farmacia',
       date: '2026-12-02',
-      description: 'Farmácia',
+      name: 'Farmácia',
+      description: 'Remédios do mês',
       category_id: 'saude',
       amount: 30000,
     })

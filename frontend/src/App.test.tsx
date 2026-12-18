@@ -159,7 +159,8 @@ describe('App: casca', () => {
     const novo = {
       id: 'novo',
       date: '2026-12-16',
-      description: 'Mercado',
+      name: 'Mercado',
+      description: '',
       category_id: 'saude',
       amount: 20000,
       responsible_user_id: 'userA',
@@ -183,7 +184,7 @@ describe('App: casca', () => {
     await user.click(within(form).getByRole('button', { name: /Toque para calcular/ }))
     await user.keyboard('200')
     await user.click(screen.getByRole('button', { name: /^Usar R\$/ }))
-    await user.type(within(form).getByLabelText('Descrição'), 'Mercado')
+    await user.type(within(form).getByLabelText('Nome'), 'Mercado')
     await user.click(within(form).getByRole('button', { name: /Categoria/ }))
     await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Saúde' }))
     await user.click(within(form).getByRole('button', { name: 'Salvar saque' }))

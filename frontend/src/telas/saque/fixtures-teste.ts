@@ -8,7 +8,8 @@ export const SAUDE = { id: 'saude', name: 'Saúde', color: '#5FD4C4', icon: 'hea
 export const FARMACIA: Saque = {
   id: 'farmacia',
   date: '2026-12-02',
-  description: 'Farmácia',
+  name: 'Farmácia',
+  description: 'Remédios do mês',
   category_id: 'saude',
   amount: 20000,
   responsible_user_id: 'userA',

@@ -37,7 +37,8 @@ const FARMACIA_CONTA = {
   withdrawal: {
     id: 'farmacia',
     date: '2026-12-02',
-    description: 'Farmácia',
+    name: 'Farmácia',
+    description: 'Remédios do mês',
     category_id: 'contas',
     amount: 20000,
     responsible_user_id: 'userA',
@@ -149,7 +150,7 @@ describe('ContasAPagar', () => {
     await waitFor(() => expect(linhas()).toHaveLength(6))
     await user.click(screen.getByRole('button', { name: /^Farmácia: saque/ }))
     const form = screen.getByRole('dialog', { name: 'Editar saque' })
-    expect(within(form).getByLabelText('Descrição')).toHaveValue('Farmácia')
+    expect(within(form).getByLabelText('Nome')).toHaveValue('Farmácia')
     await user.click(within(form).getByRole('button', { name: 'Salvar alterações' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(onMudou).toHaveBeenCalled()

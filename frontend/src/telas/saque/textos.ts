@@ -4,7 +4,7 @@ import { dataCurta, formatarReais } from '../../dinheiro'
 
 // "Farmácia · Saúde · 02/12" (Restituir.png)
 export function subtituloSaque(s: Saque, categoria?: Categoria): string {
-  return [s.description, categoria?.name, dataCurta(s.date)].filter(Boolean).join(' · ')
+  return [s.name, categoria?.name, dataCurta(s.date)].filter(Boolean).join(' · ')
 }
 
 // verbo: "restituir", "desfazer", "salvar" ou "excluir"
