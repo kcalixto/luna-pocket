@@ -20,23 +20,23 @@ export default function App() {
   const perfilVersao = useRef(0)
 
   const entrou = useCallback(async () => {
-    const m = await me()
-    setEstado(m ? { tipo: 'dentro', me: m } : { tipo: 'anonimo', aviso: 'server' })
+    const s = await me()
+    setEstado(s.tipo === 'dentro' ? { tipo: 'dentro', me: s.me } : { tipo: 'anonimo', aviso: s.tipo === 'offline' ? 'offline' : 'server' })
   }, [])
 
   // perfil salvo em Ajustes: troca o usuário e o item dele na lista, sem
   // perguntar de novo ao /api/me (o resto do app já mostra o avatar novo)
   const perfilSalvo = useCallback((u: User) => {
     perfilVersao.current += 1
-    setEstado((e) =>
-      e.tipo === 'dentro' ? { tipo: 'dentro', me: { ...e.me, user: u, users: e.me.users.map((x) => (x.id === u.id ? u : x)) } } : e,
-    )
+    setEstado((e) => (e.tipo === 'dentro' ? { tipo: 'dentro', me: { ...e.me, user: u, users: e.me.users.map((x) => (x.id === u.id ? u : x)) } } : e))
   }, [])
 
   useEffect(() => {
     let ativo = true
-    me().then((m) => {
-      if (ativo) setEstado(m ? { tipo: 'dentro', me: m } : { tipo: 'anonimo' })
+    me().then((s) => {
+      if (!ativo) return
+      // sem conexão e sem nada guardado: o Login avisa que falta internet
+      setEstado(s.tipo === 'dentro' ? { tipo: 'dentro', me: s.me } : s.tipo === 'offline' ? { tipo: 'anonimo', aviso: 'offline' } : { tipo: 'anonimo' })
     })
     return () => {
       ativo = false
@@ -51,8 +51,8 @@ export default function App() {
       // sem resposta (sem conexão ou sessão caída) não derruba a tela: a
       // próxima ação pede o login se a sessão tiver mesmo caído
       const versao = perfilVersao.current
-      void me().then((m) => {
-        if (ativo && m && versao === perfilVersao.current) setEstado({ tipo: 'dentro', me: m })
+      void me().then((s) => {
+        if (ativo && s.tipo === 'dentro' && versao === perfilVersao.current) setEstado({ tipo: 'dentro', me: s.me })
       })
     }
     document.addEventListener('visibilitychange', voltou)

@@ -64,10 +64,14 @@ describe('App: entrada', () => {
     expect(screen.getByRole('status', { name: 'Carregando' })).toBeInTheDocument()
   })
 
-  it('sem sessão mostra o Login', async () => {
+  it('sem sessão mostra o Login, sem aviso, e apaga o último estado salvo no aparelho', async () => {
+    const apagar = vi.fn<(nome: string) => Promise<boolean>>(() => Promise.resolve(true))
+    vi.stubGlobal('caches', { delete: apagar })
     mockApi({ ...HOME, 'GET /api/me': () => json(401, { error: 'unauthorized' }) })
     abrir()
     expect(await screen.findByLabelText('Sua senha')).toBeInTheDocument()
+    expect(screen.queryByText(/Sem conexão/)).not.toBeInTheDocument()
+    expect(apagar).toHaveBeenCalledWith('luna-api')
   })
 
   it('sem conexão ao abrir mostra o Login', async () => {
@@ -77,6 +81,16 @@ describe('App: entrada', () => {
     )
     abrir()
     expect(await screen.findByLabelText('Sua senha')).toBeInTheDocument()
+    expect(screen.getByText('Sem conexão. Tente de novo quando a internet voltar.')).toBeInTheDocument()
+  })
+
+  it('com sessão, abrir / mostra a Home de quem está logado', async () => {
+    mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
+    abrir()
+    expect(await screen.findByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+    expect(caminho).toBe('/')
+    const seletor = await screen.findByRole('group', { name: 'Home de' })
+    expect(within(seletor).getByRole('button', { name: /· você$/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('entra pelo Login e cai na Home do mês atual', async () => {

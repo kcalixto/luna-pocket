@@ -1,3 +1,4 @@
+import { CACHE_API } from '../pwa-config'
 import { apiGet, apiPost, apiSend } from './client'
 
 export type User = { id: string; name: string; color: string }
@@ -32,16 +33,39 @@ export async function login(password: string): Promise<LoginResult> {
   return { ok: false, reason: 'server' }
 }
 
-// Quem está dentro; null sem sessão (ou sem conexão: o login avisa).
-// A feature 16 (cache de leitura) vai precisar separar "sem conexão" de
-// "sem sessão" para abrir o último estado offline.
-export async function me(): Promise<Me | null> {
+// Quem está dentro. Sem conexão (e sem nada guardado pelo service worker) é
+// diferente de sem sessão: o Login avisa que falta internet. Com o cache de
+// leitura (feature 16), offline o /api/me costuma vir do cache e o app abre
+// no último estado salvo. Um 401 apaga esse cache: a sessão acabou.
+export type Sessao = { tipo: 'dentro'; me: Me } | { tipo: 'sem-sessao' } | { tipo: 'offline' }
+
+export async function me(): Promise<Sessao> {
+  let res: Response
   try {
-    const res = await apiGet('/me')
-    if (!res.ok) return null
-    return (await res.json()) as Me
+    res = await apiGet('/me')
   } catch {
-    return null
+    return { tipo: 'offline' }
+  }
+  if (res.status === 401) {
+    await limparCache()
+    return { tipo: 'sem-sessao' }
+  }
+  if (!res.ok) return { tipo: 'sem-sessao' }
+  try {
+    return { tipo: 'dentro', me: (await res.json()) as Me }
+  } catch {
+    return { tipo: 'sem-sessao' }
+  }
+}
+
+// Apaga o último estado salvo no aparelho (as leituras guardadas pelo service
+// worker): ao sair, os dados da conta não ficam no celular.
+export async function limparCache(): Promise<void> {
+  if (typeof caches === 'undefined') return
+  try {
+    await caches.delete(CACHE_API)
+  } catch {
+    // sem Cache Storage disponível: nada a apagar
   }
 }
 
@@ -50,7 +74,9 @@ export async function me(): Promise<Me | null> {
 export async function logout(): Promise<boolean> {
   try {
     const res = await apiPost('/logout')
-    return res.ok || res.status === 401
+    const saiu = res.ok || res.status === 401
+    if (saiu) await limparCache()
+    return saiu
   } catch {
     return false
   }
