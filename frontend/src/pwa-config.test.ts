@@ -36,7 +36,7 @@ describe('manifest do PWA', () => {
 describe('instalável no celular', () => {
   it('os PNG dos ícones existem em public/', () => {
     const arquivos = Object.keys(import.meta.glob('/public/**/*.{png,svg}')).map((a) => a.replace('/public', ''))
-    for (const i of manifest.icons.filter((i) => i.type === 'image/png')) expect(arquivos).toContain(i.src)
+    for (const i of manifest.icons.filter((x) => x.type === 'image/png')) expect(arquivos).toContain(i.src)
     expect(arquivos).toContain('/lua.svg')
     expect(arquivos).toContain('/icones/apple-touch-icon.png')
   })

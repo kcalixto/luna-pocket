@@ -196,6 +196,25 @@ describe('App: casca', () => {
     expect(await screen.findByRole('link', { name: 'Saldo R$\u00a0887,40' })).toBeInTheDocument()
   })
 
+  it('sem conexão: a faixa avisa que é o último estado salvo; quando a conexão volta, a tela relê e a faixa some', async () => {
+    const fetchMock = mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
+    abrir()
+    const leiturasDoMes = () => fetchMock.mock.calls.filter(([u]) => String(u) === '/api/month?month=2026-12').length
+    await waitFor(() => expect(leiturasDoMes()).toBeGreaterThan(0))
+    const antes = leiturasDoMes()
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    act(() => {
+      window.dispatchEvent(new Event('offline'))
+    })
+    expect(screen.getByText('Sem conexão · mostrando o último estado salvo.')).toBeInTheDocument()
+    onLine.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() => expect(leiturasDoMes()).toBeGreaterThan(antes))
+    expect(screen.queryByText('Sem conexão · mostrando o último estado salvo.')).not.toBeInTheDocument()
+  })
+
   it('a aba Gráficos abre com as despesas do mês', async () => {
     mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
     abrir()

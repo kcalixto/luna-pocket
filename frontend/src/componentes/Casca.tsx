@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import type { Me, User } from '../api/auth'
 import type { Tipo } from '../api/despesas'
+import { ouvirVolta } from '../conexao'
 import { mesDe } from '../mes'
 import Ajustes from '../telas/Ajustes'
 import FormDespesa from '../telas/despesa/FormDespesa'
@@ -12,6 +13,7 @@ import Home from '../telas/home/Home'
 import Mensal from '../telas/Mensal'
 import Avatar from './Avatar'
 import BarraAbas from './BarraAbas'
+import FaixaConexao from './FaixaConexao'
 import NovoLancamento from './NovoLancamento'
 import PilulaSaldo from './PilulaSaldo'
 
@@ -31,8 +33,12 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   const [mudancas, setMudancas] = useState(0)
   const propsMes = { mes, mesAtual, onMudarMes: setMes }
 
+  // a conexão voltou: as telas abertas recarregam, como depois de um lançamento
+  useEffect(() => ouvirVolta(() => setVersao((v) => v + 1)), [])
+
   return (
     <div className="casca">
+      <FaixaConexao />
       <main className="casca-conteudo">
         <Routes>
           <Route
