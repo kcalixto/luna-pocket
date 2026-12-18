@@ -152,7 +152,11 @@ Nada novo: `INCOME` (registradas) e os modelos de receita já existem desde a 02
   - "Editar receita" com o x à esquerda, a lixeira à direita e o valor em verde;
   - excluir o Salário "só esta" fecha o diálogo e o formulário e recarrega a folha e o card (sobra negativa em vermelho com "−");
   - "Nova receita" pela folha; o voltar fecha só a folha de cima; ao fechar tudo, nenhuma entrada sobra no histórico.
-- Dev: preenchido depois do push (abaixo).
+- CI `80cda39` verde (test + deploy).
+- Sem cookie: `GET /api/month?month=2026-12`, `POST /api/incomes`, `PUT /api/incomes` e `POST /api/incomes/delete` → `401`; `/api/health` e `/` → `200`.
+- O bundle de dev (`assets/index-BTqZsj2k.js`) tem "Nova receita", "Referência da renda do mês" e "Não deu para carregar as receitas".
+- `BALANCE` de dev = 378156, o mesmo de antes da feature.
+- **Falta o dono**: o roteiro de Verificação em dev no celular.
 
 ### Revisão (code-reviewer)
 Sem violação de regra: receita nunca grava transação, as ações de despesa ficam em `KindExpense`, as rotas estão atrás da sessão, o front só soma. Corrigido:
