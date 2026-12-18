@@ -5,7 +5,7 @@ import type { Tipo } from '../api/despesas'
 import { mesDe } from '../mes'
 import Ajustes from '../telas/Ajustes'
 import FormDespesa from '../telas/despesa/FormDespesa'
-import ContasAPagar from '../telas/home/ContasAPagar'
+import Home from '../telas/home/Home'
 import Mensal from '../telas/Mensal'
 import Avatar from './Avatar'
 import BarraAbas from './BarraAbas'
@@ -33,7 +33,7 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
             path="/"
             element={
               <Mensal {...propsMes}>
-                <ContasAPagar mes={mes} eu={me.user} users={me.users} versao={versao} onNovo={() => setNovo(true)} />
+                <Home mes={mes} eu={me.user} users={me.users} today={me.today} versao={versao} onNovo={() => setNovo(true)} />
               </Mensal>
             }
           />

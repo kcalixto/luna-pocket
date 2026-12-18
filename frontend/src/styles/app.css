@@ -965,3 +965,58 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .dialogo-botoes .botao-secundario { margin-top: 0; max-width: none; }
 .dialogo-botoes .botao-perigo:disabled { opacity: 0.55; cursor: default; }
 .frequencia-travada { margin: 6px 0 0; padding: 14px 16px; border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-campo); color: var(--luna-texto-2); font-weight: 700; }
+
+/* ── Feature 10: card do topo da Home e folha A receber ── */
+.resumo-mes { margin: 8px 16px 4px; }
+.esqueleto-resumo { height: 190px; border-radius: var(--luna-raio-cartao); }
+.cartao-resumo {
+  display: flex; flex-direction: column; gap: 16px; padding: 20px 18px;
+  border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); background: var(--luna-superficie);
+}
+.resumo-colunas { display: grid; grid-template-columns: 1fr 1fr; }
+.resumo-coluna { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.resumo-coluna + .resumo-coluna { padding-left: 14px; border-left: 1px solid var(--luna-linha); }
+.resumo-receber {
+  min-height: 44px; padding: 0 0 0 14px; border: 0; border-left: 1px solid var(--luna-linha);
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.resumo-receber:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 4px; border-radius: 8px; }
+.resumo-rotulo {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--luna-texto-3);
+}
+.resumo-valor { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.resumo-a-pagar { color: var(--luna-a-pagar); }
+.resumo-a-receber { color: var(--luna-receita); }
+.resumo-receber .resumo-valor { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.resumo-sobra {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; border-radius: var(--luna-raio-campo); background: var(--luna-superficie-2);
+}
+.resumo-sobra-texto { display: flex; flex-direction: column; gap: 2px; }
+.resumo-sobra-texto strong { font-size: 15px; font-weight: 800; }
+.resumo-sobra-texto span { font-size: 13px; color: var(--luna-texto-3); }
+.resumo-sobra-valor { font-size: 20px; font-weight: 800; white-space: nowrap; }
+.resumo-sobra-valor.positiva { color: var(--luna-receita); }
+.resumo-sobra-valor.negativa { color: var(--luna-a-pagar); }
+
+.folha-receitas { display: flex; flex-direction: column; gap: 14px; }
+.total-receber { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; color: var(--luna-receita); }
+.nota-receitas, .receitas-vazio { margin: 0; font-size: 15px; line-height: 1.45; color: var(--luna-texto-2); }
+.linha-receita {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 16px;
+  border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.linha-receita:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: -4px; border-radius: 16px; }
+.seta-receita { flex: none; color: var(--luna-receita); }
+.linha-receita-valor { flex: none; font-size: 15px; font-weight: 800; color: var(--luna-receita); white-space: nowrap; }
+.conta-sobra {
+  display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 16px;
+  border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); background: var(--luna-noite);
+}
+.conta-sobra div { display: flex; justify-content: space-between; gap: 12px; }
+.conta-sobra dt { color: var(--luna-texto-2); font-weight: 600; }
+.conta-sobra dd { margin: 0; font-weight: 800; white-space: nowrap; }
+.conta-sobra-total { padding-top: 10px; border-top: 1px solid var(--luna-linha); }
+.conta-sobra-total dt { color: var(--luna-texto); font-weight: 800; }
+.folha-receitas > .botao-secundario { margin-top: 0; max-width: none; }

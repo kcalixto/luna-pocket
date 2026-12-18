@@ -10,8 +10,10 @@ const userA = { id: 'userA', name: 'UserA', color: '#8E7CFF' }
 const userB = { id: 'userB', name: 'UserB', color: '#F28DB2' }
 const meA = { user: userA, users: [userA, userB], today: '2026-12-16' }
 
-// o que a Home busca (contas a pagar e categorias); cada teste pode trocar
+// o que a Home busca (o mês do card, contas a pagar e categorias); cada teste pode trocar
 const HOME = {
+  'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [], incomes: [] }),
+  'GET /api/month?month=2027-01': () => json(200, { month: '2027-01', expenses: [], incomes: [] }),
   'GET /api/bills?month=2026-12': () => json(200, []),
   'GET /api/bills?month=2027-01': () => json(200, []),
   'GET /api/categories': () => json(200, []),

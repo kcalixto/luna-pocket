@@ -15,6 +15,7 @@ type Props = {
   users: User[]
   versao: number // sobe quando um lançamento é salvo: recarrega
   onNovo: () => void
+  onMudou?: () => void // uma ação na lista mudou o mês (o card do topo recarrega)
 }
 
 type Estado = { tipo: 'carregando' } | { tipo: 'erro' } | { tipo: 'pronto'; despesas: DespesaConta[]; categorias: Categoria[] }
@@ -33,7 +34,7 @@ async function buscar(mes: string): Promise<Lido> {
 
 // "Contas a pagar · N" da Home (04-telas.md, Main): as despesas não pagas
 // da pessoa efetiva, na ordem da API (atrasadas primeiro).
-export default function ContasAPagar({ mes, eu, users, versao, onNovo }: Props) {
+export default function ContasAPagar({ mes, eu, users, versao, onNovo, onMudou }: Props) {
   const [tentativa, setTentativa] = useState(0)
   const [aberta, setAberta] = useState<Aberta | null>(null)
   // a leitura guarda de qual pedido veio: pedido novo (mês, versão ou
@@ -58,13 +59,18 @@ export default function ContasAPagar({ mes, eu, users, versao, onNovo }: Props) 
   }, [mes, pedido])
 
   const tentarDeNovo = useCallback(() => setTentativa((n) => n + 1), [])
+  // depois de uma ação (ou de um 409/404 dela): a lista e quem está em volta recarregam
+  const mudou = () => {
+    tentarDeNovo()
+    onMudou?.()
+  }
   const categorias = estado.tipo === 'pronto' ? estado.categorias : []
   const categoria = (id: string) => categorias.find((c) => c.id === id)
   // a resposta de uma folha só fecha a folha se ela ainda for a aberta (com
   // rede lenta, outra pode ter sido aberta no meio)
   const concluir = (feita: Aberta) => {
     setAberta((a) => (a === feita ? null : a))
-    tentarDeNovo()
+    mudou()
   }
 
   // as folhas ficam fora dos ramos de carregando/erro: a recarga não as fecha
@@ -76,24 +82,15 @@ export default function ContasAPagar({ mes, eu, users, versao, onNovo }: Props) 
           categoria={aberta.categoria}
           eu={eu}
           users={users}
-          onMudou={tentarDeNovo}
+          onMudou={mudou}
           onExcluida={() => concluir(aberta)}
           onFechar={() => setAberta(null)}
         />
       )}
       {aberta.tipo === 'separar' && (
-        <Separar
-          despesa={aberta.despesa}
-          eu={eu}
-          users={users}
-          onFeito={() => concluir(aberta)}
-          onFechar={() => setAberta(null)}
-          onDesatualizada={tentarDeNovo}
-        />
+        <Separar despesa={aberta.despesa} eu={eu} users={users} onFeito={() => concluir(aberta)} onFechar={() => setAberta(null)} onDesatualizada={mudou} />
       )}
-      {aberta.tipo === 'pagar' && (
-        <Pagar despesa={aberta.despesa} onFeito={() => concluir(aberta)} onFechar={() => setAberta(null)} onDesatualizada={tentarDeNovo} />
-      )}
+      {aberta.tipo === 'pagar' && <Pagar despesa={aberta.despesa} onFeito={() => concluir(aberta)} onFechar={() => setAberta(null)} onDesatualizada={mudou} />}
     </>
   )
 

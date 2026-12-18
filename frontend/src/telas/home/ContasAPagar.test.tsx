@@ -58,8 +58,9 @@ const DEZEMBRO: Conta[] = [
 function montar(rotas: Parameters<typeof mockApi>[0], props: Partial<Parameters<typeof ContasAPagar>[0]> = {}) {
   const fetchMock = mockApi({ 'GET /api/categories': () => json(200, CATEGORIAS), ...rotas })
   const onNovo = vi.fn<() => void>()
-  const r = render(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={0} onNovo={onNovo} {...props} />)
-  return { ...r, fetchMock, onNovo, user: userEvent.setup() }
+  const onMudou = vi.fn<() => void>()
+  const r = render(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={0} onNovo={onNovo} onMudou={onMudou} {...props} />)
+  return { ...r, fetchMock, onNovo, onMudou, user: userEvent.setup() }
 }
 
 const linhas = () => within(screen.getByRole('list', { name: 'Contas a pagar' })).getAllByRole('listitem')
@@ -112,7 +113,7 @@ describe('ContasAPagar', () => {
   it('separar pela pílula: a folha abre direto, fecha ao confirmar e a lista recarrega', async () => {
     const luzSeparada = { ...(DEZEMBRO[0] as { expense: DespesaConta }).expense, status: 'reserved' as const }
     const depois = [{ kind: 'expense', expense: luzSeparada }, ...DEZEMBRO.slice(1)]
-    const { user, fetchMock } = montar({
+    const { user, fetchMock, onMudou } = montar({
       'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, depois)],
       'GET /api/balance': () => json(200, { balance: 83740 }),
       'POST /api/expenses/reserve': () => json(200, { expense: luzSeparada }),
@@ -125,6 +126,7 @@ describe('ContasAPagar', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Separar dinheiro' })).not.toBeInTheDocument())
     expect(await within(linhas()[0]!).findByRole('button', { name: 'Pagar Luz' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2)
+    expect(onMudou).toHaveBeenCalledTimes(1) // o card do topo recarrega
   })
 
   it('409 na folha recarrega a lista (o "feche e abra de novo" funciona)', async () => {
@@ -161,7 +163,7 @@ describe('ContasAPagar', () => {
     const gas = (DEZEMBRO[1] as { expense: DespesaConta }).expense
     const gasPendente = { ...gas, status: 'pending' as const, effective_user_id: 'userB' }
     const depois = DEZEMBRO.filter((_, i) => i !== 1)
-    const { user, fetchMock } = montar({
+    const { user, fetchMock, onMudou } = montar({
       'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, depois)],
       'POST /api/expenses/undo': () => json(200, { expense: gasPendente }),
     })
@@ -174,6 +176,7 @@ describe('ContasAPagar', () => {
     expect(screen.getByRole('dialog', { name: 'Gás' })).toBeInTheDocument()
     expect(within(screen.getByRole('dialog', { name: 'Gás' })).getByRole('button', { name: 'Separar R$\u00a0130,00' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12')).toHaveLength(2)
+    expect(onMudou).toHaveBeenCalledTimes(1)
   })
 
   it('excluir pelo Detalhe fecha o Detalhe e recarrega a lista', async () => {
