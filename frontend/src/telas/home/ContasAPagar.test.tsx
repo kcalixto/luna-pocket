@@ -62,9 +62,35 @@ const DEZEMBRO: Conta[] = [
     effective_amount: 13000,
     reservation: { user_id: 'userA', amount: 13000, date: '2026-12-13' },
   }),
-  despesa({ id: 'sofa', name: 'Sofá', date: '2026-12-15', overdue: true, frequency: 'installment', category_id: 'moveis', installment: { n: 3, of: 10 }, amount: 45000, effective_amount: 45000 }),
-  despesa({ id: 'streaming@2026-12-18', name: 'Streaming', date: '2026-12-18', frequency: 'fixed', category_id: 'lazer', amount: 5590, effective_amount: 5590 }),
-  despesa({ id: 'internet', name: 'Internet', date: '2026-12-20', status: 'reserved', amount: 12000, effective_amount: 12000, reservation: { user_id: 'userA', amount: 12000, date: '2026-12-02' } }),
+  despesa({
+    id: 'sofa',
+    name: 'Sofá',
+    date: '2026-12-15',
+    overdue: true,
+    frequency: 'installment',
+    category_id: 'moveis',
+    installment: { n: 3, of: 10 },
+    amount: 45000,
+    effective_amount: 45000,
+  }),
+  despesa({
+    id: 'streaming@2026-12-18',
+    name: 'Streaming',
+    date: '2026-12-18',
+    frequency: 'fixed',
+    category_id: 'lazer',
+    amount: 5590,
+    effective_amount: 5590,
+  }),
+  despesa({
+    id: 'internet',
+    name: 'Internet',
+    date: '2026-12-20',
+    status: 'reserved',
+    amount: 12000,
+    effective_amount: 12000,
+    reservation: { user_id: 'userA', amount: 12000, date: '2026-12-02' },
+  }),
   FARMACIA_CONTA,
 ]
 
@@ -304,5 +330,41 @@ describe('ContasAPagar', () => {
     expect(await screen.findByText('Nada lançado em janeiro.')).toBeInTheDocument()
     rerender(<ContasAPagar mes="2027-01" eu={userA} users={[userA, userB]} versao={1} onNovo={vi.fn<() => void>()} />)
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2027-01')).toHaveLength(2))
+  })
+})
+
+describe('rodapé de Contas a pagar', () => {
+  const RODAPE = { aPagar: 336590, aReceber: 650000, sobra: 313410, pct: 0.518, separado: 25000, esperando: 71590, pago: 240000 }
+
+  it('Main.png: Separado R$ 250,00 · Esperando separação R$ 715,90 · Pago até agora R$ 2.400,00, com o marcador de cada estado', async () => {
+    mockApi({ 'GET /api/categories': () => json(200, []), 'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO) })
+    render(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={0} onNovo={() => {}} rodape={RODAPE} />)
+    const rodape = await screen.findByRole('list', { name: 'Totais do mês' })
+    const itens = within(rodape).getAllByRole('listitem')
+    expect(itens).toHaveLength(3)
+    expect(itens[0]).toHaveTextContent(/^Separado\s*R\$\s250,00$/)
+    expect(itens[1]).toHaveTextContent(/^Esperando separação\s*R\$\s715,90$/)
+    expect(itens[2]).toHaveTextContent(/^Pago até agora\s*R\$\s2\.400,00$/)
+    expect(within(itens[0]!).getByRole('img', { name: 'Separada' })).toBeInTheDocument()
+    expect(within(itens[1]!).getByRole('img', { name: 'Pendente' })).toBeInTheDocument()
+    expect(within(itens[2]!).getByRole('img', { name: 'Paga' })).toBeInTheDocument()
+  })
+
+  it('lista vazia com o mês todo pago: o rodapé aparece sob o estado vazio; A pagar zerado, não', async () => {
+    mockApi({ 'GET /api/categories': () => json(200, []), 'GET /api/bills?month=2026-12': () => json(200, []) })
+    const tudoPago = { ...RODAPE, aPagar: 240000, separado: 0, esperando: 0 }
+    const { rerender } = render(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={0} onNovo={() => {}} rodape={tudoPago} />)
+    expect(await screen.findByRole('list', { name: 'Totais do mês' })).toHaveTextContent(/Pago até agora\s*R\$\s2\.400,00/)
+    rerender(
+      <ContasAPagar
+        mes="2026-12"
+        eu={userA}
+        users={[userA, userB]}
+        versao={0}
+        onNovo={() => {}}
+        rodape={{ ...RODAPE, aPagar: 0, separado: 0, esperando: 0, pago: 0 }}
+      />,
+    )
+    expect(screen.queryByRole('list', { name: 'Totais do mês' })).not.toBeInTheDocument()
   })
 })

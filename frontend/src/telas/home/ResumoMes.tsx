@@ -1,10 +1,11 @@
 import { ChevronRight } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
 import { type Mes, lerMes } from '../../api/mes'
 import { formatarReais } from '../../dinheiro'
 import Receitas from './Receitas'
+import { type ResumoHome, formatarPct, resumoHome } from './resumo'
 import { comSinal } from './sinal'
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
   users: User[]
   today: string
   versao: number // sobe quando algo muda na Home (lançamento, ação na lista): recarrega
+  onResumo?: (r: ResumoHome | null) => void // o rodapé da lista usa os mesmos números
 }
 
 type Pronto = { tipo: 'pronto'; dados: Mes; categorias: Categoria[] }
@@ -24,11 +26,11 @@ async function buscar(mes: string): Promise<Lido> {
   return { tipo: 'pronto', dados, categorias: categorias ?? [] }
 }
 
-// Card do topo da Home (Main.png, sem a barra de % que vem na feature 12):
-// A pagar, A receber (abre a folha Receitas) e a Sobra do mês. As somas saem
+// Card do topo da Home (Main.png): A pagar, A receber (abre a folha
+// Receitas), a Sobra do mês e "As contas usam X% da renda" (feature 12). As somas saem
 // da lista limpa do mês (ADR 0004: o front só soma): A pagar pela pessoa
 // efetiva, com o valor efetivo; A receber pelo responsável (02-dados.md).
-export default function ResumoMes({ mes, eu, users, today, versao }: Props) {
+export default function ResumoMes({ mes, eu, users, today, versao, onResumo }: Props) {
   const [tentativa, setTentativa] = useState(0)
   const [aberta, setAberta] = useState(false)
   const pedido = `${mes}|${versao}|${tentativa}`
@@ -51,10 +53,15 @@ export default function ResumoMes({ mes, eu, users, today, versao }: Props) {
   const pronto = lido?.mes === mes ? lido.pronto : null
   const erro = lido?.pedido === pedido && lido.valor.tipo === 'erro'
 
-  const aPagar = pronto ? pronto.dados.despesas.filter((d) => d.effective_user_id === eu.id).reduce((s, d) => s + d.effective_amount, 0) : 0
+  const resumo = pronto ? resumoHome(pronto.dados, eu.id) : null
+  const { aPagar, aReceber, sobra, pct } = resumo ?? { aPagar: 0, aReceber: 0, sobra: 0, pct: null }
   const minhas = pronto ? pronto.dados.receitas.filter((r) => r.responsible_user_id === eu.id) : []
-  const aReceber = minhas.reduce((s, r) => s + r.amount, 0)
-  const sobra = aReceber - aPagar
+
+  // o rodapé da lista recebe os números da última leitura boa
+  const chave = resumo ? JSON.stringify(resumo) : ''
+  useEffect(() => {
+    onResumo?.(chave ? (JSON.parse(chave) as ResumoHome) : null)
+  }, [chave, onResumo])
 
   return (
     <>
@@ -120,6 +127,20 @@ export default function ResumoMes({ mes, eu, users, today, versao }: Props) {
           <strong className={sobra < 0 ? 'resumo-sobra-valor negativa' : 'resumo-sobra-valor positiva'} data-testid="sobra">
             {comSinal(sobra)}
           </strong>
+        </div>
+        <div className="resumo-renda" data-testid="renda">
+          <p className="resumo-renda-texto">
+            <span>As contas usam</span>
+            <strong>{formatarPct(pct)} da renda</strong>
+          </p>
+          {/* a barra enche até 100%: passar disso não estoura (o número continua certo) */}
+          <progress
+            className="barra-renda"
+            aria-label={`As contas usam ${formatarPct(pct)} da renda`}
+            value={pct === null ? 0 : Math.min(aPagar, aReceber)}
+            max={Math.max(aReceber, 1)}
+            style={{ '--cor-pessoa': eu.color } as CSSProperties}
+          />
         </div>
       </section>
     )

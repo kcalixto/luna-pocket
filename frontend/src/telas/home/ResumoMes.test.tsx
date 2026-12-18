@@ -94,6 +94,30 @@ describe('ResumoMes', () => {
     expect(within(card()).getByText('a receber − a pagar')).toBeInTheDocument()
   })
 
+  it('Main.png: "As contas usam 51,8% da renda", com a barra na cor de UserA', async () => {
+    montar()
+    const renda = await within(await screen.findByRole('region', { name: 'Resumo do mês' })).findByTestId('renda')
+    expect(renda).toHaveTextContent('As contas usam')
+    expect(renda).toHaveTextContent('51,8% da renda')
+    const barra = within(renda).getByRole('progressbar', { name: 'As contas usam 51,8% da renda' })
+    expect(barra).toHaveAttribute('value', '336590')
+    expect(barra).toHaveAttribute('max', '650000')
+    expect(barra.style.getPropertyValue('--cor-pessoa')).toBe('#8E7CFF')
+  })
+
+  it('sem receita, o % é "—" e a barra fica vazia', async () => {
+    montar({ 'GET /api/month?month=2026-12': mes(DESPESAS, []) })
+    const renda = await within(await screen.findByRole('region', { name: 'Resumo do mês' })).findByTestId('renda')
+    expect(renda).toHaveTextContent('— da renda')
+    expect(within(renda).getByRole('progressbar')).toHaveAttribute('value', '0')
+  })
+
+  it('entrega o resumo para o rodapé da lista', async () => {
+    const recebido: unknown[] = []
+    montar({}, { onResumo: (r) => recebido.push(r) })
+    await waitFor(() => expect(recebido.at(-1)).toMatchObject({ aPagar: 336590, separado: 25000, esperando: 71590, pago: 240000 }))
+  })
+
   it('sobra negativa: vermelha, com "−"', async () => {
     montar({ 'GET /api/month?month=2026-12': mes(DESPESAS, []) })
     const sobra = await within(await screen.findByRole('region', { name: 'Resumo do mês' })).findByTestId('sobra')

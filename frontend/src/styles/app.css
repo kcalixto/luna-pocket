@@ -1063,3 +1063,31 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .botao-restituir:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
 .bloco-valor-saque .bloco-valor-numero { color: var(--luna-saque); }
 .barra-salvar .previa-saldo { margin: 0 0 4px; }
+
+/* ── Feature 12: Home completa ── */
+.resumo-renda { display: flex; flex-direction: column; gap: 10px; }
+.resumo-renda-texto { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 15px; color: var(--luna-texto-2); }
+.resumo-renda-texto strong { color: var(--luna-texto); font-weight: 800; white-space: nowrap; }
+.barra-renda {
+  --cor-pessoa: var(--luna-luar);
+  display: block; width: 100%; height: 8px; border: 0; border-radius: 999px;
+  background: var(--luna-superficie-2); overflow: hidden; appearance: none;
+}
+.barra-renda::-webkit-progress-bar { background: var(--luna-superficie-2); border-radius: 999px; }
+.barra-renda::-webkit-progress-value { background: var(--cor-pessoa); border-radius: 999px; }
+.barra-renda::-moz-progress-bar { background: var(--cor-pessoa); border-radius: 999px; }
+
+/* o cartão da lista leva a lista e o rodapé juntos (Main.png) */
+.cartao-contas { border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); background: var(--luna-superficie); overflow: hidden; }
+.cartao-contas .lista-contas { border: 0; border-radius: 0; background: transparent; }
+.rodape-contas {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none;
+  border-top: 1px solid var(--luna-linha); background: var(--luna-superficie-2);
+}
+.rodape-contas li { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 12px; min-width: 0; }
+.rodape-contas li + li { border-left: 1px solid var(--luna-linha); }
+.rodape-contas-rotulo { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 600; color: var(--luna-texto-2); }
+.rodape-contas-rotulo svg { flex: none; margin-top: 2px; }
+.rodape-contas-valor { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.rodape-contas-valor.separado { color: var(--luna-separada); }
+.rodape-contas-valor.pago { color: var(--luna-receita); }

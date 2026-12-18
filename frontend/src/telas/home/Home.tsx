@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ResumoHome } from './resumo'
 import type { User } from '../../api/auth'
 import ContasAPagar from './ContasAPagar'
 import ResumoMes from './ResumoMes'
@@ -16,10 +17,11 @@ type Props = {
 // pagar, desfazer, editar ou excluir na lista mudam o A pagar: o card recarrega.
 export default function Home({ mes, eu, users, today, versao, onNovo }: Props) {
   const [mudancas, setMudancas] = useState(0)
+  const [resumo, setResumo] = useState<ResumoHome | null>(null)
   return (
     <>
-      <ResumoMes mes={mes} eu={eu} users={users} today={today} versao={versao + mudancas} />
-      <ContasAPagar mes={mes} eu={eu} users={users} today={today} versao={versao} onNovo={onNovo} onMudou={() => setMudancas((n) => n + 1)} />
+      <ResumoMes mes={mes} eu={eu} users={users} today={today} versao={versao + mudancas} onResumo={setResumo} />
+      <ContasAPagar mes={mes} eu={eu} users={users} today={today} rodape={resumo} versao={versao} onNovo={onNovo} onMudou={() => setMudancas((n) => n + 1)} />
     </>
   )
 }
