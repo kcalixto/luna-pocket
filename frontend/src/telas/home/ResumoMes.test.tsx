@@ -213,6 +213,23 @@ describe('ResumoMes', () => {
     expect(corpo).toEqual({ id: 'sal-A@2026-12-05', scope: 'only_this' })
   })
 
+  it('recarga que falha com a folha aberta: a folha avisa e tenta de novo', async () => {
+    const { user, fetchMock } = montar({
+      'GET /api/month?month=2026-12': [mes(), () => json(500, {}), mes(DESPESAS, RECEITAS.slice(1))],
+      'POST /api/incomes/delete': () => new Response(null, { status: 204 }),
+    })
+    const f = await abrirFolha(user)
+    await user.click(within(f).getByRole('button', { name: /^Salário/ }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Editar receita' })).getByRole('button', { name: 'Excluir' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Excluir “Salário”?' })).getByRole('button', { name: 'Excluir' }))
+    const aviso = await within(folha()).findByRole('alert')
+    expect(aviso).toHaveTextContent('Não deu para carregar as receitas.')
+    await user.click(within(aviso).getByRole('button', { name: 'Tentar de novo' }))
+    expect(await within(folha()).findByText('Nenhuma receita em dezembro.')).toBeInTheDocument()
+    expect(within(folha()).queryByRole('alert')).not.toBeInTheDocument()
+    expect(leituras(fetchMock)).toBe(3)
+  })
+
   it('o voltar fecha só a folha de cima (o formulário sobre a folha)', async () => {
     const { user } = montar()
     const f = await abrirFolha(user)

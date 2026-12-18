@@ -68,6 +68,7 @@ export default function ResumoMes({ mes, eu, users, today, versao }: Props) {
           receitas={minhas}
           categorias={pronto.categorias}
           aPagar={aPagar}
+          falhou={erro}
           onMudou={recarregar}
           onFechar={() => setAberta(false)}
         />

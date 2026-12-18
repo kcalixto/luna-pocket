@@ -20,7 +20,8 @@ type Props = {
   receitas: Receita[] // as da pessoa no mês
   categorias: Categoria[]
   aPagar: number
-  onMudou: () => void // uma receita foi lançada, editada ou excluída: recarrega
+  falhou?: boolean // a última recarga falhou: os números podem estar velhos
+  onMudou: () => void // uma receita foi lançada, editada ou excluída: recarrega (também o "Tentar de novo")
   onFechar: () => void
 }
 
@@ -33,7 +34,7 @@ function meta(r: Receita): string {
 // Folha "A receber" (04-telas.md, Receitas.png): o total da pessoa no mês, a
 // lista das receitas, a conta da sobra e "Nova receita". Tocar numa receita
 // abre "Editar receita" direto, com a lixeira (decisão do dono, feature 10).
-export default function Receitas({ mes, pessoa, users, today, receitas, categorias, aPagar, onMudou, onFechar }: Props) {
+export default function Receitas({ mes, pessoa, users, today, receitas, categorias, aPagar, falhou = false, onMudou, onFechar }: Props) {
   const [nova, setNova] = useState(false)
   const [editando, setEditando] = useState<Receita | null>(null)
   const [excluindo, setExcluindo] = useState(false)
@@ -48,6 +49,14 @@ export default function Receitas({ mes, pessoa, users, today, receitas, categori
           {formatarReais(total)}
         </strong>
         <p className="nota-receitas">Referência da renda do mês. Receitas não mexem no saldo.</p>
+        {falhou && (
+          <div className="aviso-erro" role="alert">
+            <p>Não deu para carregar as receitas.</p>
+            <button type="button" className="botao-contorno" onClick={onMudou}>
+              Tentar de novo
+            </button>
+          </div>
+        )}
 
         {receitas.length === 0 ? (
           <p className="receitas-vazio">Nenhuma receita em {nomeMes(mes)}.</p>
@@ -119,7 +128,7 @@ export default function Receitas({ mes, pessoa, users, today, receitas, categori
           tipo="receita"
           eu={pessoa}
           users={users}
-          today={editando.date} // só o valor inicial da data, que a receita já dá
+          today={today}
           despesa={editando}
           onSalvo={() => {
             setEditando(null)

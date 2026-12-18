@@ -224,3 +224,83 @@ func TestDeleteIncomeRejects(t *testing.T) {
 	assert.ErrorIs(t, svc.DeleteIncome(context.Background(), "sal-A@2026-12-05", "tudo"), domain.ErrInvalidScope)
 	assert.Empty(t, f.commits)
 }
+
+// o sentido que mexe em dinheiro: as ações de despesa nunca acham uma receita
+func TestExpenseActionsNeverFindAnIncome(t *testing.T) {
+	ctx := context.Background()
+	for _, id := range []string{"rec-2", "sal-A@2026-12-05"} {
+		cases := map[string]func(*ledger.Service) error{
+			"separar":  func(s *ledger.Service) error { _, err := s.Reserve(ctx, id, "userA", 100); return err },
+			"pagar":    func(s *ledger.Service) error { _, err := s.Pay(ctx, id, 100); return err },
+			"desfazer": func(s *ledger.Service) error { _, err := s.Undo(ctx, id); return err },
+			"editar": func(s *ledger.Service) error {
+				_, err := s.EditExpense(ctx, id, domain.ScopeOnlyThis, salaryEdit(100, "2026-12-05"))
+				return err
+			},
+			"excluir": func(s *ledger.Service) error { return s.DeleteExpense(ctx, id, domain.ScopeOnlyThis) },
+		}
+		for name, do := range cases {
+			t.Run(id+"/"+name, func(t *testing.T) {
+				svc, f := setup(t)
+				assert.ErrorIs(t, do(svc), ledger.ErrNotFound)
+				assert.Empty(t, f.commits)
+			})
+		}
+	}
+}
+
+func TestEditIncomeLocksTheCategory(t *testing.T) {
+	svc, f := setup(t)
+	_, err := svc.EditIncome(context.Background(), "rec-2", domain.ScopeOnlyThis, domain.ExpenseEdit{
+		Amount: 90000, Date: domain.MustDate("2026-12-12"), Name: "Freela", CategoryID: "freela", ResponsibleUserID: "userB",
+	})
+	require.NoError(t, err)
+	require.Len(t, f.commits[0].Categories, 1)
+	assert.Equal(t, "freela", f.commits[0].Categories[0].Category.ID)
+	assert.Equal(t, int64(610000), incomesOf(t, svc, dec, "userB"))
+}
+
+func TestEditIncomeInstallmentsFollowing(t *testing.T) {
+	svc, f := setup(t)
+	_, err := svc.CreateIncome(context.Background(), domain.NewExpense{
+		Frequency: domain.FrequencyInstallment, Amount: 30000, Installments: 3, Date: domain.MustDate("2026-12-10"),
+		Name: "Venda", CategoryID: "freela", ResponsibleUserID: "userA",
+	})
+	require.NoError(t, err)
+	second := f.commits[0].Entries[1].Entry
+	_, err = svc.EditIncome(context.Background(), second.ID, domain.ScopeThisAndFollowing, domain.ExpenseEdit{
+		Amount: 15000, Date: second.Date, Name: "Venda", CategoryID: "freela", ResponsibleUserID: "userA",
+	})
+	require.NoError(t, err)
+	c := f.commits[1]
+	require.Len(t, c.Entries, 2, "a 2ª e a 3ª parcela")
+	for _, w := range c.Entries {
+		assert.Equal(t, store.KindIncome, w.Kind)
+		assert.Equal(t, int64(15000), w.Entry.Amount, "o valor da parcela")
+	}
+	assert.Equal(t, int64(650000+10000), incomesOf(t, svc, dec, "userA"), "a 1ª fica")
+	assert.Equal(t, int64(650000+15000), incomesOf(t, svc, jan, "userA"))
+}
+
+// "esta e as próximas" leva as registradas seguintes para o modelo novo,
+// sem duplicar o mês
+func TestEditIncomeFollowingMovesTheRegisteredOnes(t *testing.T) {
+	svc, _ := setup(t)
+	_, err := svc.EditIncome(context.Background(), "sal-A@2027-02-05", domain.ScopeOnlyThis, salaryEdit(660000, "2027-02-06"))
+	require.NoError(t, err)
+	_, err = svc.EditIncome(context.Background(), "sal-A@2027-01-05", domain.ScopeThisAndFollowing, salaryEdit(700000, "2027-01-05"))
+	require.NoError(t, err)
+
+	mv, err := svc.Month(context.Background(), feb)
+	require.NoError(t, err)
+	var got []domain.Entry
+	for _, e := range mv.Incomes {
+		if e.ResponsibleUserID == "userA" {
+			got = append(got, e)
+		}
+	}
+	require.Len(t, got, 1, "fevereiro aparece uma vez só")
+	assert.Equal(t, "occ#sal-A@2027-02-05", got[0].ID)
+	assert.Equal(t, int64(700000), got[0].Amount)
+	assert.Equal(t, "2027-02-06", got[0].Date.String(), "a data movida à mão fica")
+}

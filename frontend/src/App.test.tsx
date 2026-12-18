@@ -164,8 +164,17 @@ describe('App: casca', () => {
       'GET /api/me': () => json(200, meA),
       'GET /api/categories': () => json(200, [salario]),
       'POST /api/incomes': () => json(201, { count: 1 }),
+      'GET /api/month?month=2026-12': [
+        () => json(200, { month: '2026-12', expenses: [], incomes: [] }),
+        () =>
+          json(200, {
+            month: '2026-12',
+            expenses: [],
+            incomes: [{ id: 'b', name: 'Bico', description: '', date: '2026-12-16', frequency: 'single', category_id: 'salario', amount: 30000, responsible_user_id: 'userA' }],
+          }),
+      ],
     })
-    abrir('/graficos')
+    abrir()
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Novo lançamento' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Receita/ }))
@@ -181,6 +190,9 @@ describe('App: casca', () => {
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(post[0]).toBe('/api/incomes')
     expect(JSON.parse(String(post[1]!.body))).toMatchObject({ amount: 30000, name: 'Bico', category_id: 'salario', frequency: 'single' })
+    // o card da Home recarrega com a receita nova
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Resumo do mês' })).getByTestId('a-receber')).toHaveTextContent('R$ 300,00'))
+    expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/month?month=2026-12')).toHaveLength(2)
   })
 
   it('"+" → Despesa abre o formulário; salvar fecha e recarrega as contas da Home', async () => {
