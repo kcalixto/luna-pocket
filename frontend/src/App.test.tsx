@@ -150,10 +150,35 @@ describe('App: casca', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(mais).toHaveFocus()
 
-    // até os formulários chegarem (10, 11), Receita e Saque só fecham a folha
+    // até o formulário chegar (11), Saque só fecha a folha
     await user.click(mais)
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Receita/ }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Saque/ }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('"+" → Receita abre "Nova receita" e salva em /incomes', async () => {
+    const salario = { id: 'salario', name: 'Salário', color: '#5BD6A0', icon: 'briefcase', count: 0 }
+    const fetchMock = mockApi({ ...HOME,
+      'GET /api/me': () => json(200, meA),
+      'GET /api/categories': () => json(200, [salario]),
+      'POST /api/incomes': () => json(201, { count: 1 }),
+    })
+    abrir('/graficos')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Novo lançamento' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Receita/ }))
+    const form = await screen.findByRole('dialog', { name: 'Nova receita' })
+    await user.click(within(form).getByRole('button', { name: /Toque para calcular/ }))
+    await user.keyboard('300')
+    await user.click(screen.getByRole('button', { name: /^Usar R\$/ }))
+    await user.type(within(form).getByLabelText('Nome'), 'Bico')
+    await user.click(within(form).getByRole('button', { name: /Categoria/ }))
+    await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Salário' }))
+    await user.click(within(form).getByRole('button', { name: 'Salvar receita' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(post[0]).toBe('/api/incomes')
+    expect(JSON.parse(String(post[1]!.body))).toMatchObject({ amount: 30000, name: 'Bico', category_id: 'salario', frequency: 'single' })
   })
 
   it('"+" → Despesa abre o formulário; salvar fecha e recarrega as contas da Home', async () => {

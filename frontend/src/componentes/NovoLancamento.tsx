@@ -15,8 +15,8 @@ const OPCOES: Opcao[] = [
 ]
 
 // Folha do botão "+" (04-telas.md, NovoLancamento). Quem abre decide o que
-// cada opção faz: a despesa abre o formulário (07); receita e saque chegam
-// nas features 10 e 11.
+// cada opção faz: despesa (07) e receita (10) abrem o formulário; o saque
+// chega na feature 11.
 export default function NovoLancamento({ onEscolher, onFechar }: Props) {
   return (
     <Folha titulo="Novo lançamento" onFechar={onFechar}>

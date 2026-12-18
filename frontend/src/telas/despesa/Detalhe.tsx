@@ -7,7 +7,7 @@ import Avatar from '../../componentes/Avatar'
 import Folha from '../../componentes/Folha'
 import Ladrilho from '../../componentes/Ladrilho'
 import { dataCurta, formatarReais } from '../../dinheiro'
-import ExcluirDespesa from './ExcluirDespesa'
+import ExcluirLancamento from './ExcluirLancamento'
 import FormDespesa from './FormDespesa'
 import Pagar from './Pagar'
 import Separar from './Separar'
@@ -219,7 +219,7 @@ export default function Detalhe({ despesa, categoria, eu, users, onMudou, onExcl
           onDesatualizada={onMudou}
         />
       )}
-      {acao === 'excluir' && <ExcluirDespesa despesa={d} onExcluida={onExcluida} onDesatualizada={onMudou} onFechar={() => setAcao(null)} />}
+      {acao === 'excluir' && <ExcluirLancamento lancamento={d} onExcluida={onExcluida} onDesatualizada={onMudou} onFechar={() => setAcao(null)} />}
     </Folha>
   )
 }

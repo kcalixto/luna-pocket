@@ -2,8 +2,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { DespesaConta } from '../../api/despesas'
+import type { Receita } from '../../api/receitas'
 import { json, mockApi } from '../../test-api'
-import ExcluirDespesa from './ExcluirDespesa'
+import ExcluirLancamento from './ExcluirLancamento'
 import { GAS, despesa } from './fixtures-teste'
 
 type Rotas = Parameters<typeof mockApi>[0]
@@ -24,13 +25,13 @@ function montar(d: DespesaConta, rotas: Rotas = {}) {
   const onExcluida = vi.fn<() => void>()
   const onDesatualizada = vi.fn<() => void>()
   const onFechar = vi.fn<() => void>()
-  render(<ExcluirDespesa despesa={d} onExcluida={onExcluida} onDesatualizada={onDesatualizada} onFechar={onFechar} />)
+  render(<ExcluirLancamento lancamento={d} onExcluida={onExcluida} onDesatualizada={onDesatualizada} onFechar={onFechar} />)
   return { user: userEvent.setup(), fetchMock, onExcluida, onDesatualizada, onFechar }
 }
 
 const corpo = (fetchMock: ReturnType<typeof mockApi>) => JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))
 
-describe('ExcluirDespesa', () => {
+describe('ExcluirLancamento de despesa', () => {
   it('fixa (Alcance.png): pergunta o alcance com "Só esta ocorrência" marcada', async () => {
     const { user, fetchMock, onExcluida } = montar(STREAMING)
     const dialogo = screen.getByRole('dialog', { name: 'Excluir “Streaming”?' })
@@ -102,5 +103,55 @@ describe('ExcluirDespesa', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Cancelar' })).toBeEnabled())
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(onFechar).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ExcluirLancamento de receita', () => {
+  const SALARIO: Receita = {
+    id: 'sal-A@2027-01-05',
+    name: 'Salário',
+    description: '',
+    date: '2027-01-05',
+    frequency: 'fixed',
+    category_id: 'salario',
+    amount: 650000,
+    responsible_user_id: 'userA',
+  }
+
+  function montarReceita(r: Receita, rotas: Rotas = {}) {
+    const fetchMock = mockApi({ 'POST /api/incomes/delete': () => new Response(null, { status: 204 }), ...rotas })
+    const onExcluida = vi.fn<() => void>()
+    const onDesatualizada = vi.fn<() => void>()
+    render(<ExcluirLancamento tipo="receita" lancamento={r} onExcluida={onExcluida} onDesatualizada={onDesatualizada} onFechar={() => {}} />)
+    return { user: userEvent.setup(), fetchMock, onExcluida, onDesatualizada }
+  }
+
+  it('fixa: "Só esta ocorrência" marcada e "Esta e todas as próximas", sem "não finalizadas"', async () => {
+    const { user, fetchMock, onExcluida } = montarReceita(SALARIO)
+    const dialogo = screen.getByRole('dialog', { name: 'Excluir “Salário”?' })
+    expect(dialogo).toHaveTextContent('Receita fixa · R$ 6.500,00 todo dia 5.')
+    expect(within(dialogo).getByRole('radio', { name: /Só esta ocorrência/ })).toBeChecked()
+    expect(within(dialogo).queryByText(/não finalizadas/)).not.toBeInTheDocument()
+    expect(within(dialogo).queryByText(/saldo/)).not.toBeInTheDocument()
+    await user.click(within(dialogo).getByRole('radio', { name: /Esta e todas as próximas/ }))
+    await user.click(within(dialogo).getByRole('button', { name: 'Excluir' }))
+    await waitFor(() => expect(onExcluida).toHaveBeenCalled())
+    expect(corpo(fetchMock)).toEqual({ id: 'sal-A@2027-01-05', scope: 'this_and_following' })
+  })
+
+  it('única: "Receita única", confirmação simples', async () => {
+    const { user, fetchMock } = montarReceita({ ...SALARIO, id: 'rec-2', name: 'Freela', frequency: 'single', amount: 80000 })
+    const dialogo = screen.getByRole('dialog', { name: 'Excluir “Freela”?' })
+    expect(dialogo).toHaveTextContent('Receita única · R$ 800,00.')
+    expect(within(dialogo).queryByRole('radio')).not.toBeInTheDocument()
+    await user.click(within(dialogo).getByRole('button', { name: 'Excluir' }))
+    await waitFor(() => expect(corpo(fetchMock)).toEqual({ id: 'rec-2' }))
+  })
+
+  it('409 fala da receita e pede a recarga', async () => {
+    const { user, onDesatualizada } = montarReceita(SALARIO, { 'POST /api/incomes/delete': () => json(409, { error: 'conflict' }) })
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
+    expect(await screen.findByText('Essa receita mudou enquanto você olhava. Feche e abra de novo.')).toBeInTheDocument()
+    expect(onDesatualizada).toHaveBeenCalled()
   })
 })

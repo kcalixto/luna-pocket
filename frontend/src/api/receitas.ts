@@ -2,7 +2,7 @@ import {
   type Alcance,
   type EdicaoDespesa,
   type ErroEdicao,
-  type Frequencia,
+  type Lancamento,
   type NovaDespesa,
   type ResultadoDespesa,
   type ResultadoExclusao,
@@ -13,18 +13,7 @@ import {
 
 // Receita (feature 10): os campos da despesa, sem estado nem separação.
 // Referência da renda; nunca mexe no saldo.
-export type Receita = {
-  id: string // fantasma: "<modelo>@<data>"
-  name: string
-  description: string
-  date: string
-  frequency: Frequencia
-  category_id: string
-  amount: number
-  responsible_user_id: string
-  installment?: { n: number; of: number }
-  created_at?: string
-}
+export type Receita = Lancamento
 
 export function lancarReceita(dados: NovaDespesa): Promise<ResultadoDespesa> {
   return lancarEm('/incomes', dados)

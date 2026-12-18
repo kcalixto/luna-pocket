@@ -14,10 +14,9 @@ export type NovaDespesa = {
   installments?: number
 }
 
-// Linha de despesa das contas a pagar: estado, atrasada, pessoa efetiva e
-// valor efetivo vêm prontos do backend (ADR 0004).
-export type DespesaConta = {
-  id: string
+// O que despesa e receita têm em comum (o formulário e o excluir servem às duas).
+export type Lancamento = {
+  id: string // fantasma: "<modelo>@<data>"
   name: string
   description: string
   date: string
@@ -26,6 +25,15 @@ export type DespesaConta = {
   amount: number
   responsible_user_id: string
   installment?: { n: number; of: number }
+  created_at?: string
+}
+
+// Despesa ou receita: os textos mudam o substantivo (feature 10).
+export type Tipo = 'despesa' | 'receita'
+
+// Linha de despesa das contas a pagar: estado, atrasada, pessoa efetiva e
+// valor efetivo vêm prontos do backend (ADR 0004).
+export type DespesaConta = Lancamento & {
   // a lista da Home nunca traz paga; a resposta das ações pode trazer
   status: 'pending' | 'reserved' | 'paid'
   overdue: boolean
@@ -33,7 +41,6 @@ export type DespesaConta = {
   effective_amount: number
   reservation?: { user_id: string; amount: number; date: string }
   payment?: { amount: number; date: string }
-  created_at?: string // só nas lançadas a partir da feature 08
 }
 
 export type SaqueConta = {

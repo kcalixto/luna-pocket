@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import type { Me, User } from '../api/auth'
+import type { Tipo } from '../api/despesas'
 import { mesDe } from '../mes'
 import Ajustes from '../telas/Ajustes'
 import FormDespesa from '../telas/despesa/FormDespesa'
@@ -18,7 +19,8 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   const mesAtual = mesDe(me.today)
   const [mes, setMes] = useState(mesAtual)
   const [novo, setNovo] = useState(false)
-  const [formDespesa, setFormDespesa] = useState(false)
+  // o formulário aberto pelo "+" (despesa ou receita; saque na feature 11)
+  const [form, setForm] = useState<Tipo | null>(null)
   // sobe a cada lançamento salvo: as listas recarregam
   const [versao, setVersao] = useState(0)
   const propsMes = { mes, mesAtual, onMudarMes: setMes }
@@ -61,21 +63,23 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
         <NovoLancamento
           onEscolher={(tipo) => {
             setNovo(false)
-            if (tipo === 'despesa') setFormDespesa(true)
+            if (tipo !== 'saque') setForm(tipo)
           }}
           onFechar={() => setNovo(false)}
         />
       )}
-      {formDespesa && (
+      {form && (
         <FormDespesa
+          key={form}
+          tipo={form}
           eu={me.user}
           users={me.users}
           today={me.today}
           onSalvo={() => {
-            setFormDespesa(false)
+            setForm(null)
             setVersao((v) => v + 1)
           }}
-          onFechar={() => setFormDespesa(false)}
+          onFechar={() => setForm(null)}
         />
       )}
     </div>

@@ -220,8 +220,26 @@ describe('FormDespesa em modo edição', () => {
     effective_user_id: 'userA',
     effective_amount: 5590,
   }
-  const SOFA = { ...STREAMING, id: 'sofa', name: 'Sofá', frequency: 'installment' as const, category_id: 'moveis', amount: 45000, date: '2026-12-15', installment: { n: 3, of: 10 } }
-  const LUZ = { ...STREAMING, id: 'luz', name: 'Luz', frequency: 'single' as const, category_id: 'moradia', amount: 21000, date: '2026-12-10', responsible_user_id: 'userB' }
+  const SOFA = {
+    ...STREAMING,
+    id: 'sofa',
+    name: 'Sofá',
+    frequency: 'installment' as const,
+    category_id: 'moveis',
+    amount: 45000,
+    date: '2026-12-15',
+    installment: { n: 3, of: 10 },
+  }
+  const LUZ = {
+    ...STREAMING,
+    id: 'luz',
+    name: 'Luz',
+    frequency: 'single' as const,
+    category_id: 'moradia',
+    amount: 21000,
+    date: '2026-12-10',
+    responsible_user_id: 'userB',
+  }
 
   function editar(d: DespesaConta, rotas: Rotas = {}) {
     const fetchMock = mockApi({
@@ -232,7 +250,9 @@ describe('FormDespesa em modo edição', () => {
     const onSalvo = vi.fn<(despesa?: DespesaConta, categoria?: { id: string }) => void>()
     const onFechar = vi.fn<() => void>()
     const onDesatualizada = vi.fn<() => void>()
-    render(<FormDespesa eu={userA} users={[userA, userB]} today="2026-12-16" despesa={d} onSalvo={onSalvo} onFechar={onFechar} onDesatualizada={onDesatualizada} />)
+    render(
+      <FormDespesa eu={userA} users={[userA, userB]} today="2026-12-16" despesa={d} onSalvo={onSalvo} onFechar={onFechar} onDesatualizada={onDesatualizada} />,
+    )
     return { user: userEvent.setup(), fetchMock, onSalvo, onDesatualizada }
   }
 
@@ -333,5 +353,111 @@ describe('FormDespesa em modo edição', () => {
     await user.click(within(edicao()).getByRole('button', { name: 'Salvar alterações' }))
     expect(await within(edicao()).findByRole('alert')).toHaveTextContent('Essa despesa mudou enquanto você olhava. Feche e abra de novo.')
     expect(onDesatualizada).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('FormDespesa de receita', () => {
+  const SALARIO = {
+    id: 'sal-A@2027-01-05',
+    name: 'Salário',
+    description: '',
+    date: '2027-01-05',
+    frequency: 'fixed' as const,
+    category_id: 'salario',
+    amount: 650000,
+    responsible_user_id: 'userA',
+  }
+  const SALARIO_CAT = { id: 'salario', name: 'Salário', color: '#5BD6A0', icon: 'briefcase', count: 2 }
+  const receita = (nome: string) => screen.getByRole('dialog', { name: nome })
+
+  it('nova: "Nova receita", "quem recebe", manda para /incomes e avisa quem abriu', async () => {
+    const fetchMock = mockApi({ 'GET /api/categories': () => json(200, [...CATEGORIAS, SALARIO_CAT]), 'POST /api/incomes': () => json(201, { count: 1 }) })
+    const onSalvo = vi.fn<() => void>()
+    render(<FormDespesa tipo="receita" eu={userA} users={[userA, userB]} today="2026-12-16" onSalvo={onSalvo} onFechar={() => {}} />)
+    const user = userEvent.setup()
+    const f = receita('Nova receita')
+    expect(within(f).getByRole('group', { name: 'Responsável · quem recebe' })).toBeInTheDocument()
+    await user.click(within(f).getByRole('button', { name: /Toque para calcular/ }))
+    const calc = screen.getByRole('dialog', { name: 'Calculadora' })
+    expect(calc).toHaveTextContent('Valor da receita')
+    for (const t of ['3', '00']) await user.click(within(calc).getByRole('button', { name: t }))
+    await user.click(within(calc).getByRole('button', { name: /^Usar R\$/ }))
+    await user.type(within(f).getByLabelText('Nome'), 'Bico')
+    await user.click(within(f).getByRole('button', { name: /Categoria/ }))
+    await user.click(await within(await screen.findByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Salário' }))
+    await user.click(within(f).getByRole('button', { name: 'Salvar receita' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    expect(enviado(fetchMock)).toEqual({
+      frequency: 'single',
+      amount: 30000,
+      date: '2026-12-16',
+      name: 'Bico',
+      description: '',
+      category_id: 'salario',
+      responsible_user_id: 'userA',
+    })
+  })
+
+  it('sem nome: "Dê um nome para a receita."', async () => {
+    mockApi({ 'GET /api/categories': () => json(200, CATEGORIAS) })
+    render(<FormDespesa tipo="receita" eu={userA} users={[userA, userB]} today="2026-12-16" onSalvo={() => {}} onFechar={() => {}} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Salvar receita' }))
+    expect(within(receita('Nova receita')).getByText('Dê um nome para a receita.')).toBeInTheDocument()
+  })
+
+  function editarReceita(rotas: Rotas = {}) {
+    const fetchMock = mockApi({
+      'GET /api/categories': () => json(200, [...CATEGORIAS, SALARIO_CAT]),
+      'PUT /api/incomes': () => json(200, { income: { ...SALARIO, id: 'novo@2027-01-05', amount: 700000 } }),
+      ...rotas,
+    })
+    const onSalvo = vi.fn<(despesa?: DespesaConta, categoria?: { id: string }) => void>()
+    const onExcluir = vi.fn<() => void>()
+    const onFechar = vi.fn<() => void>()
+    const onDesatualizada = vi.fn<() => void>()
+    render(
+      <FormDespesa
+        tipo="receita"
+        eu={userA}
+        users={[userA, userB]}
+        today="2026-12-16"
+        despesa={SALARIO}
+        onSalvo={onSalvo}
+        onExcluir={onExcluir}
+        onFechar={onFechar}
+        onDesatualizada={onDesatualizada}
+      />,
+    )
+    return { user: userEvent.setup(), fetchMock, onSalvo, onExcluir, onFechar, onDesatualizada }
+  }
+
+  it('editar: "Editar receita", lixeira e fechar no cabeçalho, alcance fala da receita, PUT em /incomes', async () => {
+    const { user, fetchMock, onSalvo, onExcluir, onFechar } = editarReceita()
+    const f = receita('Editar receita')
+    await within(f).findByRole('button', { name: /Categoria.*Salário/ })
+    await user.click(within(f).getByRole('button', { name: 'Excluir' }))
+    expect(onExcluir).toHaveBeenCalled()
+    await user.click(within(f).getByRole('button', { name: 'Fechar' }))
+    expect(onFechar).toHaveBeenCalled()
+
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Salvar alterações?' })
+    expect(dialogo).toHaveTextContent('“Salário” é uma receita fixa. Onde aplicar a mudança?')
+    await user.click(within(dialogo).getByRole('radio', { name: /Esta e as próximas/ }))
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!
+    expect(JSON.parse(String(put[1]!.body))).toMatchObject({ id: 'sal-A@2027-01-05', scope: 'this_and_following', amount: 650000 })
+    expect(onSalvo.mock.calls[0]![0]).toBeUndefined()
+  })
+
+  it('editar com 404: "Essa receita não existe mais." e a recarga de trás', async () => {
+    const { user, onDesatualizada } = editarReceita({ 'PUT /api/incomes': () => json(404, { error: 'not_found' }) })
+    const f = receita('Editar receita')
+    await within(f).findByRole('button', { name: /Categoria.*Salário/ })
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Salvar alterações?' })).getByRole('button', { name: 'Salvar' }))
+    expect(await within(f).findByText('Essa receita não existe mais.')).toBeInTheDocument()
+    expect(onDesatualizada).toHaveBeenCalled()
   })
 })

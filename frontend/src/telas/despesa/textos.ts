@@ -1,4 +1,4 @@
-import type { DespesaConta, ErroAcao } from '../../api/despesas'
+import type { DespesaConta, ErroAcao, Lancamento, Tipo } from '../../api/despesas'
 import { dataCurta, formatarReais } from '../../dinheiro'
 import { mesDe, nomeMes } from '../../mes'
 import type { OpcaoAlcance } from './DialogoAlcance'
@@ -14,12 +14,12 @@ export function subtituloConta(d: DespesaConta): string {
 }
 
 // verbo: "separar", "pagar", "desfazer", "salvar" ou "excluir"
-export function mensagemErro(erro: ErroAcao, verbo: string): string {
+export function mensagemErro(erro: ErroAcao, verbo: string, tipo: Tipo = 'despesa'): string {
   switch (erro) {
     case 'conflito':
-      return 'Essa despesa mudou enquanto você olhava. Feche e abra de novo.'
+      return `Essa ${tipo} mudou enquanto você olhava. Feche e abra de novo.`
     case 'not_found':
-      return 'Essa despesa não existe mais.'
+      return `Essa ${tipo} não existe mais.`
     case 'invalid_amount':
       return 'Digite o valor.'
     default:
@@ -30,15 +30,22 @@ export function mensagemErro(erro: ErroAcao, verbo: string): string {
 const capitalizar = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`
 
 // Subtítulo do "Excluir “X”?": "Despesa fixa · R$ 55,90 todo dia 18."
-export function subtituloExclusao(d: DespesaConta): string {
+export function subtituloExclusao(d: Lancamento, tipo: Tipo = 'despesa'): string {
   const valor = formatarReais(d.amount)
-  if (d.frequency === 'fixed') return `Despesa fixa · ${valor} todo dia ${Number(d.date.slice(8, 10))}.`
+  if (d.frequency === 'fixed') return `${capitalizar(tipo)} fixa · ${valor} todo dia ${Number(d.date.slice(8, 10))}.`
   if (d.installment) return `Parcela ${d.installment.n}/${d.installment.of} · ${valor}.`
-  return `Despesa única · ${valor}.`
+  return `${capitalizar(tipo)} única · ${valor}.`
 }
 
-export function opcoesExclusao(d: DespesaConta): OpcaoAlcance[] | undefined {
+// Receita não tem estado: "esta e as próximas" leva todas (decisão do dono, feature 10)
+export function opcoesExclusao(d: Lancamento, tipo: Tipo = 'despesa'): OpcaoAlcance[] | undefined {
   if (d.frequency === 'single') return undefined
+  if (tipo === 'receita') {
+    return [
+      { valor: 'only_this', nome: 'Só esta ocorrência' },
+      { valor: 'this_and_following', nome: 'Esta e todas as próximas' },
+    ]
+  }
   return [
     { valor: 'only_this', nome: 'Só esta ocorrência' },
     {
@@ -50,11 +57,11 @@ export function opcoesExclusao(d: DespesaConta): OpcaoAlcance[] | undefined {
 }
 
 // "“Streaming” é uma despesa fixa. Onde aplicar a mudança?"
-export function subtituloEdicao(d: DespesaConta): string {
-  return `“${d.name}” é uma despesa ${d.frequency === 'fixed' ? 'fixa' : 'parcelada'}. Onde aplicar a mudança?`
+export function subtituloEdicao(d: Lancamento, tipo: Tipo = 'despesa'): string {
+  return `“${d.name}” é uma ${tipo} ${d.frequency === 'fixed' ? 'fixa' : 'parcelada'}. Onde aplicar a mudança?`
 }
 
-export function opcoesEdicao(d: DespesaConta): OpcaoAlcance[] {
+export function opcoesEdicao(d: Lancamento): OpcaoAlcance[] {
   if (d.installment) {
     const parcela = `${d.installment.n}/${d.installment.of}`
     return [

@@ -1,8 +1,19 @@
-import { AlignLeft, Calculator, Calendar, ChevronRight, Minus, PenLine, Plus, Tag, UserRound } from 'lucide-react'
+import { AlignLeft, Calculator, Calendar, ChevronRight, Minus, PenLine, Plus, Tag, Trash2, UserRound, X } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
-import { type Alcance, type DespesaConta, type Frequencia, type NovaDespesa, editarDespesa, lancarDespesa } from '../../api/despesas'
+import {
+  type Alcance,
+  type DespesaConta,
+  type EdicaoDespesa,
+  type Frequencia,
+  type Lancamento,
+  type NovaDespesa,
+  type Tipo,
+  editarDespesa,
+  lancarDespesa,
+} from '../../api/despesas'
+import { editarReceita, lancarReceita } from '../../api/receitas'
 import Folha from '../../componentes/Folha'
 import OpcoesPessoa from '../../componentes/OpcoesPessoa'
 import Ladrilho from '../../componentes/Ladrilho'
@@ -13,16 +24,19 @@ import EscolherCategoria from './EscolherCategoria'
 import { mensagemErro, opcoesEdicao, subtituloEdicao } from './textos'
 
 type Props = {
+  tipo?: Tipo // despesa (padrão) ou receita (feature 10): mesmos campos, outros textos e rotas
   eu: User
   users: User[]
   today: string // AAAA-MM-DD do /api/me
   // modo edição (feature 09): vem preenchido, a frequência fica travada e,
   // na fixa ou parcelada, salvar pergunta o alcance
-  despesa?: DespesaConta
-  // a despesa e a categoria como ficaram (só na edição)
+  despesa?: Lancamento
+  // a despesa e a categoria como ficaram (só na edição; na receita, só a categoria)
   onSalvo: (despesa?: DespesaConta, categoria?: Categoria) => void
   onFechar: () => void
   onDesatualizada?: () => void // edição com 409/404: a lista de trás recarrega
+  // a lixeira no cabeçalho (a receita é editada direto, sem Detalhe)
+  onExcluir?: () => void
 }
 
 const FREQUENCIAS: { valor: Frequencia; nome: string }[] = [
@@ -37,7 +51,6 @@ const MIN_PARCELAS = 2
 const MAX_PARCELAS = 48
 
 const SEM_VALOR = 'Digite o valor.'
-const SEM_NOME = 'Dê um nome para a despesa.'
 const SEM_CATEGORIA = 'Escolha a categoria.'
 const SEM_DATA = 'Escolha a data.'
 const CATEGORIA_EXCLUIDA = 'Essa categoria foi excluída. Escolha outra.'
@@ -50,9 +63,15 @@ const TRAVADA = { single: 'Única', fixed: 'Fixa', installment: 'Parcelada' } as
 
 // Nova despesa (04-telas.md, FormDespesa): valor pela calculadora,
 // frequência, parcelas, data, nome, descrição, categoria e responsável. Com
-// `despesa`, é o "Editar despesa" (feature 09).
-export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFechar, onDesatualizada }: Props) {
+// `despesa`, é o "Editar despesa" (feature 09). Com tipo="receita", o mesmo
+// formulário serve à receita ("usa os mesmos campos e a mesma calculadora",
+// 04-telas.md), com os textos e as rotas dela (feature 10).
+export default function FormDespesa({ tipo = 'despesa', eu, users, today, despesa, onSalvo, onFechar, onDesatualizada, onExcluir }: Props) {
   const editando = despesa !== undefined
+  const receita = tipo === 'receita'
+  const semNome = `Dê um nome para a ${tipo}.`
+  const titulo = `${editando ? 'Editar' : 'Nova'} ${tipo}`
+  const rotuloResponsavel = receita ? 'Responsável · quem recebe' : 'Responsável · quem pretende pagar'
   const [valor, setValor] = useState(despesa?.amount ?? 0)
   const [frequencia, setFrequencia] = useState<Frequencia>(despesa?.frequency ?? 'single')
   const [parcelas, setParcelas] = useState(MIN_PARCELAS)
@@ -100,7 +119,7 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
     if (salvando) return
     const novos: Erros = {}
     if (valor <= 0) novos.valor = SEM_VALOR
-    if (nome.trim() === '') novos.nome = SEM_NOME
+    if (nome.trim() === '') novos.nome = semNome
     if (!categoria) novos.categoria = SEM_CATEGORIA
     if (data === '') novos.data = SEM_DATA
     setErros(novos)
@@ -122,7 +141,7 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
     }
     if (parcelada) dados.installments = parcelas
     setSalvando(true)
-    const r = await lancarDespesa(dados)
+    const r = receita ? await lancarReceita(dados) : await lancarDespesa(dados)
     setSalvando(false)
     if (r.ok) {
       onSalvo()
@@ -132,24 +151,25 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
   }
 
   // Edição: os erros sempre voltam para o formulário (o diálogo de alcance fecha)
-  async function gravarEdicao(d: DespesaConta, cat: Categoria, alcance: Alcance | undefined): Promise<null> {
+  async function gravarEdicao(d: Lancamento, cat: Categoria, alcance: Alcance | undefined): Promise<null> {
     setSalvando(true)
-    const r = await editarDespesa(d.id, alcance, {
+    const dados: EdicaoDespesa = {
       amount: valor,
       date: data,
       name: nome.trim(),
       description: descricao.trim(),
       category_id: cat.id,
       responsible_user_id: responsavel,
-    })
+    }
+    const r = receita ? await editarReceita(d.id, alcance, dados) : await editarDespesa(d.id, alcance, dados)
     setSalvando(false)
     if (r.ok) {
-      onSalvo(r.despesa, cat)
+      onSalvo('despesa' in r ? r.despesa : undefined, cat)
       return null
     }
     setPerguntando(false)
     if (r.erro === 'conflito' || r.erro === 'not_found') {
-      setErros({ geral: mensagemErro(r.erro, 'salvar') })
+      setErros({ geral: mensagemErro(r.erro, 'salvar', tipo) })
       onDesatualizada?.()
       return null
     }
@@ -163,7 +183,7 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
         setErros({ valor: SEM_VALOR })
         break
       case 'invalid_name':
-        setErros({ nome: SEM_NOME })
+        setErros({ nome: semNome })
         break
       case 'invalid_date':
         setErros({ data: SEM_DATA })
@@ -182,7 +202,23 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
   }
 
   return (
-    <Folha titulo={editando ? 'Editar despesa' : 'Nova despesa'} alta onFechar={onFechar}>
+    <Folha
+      titulo={titulo}
+      alta
+      onFechar={onFechar}
+      acoes={
+        onExcluir && (
+          <>
+            <button type="button" className="botao-icone botao-circulo" aria-label="Excluir" onClick={onExcluir}>
+              <Trash2 size={20} aria-hidden="true" />
+            </button>
+            <button type="button" className="botao-icone" aria-label="Fechar" onClick={onFechar}>
+              <X size={22} aria-hidden="true" />
+            </button>
+          </>
+        )
+      }
+    >
       <form className="form-despesa" onSubmit={salvar} noValidate>
         <div className="campo">
           <button
@@ -380,9 +416,9 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
             <UserRound size={22} className="linha-campo-icone" aria-hidden="true" />
             <div className="linha-campo-corpo">
               <span className="linha-campo-rotulo" aria-hidden="true">
-                Responsável · quem pretende pagar
+                {rotuloResponsavel}
               </span>
-              <OpcoesPessoa nome="responsavel" legenda="Responsável · quem pretende pagar" users={users} valor={responsavel} onMudar={setResponsavel} />
+              <OpcoesPessoa nome="responsavel" legenda={rotuloResponsavel} users={users} valor={responsavel} onMudar={setResponsavel} />
             </div>
           </div>
         </div>
@@ -394,7 +430,7 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
             </p>
           )}
           <button type="submit" className="botao-primario" disabled={salvando}>
-            {editando ? 'Salvar alterações' : 'Salvar despesa'}
+            {editando ? 'Salvar alterações' : `Salvar ${tipo}`}
           </button>
         </div>
       </form>
@@ -402,7 +438,7 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
       {calculando && (
         <Calculadora
           valor={valor}
-          subtitulo={editando && parcelada ? 'Valor da parcela' : parcelada ? 'Valor total da despesa' : 'Valor da despesa'}
+          subtitulo={editando && parcelada ? 'Valor da parcela' : parcelada ? `Valor total da ${tipo}` : `Valor da ${tipo}`}
           onUsar={(c) => {
             setValor(c)
             limpar('valor')
@@ -414,7 +450,7 @@ export default function FormDespesa({ eu, users, today, despesa, onSalvo, onFech
       {perguntando && despesa && categoria && (
         <DialogoAlcance
           titulo="Salvar alterações?"
-          subtitulo={subtituloEdicao(despesa)}
+          subtitulo={subtituloEdicao(despesa, tipo)}
           opcoes={opcoesEdicao(despesa)}
           rotulo="Salvar"
           enviar={(alcance) => gravarEdicao(despesa, categoria, alcance)}
