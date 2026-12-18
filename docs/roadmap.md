@@ -31,5 +31,5 @@ Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no códig
 - **Feature 16 (offline)**: `me()` em `frontend/src/api/auth.ts` trata do mesmo jeito "sem conexão" e "sem sessão"; para abrir o último estado offline, separar os dois casos.
 - **`ConditionCheck` no `Commit`** (achado da revisão da 07): lançar regrava a categoria para travar a versão, o que dá `409` num rename simultâneo à toa. Um item de só conferência não subiria a versão.
 - **Formulários de receita e saque** (10 e 11): reaproveitar `Calculadora` e `EscolherCategoria` de `frontend/src/telas/despesa/`.
-- **Desfazer a restituição final** (11): um saque restituído por inteiro sai da Home; o desfazer dele precisa de uma lista que o mostre (Gestão, 13).
+- ~~**Desfazer a restituição final** (11)~~: resolvido na 13 (a linha "N restituídos este mês" da Gestão abre o Editar saque).
 - **Trocar senha pela interface** (Ajustes): hoje só pelo `aws ssm put-parameter` (vale em até 5 min; não derruba sessões abertas).
