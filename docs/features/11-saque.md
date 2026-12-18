@@ -1,6 +1,6 @@
 # 11 · Saque e restituição
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Lançar um saque (tirar dinheiro do separado por um tempo), vê-lo na lista da Home até ser devolvido e restituir aos poucos ou de uma vez. Quem fez o saque também edita, exclui e desfaz a última restituição.
@@ -192,7 +192,20 @@ Lançar um saque (tirar dinheiro do separado por um tempo), vê-lo na lista da H
 ## Limites conhecidos
 - Um saque restituído por inteiro sai da Home: só dá para desfazer a restituição final quando uma lista o mostrar (Gestão, 13). Anotado no roadmap.
 
-## Revisão (code-reviewer)
+## Resultado (2026-12-18)
+- Prévia local com a API simulada (390 px):
+  - a lista de UserA com a Farmácia por último, igual à `Main.png`;
+  - a folha Restituir igual à `Restituir.png` (R$ 837,40 → R$ 887,40);
+  - restituir uma parte atualiza a linha ("R$ 165,00 de R$ 200,00", falta R$ 35,00);
+  - o "Editar saque" com o responsável travado; desfazer a última restituição deixa o formulário aberto e oferece a anterior;
+  - excluir pela lixeira tira o saque da lista; o voltar fecha só o diálogo de cima;
+  - "+" → Saque abre o "Novo saque".
+- CI `d749600` verde (test + deploy).
+- Sem cookie: `POST`/`PUT /api/withdrawals`, `POST /api/withdrawals/delete`, `/repay`, `/undo` e `GET /api/month` → `401`; `/api/health` e `/` → `200`.
+- O bundle de dev (`assets/index-C4nLRIzr.js`) tem "Restituir saque", "Novo saque" e "Desfazer última restituição".
+- `BALANCE` de dev = 378156, o mesmo de antes da feature.
+
+### Revisão (code-reviewer)
 Sem regra de negócio violada nem bug de dinheiro: toda escrita passa pelo `Commit` com o saldo, nada é apagado, os IDs `rep#`/`rev#` são determinísticos, só o responsável age (403 testado), o front só formata o que a API manda. Corrigido:
 - **(média)** o tracejado do saque saía na cor da categoria a 20% (o `borderColor` inline do `Ladrilho` ganhava da classe): o `Ladrilho` aceita `borda`, e a linha passa o verde-água do `Main.png` (1,5 px tracejado);
 - **(média)** testes do voltar: Restituir sobre a lista e o diálogo de excluir sobre o "Editar saque" fecham só a folha de cima;
