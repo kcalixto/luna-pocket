@@ -1,6 +1,6 @@
 # 10 · Receita
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Lançar, ver, editar e excluir as receitas de cada um. A Home ganha o card do topo (A pagar · A receber · Sobra do mês). Tocar em "A receber" abre a folha **A receber**: as receitas da pessoa no mês e a conta da sobra.
@@ -156,7 +156,7 @@ Nada novo: `INCOME` (registradas) e os modelos de receita já existem desde a 02
 - Sem cookie: `GET /api/month?month=2026-12`, `POST /api/incomes`, `PUT /api/incomes` e `POST /api/incomes/delete` → `401`; `/api/health` e `/` → `200`.
 - O bundle de dev (`assets/index-BTqZsj2k.js`) tem "Nova receita", "Referência da renda do mês" e "Não deu para carregar as receitas".
 - `BALANCE` de dev = 378156, o mesmo de antes da feature.
-- **Falta o dono**: o roteiro de Verificação em dev no celular.
+- O dono seguiu para a 11 (2026-12-18).
 
 ### Revisão (code-reviewer)
 Sem violação de regra: receita nunca grava transação, as ações de despesa ficam em `KindExpense`, as rotas estão atrás da sessão, o front só soma. Corrigido:
