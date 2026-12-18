@@ -229,6 +229,30 @@ describe('App: casca', () => {
     expect(screen.queryByText('Sem conexão · mostrando o último estado salvo.')).not.toBeInTheDocument()
   })
 
+  it('uma leitura servida do cache (x-luna-cache: hit) mostra a faixa de sem conexão', async () => {
+    // offline, todas as leituras vêm do cache do service worker
+    const doCache = (resposta: () => Response | Promise<Response>) => async () => {
+      const r = await resposta()
+      r.headers.set('x-luna-cache', 'hit')
+      return r
+    }
+    const rotas: Record<string, () => Response | Promise<Response>> = { ...HOME, 'GET /api/me': () => json(200, meA) }
+    mockApi(Object.fromEntries(Object.entries(rotas).map(([k, f]) => [k, doCache(f)])))
+    abrir()
+    expect(await screen.findByText('Sem conexão · mostrando o último estado salvo.')).toBeInTheDocument()
+  })
+
+  it('sair em Ajustes apaga o último estado salvo (no logout e de novo ao voltar ao Login)', async () => {
+    const apagar = vi.fn<(nome: string) => Promise<boolean>>(() => Promise.resolve(true))
+    vi.stubGlobal('caches', { delete: apagar })
+    mockApi({ ...HOME, 'GET /api/me': () => json(200, meA), 'POST /api/logout': () => new Response(null, { status: 204 }) })
+    abrir('/ajustes')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Sair' }))
+    expect(await screen.findByLabelText('Sua senha')).toBeInTheDocument()
+    await waitFor(() => expect(apagar.mock.calls.filter(([n]) => n === 'luna-api').length).toBeGreaterThanOrEqual(2))
+  })
+
   it('a aba Gráficos abre com as despesas do mês', async () => {
     mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
     abrir()

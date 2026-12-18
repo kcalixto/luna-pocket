@@ -13,7 +13,7 @@ Instalar o Luna no celular como app, com o ícone da lua. Sem internet, ele abre
   - `icone-maskable-512.png` (`purpose: maskable`, com a lua dentro da área segura de 80%, para o recorte redondo do Android);
   - `apple-touch-icon.png` (180, para o iPhone, que não aceita SVG).
 
-  O script de uso único `frontend/scripts/icones.mjs` documenta como gerar de novo. Ele roda com o rasterizador via `npx`, sem entrar no `package.json`.
+  O script de uso único `frontend/scripts/icones.mjs` gera de novo, sem dependência nenhuma: desenha a lua (dois discos) com antisserrilhado e grava o PNG com o `zlib` do Node.
 - **Manifest**:
   - continuam `name` "Luna", `short_name` "Luna", `theme_color` e `background_color` `#0B1020`, `display: standalone` e `start_url: /`;
   - entram `id: /`, `scope: /` e `orientation: portrait`;

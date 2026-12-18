@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type LoginFailure, type Me, me, type User } from './api/auth'
+import { limparCache, type LoginFailure, type Me, me, type User } from './api/auth'
 import Carregando from './componentes/Carregando'
 import Casca from './componentes/Casca'
 import Estrelas from './componentes/Estrelas'
@@ -29,6 +29,13 @@ export default function App() {
   const perfilSalvo = useCallback((u: User) => {
     perfilVersao.current += 1
     setEstado((e) => (e.tipo === 'dentro' ? { tipo: 'dentro', me: { ...e.me, user: u, users: e.me.users.map((x) => (x.id === u.id ? u : x)) } } : e))
+  }, [])
+
+  // saiu: o logout já apagou o cache, mas uma leitura que estava a caminho
+  // pode tê-lo recriado ao chegar; apaga de novo na volta ao Login
+  const saiu = useCallback(() => {
+    setEstado({ tipo: 'anonimo' })
+    void limparCache()
   }, [])
 
   useEffect(() => {
@@ -80,7 +87,7 @@ export default function App() {
       )}
       {estado.tipo === 'dentro' && (
         // key pelo mês atual: virou o mês, a casca recomeça no mês novo
-        <Casca key={mesDe(estado.me.today)} me={estado.me} onPerfilSalvo={perfilSalvo} onSair={() => setEstado({ tipo: 'anonimo' })} />
+        <Casca key={mesDe(estado.me.today)} me={estado.me} onPerfilSalvo={perfilSalvo} onSair={saiu} />
       )}
     </>
   )

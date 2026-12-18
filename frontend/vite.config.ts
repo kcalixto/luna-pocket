@@ -45,6 +45,8 @@ export default defineConfig({
       // guarda as leituras da API para abrir offline (src/pwa-config.ts). O
       // registro é feito no src/pwa.ts (recarrega quando sai versão nova)
       injectRegister: false,
+      // os ícones já entram no precache pelo globPatterns (sem entrada repetida)
+      includeManifestIcons: false,
       manifest,
       workbox: {
         // navegar para /api nunca cai no index.html do precache

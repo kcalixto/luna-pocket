@@ -39,6 +39,12 @@ describe('estado da conexão', () => {
     parar()
   })
 
+  it('o evento online zera a leitura do cache: a faixa não fica presa numa tela que não relê', () => {
+    leituraDoCache(true)
+    window.dispatchEvent(new Event('online'))
+    expect(estaOffline()).toBe(false)
+  })
+
   it('ouvirVolta: avisa quando a conexão volta', () => {
     const voltou = vi.fn<() => void>()
     const parar = ouvirVolta(voltou)
