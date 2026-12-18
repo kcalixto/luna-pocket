@@ -1,6 +1,6 @@
 # 13 · Gestão
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 A aba Gestão mostra a conta conjunta inteira:
@@ -129,7 +129,19 @@ Nada muda na tabela. A composição e o separado por pessoa já são calculados 
 - O bundle tem "Saldo reservado · conta conjunta" (a caixa alta vem do CSS) e "pagas este mês".
 - `BALANCE` = soma das transações (a feature não grava nada).
 
-## Revisão (code-reviewer)
+## Resultado (2026-12-18)
+- Prévia local com a API simulada (390 px), comparada com o `Gestao.png`:
+  - o card com R$ 837,40, +R$ 1.150,00 (chips UserA R$ 250,00 · UserB R$ 900,00), −R$ 350,00 e +R$ 37,40;
+  - os totais com R$ 12.500,00 · R$ 5.129,90 · R$ 500,00;
+  - Despesas em aberto · 8 e "2 pagas este mês · R$ 3.080,00", que abre com Aluguel e Condomínio ("Paga · 05/12");
+  - Farmácia com Restituir, Presente da mãe com "Só leitura" e, com um saque quitado na prévia, "1 restituído este mês", que abre com o selo "Restituído".
+- CI `91a035a` verde (test + deploy, com a invalidação do CloudFront dentro do tempo dessa vez).
+- Em dev:
+  - `GET /api/month` e `GET /api/bills?user=all` sem cookie → `401`; health e `/` → `200`;
+  - o bundle novo tem "Saldo reservado · conta conjunta", "Sobras de contas pagas", "pagas este mês" e "restituídos este mês";
+  - `BALANCE` 60000 = soma das 58 transações (a feature não grava nada; a mudança desde a 12 é uso do app em dev).
+
+
 Nenhuma regra violada. A composição e o separado por pessoa vêm do ledger (acumulados, D1); o `AllUsers` só tira o filtro de pessoa (a regra D3 e a ordem são as da Home); o front só soma o que vem pronto (ADR 0004); os números do aceite batem. Corrigido:
 - **(média)** a sobra de contas pagas negativa (pagar mais que o separado) saía "+-R$ 12,60"; agora "−R$ 12,60" (`sempreComSinal` em `telas/home/sinal.ts`), com teste;
 - **(baixa)** o `aria-controls` da linha recolhível apontava para uma lista que só existe aberta;
