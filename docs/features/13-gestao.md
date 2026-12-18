@@ -106,15 +106,15 @@ Três linhas num cartão, somadas pelo front a partir do `/api/month` (só o mê
 Nada muda na tabela. A composição e o separado por pessoa já são calculados no ledger, a partir das despesas registradas e dos saques. Só passam a sair no JSON.
 
 ## Critérios de aceite
-- [ ] `/api/month` no seed: `balance` 83740, `composition` 115000 / 35000 / 3740, `reserved_by_user` userA 25000 e userB 90000.
-- [ ] `/api/bills?user=all` no seed: 8 despesas na ordem do aceite e depois Farmácia e Presente da mãe. `user=fulano` → `400 invalid_user`.
-- [ ] A Gestão mostra o card do saldo com os números do aceite, os chips e os três rótulos.
-- [ ] Os totais do mês batem com o aceite.
-- [ ] Despesas em aberto · 8, com Separar e Pagar. A linha "2 pagas este mês · R$ 3.080,00" abre e fecha (`aria-expanded`) e mostra Aluguel e Condomínio.
-- [ ] Saques a restituir · 2: Farmácia com Restituir; Presente da mãe com "Só leitura", sem botão.
-- [ ] Com um saque quitado no mês, aparece "1 restituído este mês". O meu abre o Editar saque; o do outro é só leitura.
-- [ ] Uma ação na Gestão recarrega os números e a pílula da Home.
-- [ ] A Home não muda (os testes dela continuam verdes).
+- [x] `/api/month` no seed: `balance` 83740, `composition` 115000 / 35000 / 3740, `reserved_by_user` userA 25000 e userB 90000.
+- [x] `/api/bills?user=all` no seed: 8 despesas na ordem do aceite e depois Farmácia e Presente da mãe. `user=fulano` → `400 invalid_user`.
+- [x] A Gestão mostra o card do saldo com os números do aceite, os chips e os três rótulos.
+- [x] Os totais do mês batem com o aceite.
+- [x] Despesas em aberto · 8, com Separar e Pagar. A linha "2 pagas este mês · R$ 3.080,00" abre e fecha (`aria-expanded`) e mostra Aluguel e Condomínio.
+- [x] Saques a restituir · 2: Farmácia com Restituir; Presente da mãe com "Só leitura", sem botão.
+- [x] Com um saque quitado no mês, aparece "1 restituído este mês". O meu abre o Editar saque; o do outro é só leitura.
+- [x] Uma ação na Gestão recarrega os números e a pílula da Home.
+- [x] A Home não muda (os testes dela continuam verdes).
 
 ## Plano de testes (TDD)
 1. Go `internal/expense/month_test.go`: os campos novos no seed.
@@ -128,6 +128,18 @@ Nada muda na tabela. A composição e o separado por pessoa já são calculados 
 - `GET /api/month?month=2026-12` e `GET /api/bills?month=2026-12&user=all` sem cookie → `401`; health e `/` → `200`.
 - O bundle tem "Saldo reservado · conta conjunta" (a caixa alta vem do CSS) e "pagas este mês".
 - `BALANCE` = soma das transações (a feature não grava nada).
+
+## Revisão (code-reviewer)
+Nenhuma regra violada. A composição e o separado por pessoa vêm do ledger (acumulados, D1); o `AllUsers` só tira o filtro de pessoa (a regra D3 e a ordem são as da Home); o front só soma o que vem pronto (ADR 0004); os números do aceite batem. Corrigido:
+- **(média)** a sobra de contas pagas negativa (pagar mais que o separado) saía "+-R$ 12,60"; agora "−R$ 12,60" (`sempreComSinal` em `telas/home/sinal.ts`), com teste;
+- **(baixa)** o `aria-controls` da linha recolhível apontava para uma lista que só existe aberta;
+- **(baixa)** o separador entre a linha recolhível e a lista aberta perdia para o `.cartao-contas .lista-contas`;
+- **(baixa)** o saldo em 46 px, como no `04-telas.md`; o texto da verificação em dev ("Saldo reservado · conta conjunta"; a caixa alta é do CSS);
+- testes da recarga pela `versao` e do selo "Restituído".
+
+Achado na prévia: o rótulo do saldo quebrava em duas linhas e os chips por pessoa ficavam um embaixo do outro; ajustados para ficar como no `Gestao.png`.
+
+Para o dono saber (conforme a spec): um saque de um mês anterior que aparece em dezembro pela D3 sai das listas de dezembro quando é quitado; o desfazer dele fica na linha "restituídos" do mês dele (os restituídos são os do mês, como os totais).
 
 ## Perguntas em aberto
 Nenhuma: as duas dúvidas (regra das listas e os restituídos) foram respondidas pelo dono.
