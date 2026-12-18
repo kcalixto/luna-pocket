@@ -1,6 +1,6 @@
 # 11 · Saque e restituição
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Lançar um saque (tirar dinheiro do separado por um tempo), vê-lo na lista da Home até ser devolvido e restituir aos poucos ou de uma vez. Quem fez o saque também edita, exclui e desfaz a última restituição.

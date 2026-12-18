@@ -90,5 +90,7 @@ type Withdrawal struct {
 	Description       string
 	CategoryID        string
 	Amount            int64
-	ResponsibleUserID string // só ele restitui
+	ResponsibleUserID string // só ele restitui, edita e exclui
+	// Deleted marca o saque excluído (feature 11): nada é apagado.
+	Deleted bool
 }

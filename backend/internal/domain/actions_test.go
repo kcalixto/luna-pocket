@@ -104,39 +104,6 @@ func TestUndoReservationReturnsToResponsible(t *testing.T) {
 	assert.Equal(t, "userB", gas.EffectiveUserID)
 }
 
-func TestRepay(t *testing.T) {
-	data := loadSeed(t)
-	ws := withdrawalViews(data, data.Transactions)
-	base := domain.Balance(domain.NewLedger(data.Transactions))
-
-	tx, err := domain.Repay(withdrawalByID(t, ws, "farmacia"), 2500, today, seqIDs())
-	require.NoError(t, err)
-	assert.Equal(t, domain.Transaction{
-		ID: "novo-1", Kind: domain.KindRepayment, Delta: 2500, Date: today, UserID: "userA", WithdrawalID: "farmacia",
-	}, tx)
-	txs := append(data.Transactions, tx)
-	assert.Equal(t, int64(2500), withdrawalByID(t, withdrawalViews(data, txs), "farmacia").Remaining)
-	assert.Equal(t, base+2500, domain.Balance(domain.NewLedger(txs)))
-
-	_, err = domain.Repay(withdrawalByID(t, ws, "farmacia"), 6000, today, seqIDs())
-	assert.ErrorIs(t, err, domain.ErrExceedsRemaining)
-	_, err = domain.Repay(withdrawalByID(t, ws, "farmacia"), 0, today, seqIDs())
-	assert.ErrorIs(t, err, domain.ErrInvalidAmount)
-}
-
-func TestWithdraw(t *testing.T) {
-	w := domain.Withdrawal{ID: "w", Date: today, Amount: 10000, ResponsibleUserID: "userB"}
-	tx, err := domain.Withdraw(w, seqIDs())
-	require.NoError(t, err)
-	assert.Equal(t, domain.Transaction{
-		ID: "novo-1", Kind: domain.KindWithdrawal, Delta: -10000, Date: today, UserID: "userB", WithdrawalID: "w",
-	}, tx)
-
-	w.Amount = 0
-	_, err = domain.Withdraw(w, seqIDs())
-	assert.ErrorIs(t, err, domain.ErrInvalidAmount)
-}
-
 func TestDeleteExpenseReversesActiveMovements(t *testing.T) {
 	data := loadSeed(t)
 	vs := expenseViews(data, data.Transactions, dec, dec)

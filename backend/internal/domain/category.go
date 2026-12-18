@@ -32,7 +32,7 @@ func (r CategoryRefs) Usage(categoryID string) int {
 		}
 	}
 	for _, w := range r.Withdrawals {
-		if w.CategoryID == categoryID {
+		if w.CategoryID == categoryID && !w.Deleted {
 			n++
 		}
 	}

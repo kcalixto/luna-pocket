@@ -59,30 +59,6 @@ func DeleteExpense(v ExpenseView, date Date, newID IDFunc) []Transaction {
 	return out
 }
 
-// Withdraw registra o movimento de um saque novo.
-func Withdraw(w Withdrawal, newID IDFunc) (Transaction, error) {
-	if w.Amount <= 0 {
-		return Transaction{}, ErrInvalidAmount
-	}
-	return Transaction{
-		ID: newID(), Kind: KindWithdrawal, Delta: -w.Amount, Date: w.Date, UserID: w.ResponsibleUserID, WithdrawalID: w.ID,
-	}, nil
-}
-
-// Repay restitui parte ou todo o saque. Nunca acima do que falta. Quem pode
-// restituir (só o responsável) é conferido na API, que conhece a sessão.
-func Repay(w WithdrawalView, amount int64, date Date, newID IDFunc) (Transaction, error) {
-	if amount <= 0 {
-		return Transaction{}, ErrInvalidAmount
-	}
-	if amount > w.Remaining {
-		return Transaction{}, ErrExceedsRemaining
-	}
-	return Transaction{
-		ID: newID(), Kind: KindRepayment, Delta: amount, Date: date, UserID: w.ResponsibleUserID, WithdrawalID: w.ID,
-	}, nil
-}
-
 // reversal anula a transação original somando o oposto (delta já com o sinal
 // do estorno).
 func reversal(expenseID, originalID string, delta int64, date Date, newID IDFunc) Transaction {
