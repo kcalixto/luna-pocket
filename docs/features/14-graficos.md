@@ -45,7 +45,8 @@ A aba Gráficos mostra para onde vai o dinheiro do mês:
   - **Saques**: Pessoa (o responsável), Categoria, Estado (Todos, Pendente, Restituído);
   - **Receitas**: Pessoa (o responsável), Categoria.
 - As opções de Pessoa são Todos e os dois usuários. As de Categoria são Todas e as categorias com lançamento no mês naquela aba, em ordem de nome.
-- Tocar no chip abre uma folha com o título do filtro ("Pessoa", "Categoria", "Status", "Estado") e as opções em rádio grande. Escolher aplica e fecha.
+- Tocar no chip abre uma folha com o título do filtro ("Pessoa", "Categoria", "Status", "Estado") e as opções com o visual do rádio grande. Escolher aplica e fecha. As opções são botões (`aria-pressed`): tocar na já marcada também fecha, e as setas do teclado não aplicam uma opção a cada passo.
+- Trocar para um mês em que a categoria filtrada não tem lançamento: o filtro vale como Todas (o chip não fica ativo à toa).
 - Os filtros de cada aba ficam guardados enquanto se está em Gráficos (trocar de segmentado não os perde). Sair da aba Gráficos volta tudo ao padrão.
 
 ### Anel e legenda
@@ -101,15 +102,15 @@ Nada muda. A tela usa o `GET /api/month?month=AAAA-MM` (despesas com estado, pes
 Nada muda.
 
 ## Critérios de aceite
-- [ ] Despesas sem filtro: o total e a legenda batem com o aceite.
-- [ ] Status Paga deixa só Moradia; o chip fica ativo e mostra "Status Paga".
-- [ ] Saques Pendente: R$ 350,00 "falta restituir", Presentes e Saúde com os %. Restituído: Saúde R$ 150,00.
-- [ ] Receitas: o anel com as receitas do mês por categoria; Pessoa UserB soma R$ 6.000,00.
-- [ ] O filtro Categoria só oferece as categorias com lançamento no mês na aba aberta.
-- [ ] % da renda (só em Despesas): UserA 51,8% e UserB 29,4%, sem mudar com os filtros.
-- [ ] Cada saque, dividido (só em Saques): Farmácia e Presente da mãe com os valores; os filtros valem.
-- [ ] Trocar de segmentado e voltar mantém os filtros.
-- [ ] Vazio, carregando, erro e a recarga pela `versao`.
+- [x] Despesas sem filtro: o total e a legenda batem com o aceite.
+- [x] Status Paga deixa só Moradia; o chip fica ativo e mostra "Status Paga".
+- [x] Saques Pendente: R$ 350,00 "falta restituir", Presentes e Saúde com os %. Restituído: Saúde R$ 150,00.
+- [x] Receitas: o anel com as receitas do mês por categoria; Pessoa UserB soma R$ 6.000,00.
+- [x] O filtro Categoria só oferece as categorias com lançamento no mês na aba aberta.
+- [x] % da renda (só em Despesas): UserA 51,8% e UserB 29,4%, sem mudar com os filtros.
+- [x] Cada saque, dividido (só em Saques): Farmácia e Presente da mãe com os valores; os filtros valem.
+- [x] Trocar de segmentado e voltar mantém os filtros.
+- [x] Vazio, carregando, erro e a recarga pela `versao`.
 
 ## Plano de testes (TDD)
 1. Front `src/telas/graficos/agrupar.test.ts`: as somas por categoria, os filtros e as categorias do mês, com o dezembro do seed (`telas/gestao/fixtures-teste.ts`).
@@ -119,6 +120,15 @@ Nada muda.
 ## Verificação em dev
 - `GET /api/month?month=2026-12` sem cookie → `401`; health e `/` → `200`.
 - O bundle tem "Cada saque, dividido" e "% da renda".
+
+## Revisão (code-reviewer)
+Nenhuma regra violada: `agrupar.ts` só filtra, agrupa e soma o que vem pronto (ADR 0004), igual ao `dominio.mjs`, e os números do aceite batem. Corrigido:
+- **(média)** com uma categoria filtrada, trocar para um mês sem ela deixava o chip ativo mostrando "Todas" e o gráfico vazio; agora a categoria fora do mês vale como Todas (com teste);
+- **(baixa)** tocar na opção já marcada não fechava a folha, e as setas do teclado aplicavam a cada passo: as opções viraram botões com o visual do rádio grande;
+- **(baixa)** "Por categoria" anunciado duas vezes (o cartão e a legenda); o raio do chip (18); "Cada saque, dividido" sem nenhum saque agora diz "Nenhum saque com esses filtros.";
+- testes: a troca de mês, as categorias da aba Saques, o filtro Pessoa no "Cada saque", o anel (decorativo, uma fatia por categoria) e sair da aba zerando os filtros.
+
+Fica como está (igual à Gestão): se o `GET /api/categories` falhar, as fatias saem cinza como "Sem categoria".
 
 ## Perguntas em aberto
 Nenhuma: as duas dúvidas (como o chip abre e quais categorias o filtro oferece) foram respondidas pelo dono.
