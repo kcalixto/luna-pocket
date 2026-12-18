@@ -291,3 +291,18 @@ func TestCategoriesRoundTripWithVersionAndDeleted(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []store.Versioned[domain.Category]{{Value: nova, Version: 1}, {Value: excluida, Version: 3}}, got)
 }
+
+func TestDeletedWithdrawalRoundTrip(t *testing.T) {
+	w := domain.Withdrawal{ID: "w", Date: domain.MustDate("2026-12-02"), Description: "Farmácia", CategoryID: "saude", Amount: 100, ResponsibleUserID: "userA", Deleted: true}
+	in := captureCommit(t, store.Change{Withdrawals: []store.WithdrawalWrite{{Withdrawal: w, Version: 3}}})
+	items := putItems(in, "WITHDRAWAL")
+	require.Len(t, items, 1)
+	assert.Contains(t, items[0], "deleted")
+
+	db := &mockDB{}
+	queryReturns(db, "WITHDRAWAL", items)
+	got, err := store.New(db, table).Withdrawals(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, w, got[0].Value)
+	assert.Equal(t, 4, got[0].Version)
+}
