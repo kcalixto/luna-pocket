@@ -28,7 +28,7 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
         onClick={onAbrir}
       >
         <span className="ladrilho-com-selo ladrilho-saque">
-          <Ladrilho cor={categoria?.color ?? '#8790AD'} icone={categoria?.icon ?? 'ellipsis'} />
+          <Ladrilho cor={categoria?.color ?? '#8790AD'} icone={categoria?.icon ?? 'ellipsis'} borda="#5FD4C4" />
           {pessoa && <Avatar nome={pessoa.name} cor={pessoa.color} tamanho={20} rotulo={`Saque de ${pessoa.name}`} className="selo-avatar" />}
         </span>
         <span className="linha-despesa-texto">

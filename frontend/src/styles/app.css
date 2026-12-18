@@ -1025,7 +1025,8 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .bloco-valor-receita .bloco-valor-numero { color: var(--luna-receita); }
 
 /* ── Feature 11: saque e restituição ── */
-.ladrilho-saque .ladrilho { border: 2px dashed var(--luna-saque); }
+/* a cor da borda vem inline (Ladrilho borda): aqui só o traço e a espessura do Main.png */
+.ladrilho-saque .ladrilho { border-style: dashed; border-width: 1.5px; }
 .linha-saque-titulo { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .etiqueta-saque {
   flex: none; padding: 1px 6px; border: 1.5px solid color-mix(in srgb, var(--luna-saque) 70%, transparent); border-radius: 6px;

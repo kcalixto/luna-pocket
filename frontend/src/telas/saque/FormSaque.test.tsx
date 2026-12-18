@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Saque } from '../../api/saques'
@@ -189,6 +189,18 @@ describe('Editar saque', () => {
     await user.click(within(dialogo).getByRole('button', { name: 'Excluir' }))
     await waitFor(() => expect(onExcluido).toHaveBeenCalled())
     expect(corpoDe(fetchMock, 'POST', '/api/withdrawals/delete')).toEqual({ id: 'farmacia' })
+  })
+
+  it('o voltar fecha só o diálogo de excluir; o "Editar saque" continua', async () => {
+    const { user, onFechar } = montar({}, FARMACIA)
+    await user.click(within(form('Editar saque')).getByRole('button', { name: 'Excluir' }))
+    expect(screen.getByRole('dialog', { name: 'Excluir “Farmácia”?' })).toBeInTheDocument()
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Excluir “Farmácia”?' })).not.toBeInTheDocument()
+    expect(form('Editar saque')).toBeInTheDocument()
+    expect(onFechar).not.toHaveBeenCalled()
   })
 
   it('excluir com 403: o aviso fica no diálogo', async () => {

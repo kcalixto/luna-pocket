@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Conta, DespesaConta } from '../../api/despesas'
@@ -123,6 +123,21 @@ describe('ContasAPagar', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(linhas()).toHaveLength(5))
     expect(onMudou).toHaveBeenCalled()
+  })
+
+  it('o voltar fecha a folha Restituir e volta para a lista', async () => {
+    const { user } = montar({
+      'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO),
+      'GET /api/balance': () => json(200, { balance: 83740 }),
+    })
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    await user.click(screen.getByRole('button', { name: 'Restituir Farmácia' }))
+    expect(screen.getByRole('dialog', { name: 'Restituir saque' })).toBeInTheDocument()
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(linhas()).toHaveLength(6)
   })
 
   it('o toque no saque abre o "Editar saque"; salvar fecha e recarrega', async () => {

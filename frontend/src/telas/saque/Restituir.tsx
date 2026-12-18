@@ -76,7 +76,12 @@ export default function Restituir({ saque: s, categoria, onFeito, onFechar, onDe
         <CampoValor rotulo="Quanto devolver agora" valor={valor} onMudar={setValor} cor="var(--luna-saque)" />
         <p className="folha-valor-dica">Sugerido: o que falta. Pode devolver só uma parte.</p>
         <div className="chips-valor">
-          <button type="button" className={valor === s.remaining ? 'chip-valor ativo' : 'chip-valor'} onClick={() => setValor(s.remaining)}>
+          <button
+            type="button"
+            className={valor === s.remaining ? 'chip-valor ativo' : 'chip-valor'}
+            aria-pressed={valor === s.remaining}
+            onClick={() => setValor(s.remaining)}
+          >
             Tudo · {formatarReais(s.remaining)}
           </button>
         </div>

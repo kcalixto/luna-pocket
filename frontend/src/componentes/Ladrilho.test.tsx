@@ -12,4 +12,10 @@ describe('Ladrilho', () => {
     expect(el.style.borderColor).toBe('rgba(199, 155, 255, 0.2)')
     expect(el.querySelector('svg')).toHaveClass('lucide-sofa')
   })
+
+  it('a borda pode vir de fora (o tracejado verde-água do saque)', () => {
+    const { container } = render(<Ladrilho cor="#C79BFF" icone="sofa" borda="#5FD4C4" />)
+    const el = container.firstElementChild as HTMLElement
+    expect(el.style.borderColor).toBe('rgb(95, 212, 196)')
+  })
 })

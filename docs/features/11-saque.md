@@ -124,11 +124,11 @@ Lançar um saque (tirar dinheiro do separado por um tempo), vê-lo na lista da H
   - o chip "Tudo · R$ 50,00";
   - a prévia do saldo;
   - Cancelar | **Restituir R$ x**.
-  - Usa o `FolhaValor`, que o Separar e o Pagar já usam.
+  - Reaproveita as peças do Separar e do Pagar (`CampoValor`, `PreviaSaldo` e as classes do `folha-valor`). O `FolhaValor` em si ficou de fora: ele recebe uma `DespesaConta` e só conhece Separar/Pagar, e generalizá-lo para o saque mexeria nas duas folhas sem ganho para o usuário.
 - **Novo e Editar saque** (`FormSaque`, não desenhado, no padrão do `FormDespesa`):
   - o bloco do valor com a calculadora, data, descrição, categoria (`EscolherCategoria`) e responsável (`OpcoesPessoa`, travado na edição);
   - a prévia do saldo (−valor ao lançar; −diferença na edição, só quando o valor muda);
-  - **Salvar saque**.
+  - **Salvar saque** no Novo; **Salvar alterações** no Editar (como no `FormDespesa`).
   - Na edição: x à esquerda, lixeira à direita e, havendo restituição, o botão "Desfazer última restituição · R$ 25,00 em 18/12" com a nota "Tira R$ 25,00 do saldo.". Depois de desfazer, o formulário continua aberto com o saque que a API devolveu.
 - **Excluir saque:** diálogo `Folha centro`:
   - "Excluir “Farmácia”?";
@@ -142,19 +142,19 @@ Lançar um saque (tirar dinheiro do separado por um tempo), vê-lo na lista da H
   - `403`: "Só quem fez o saque pode mexer nele.".
 
 ## Critérios de aceite
-- [ ] Lista de UserA com o saque Farmácia por último, "R$ 150,00 de R$ 200,00 devolvidos", falta R$ 50,00, "Contas a pagar · 6"; o A pagar continua R$ 3.365,90.
-- [ ] Restituir R$ 25,00 da Farmácia: falta R$ 25,00 e saldo R$ 862,40; R$ 60,00 → `exceeds_remaining`.
-- [ ] Restituir tudo (R$ 50,00): saldo R$ 887,40 e a Farmácia sai da lista.
-- [ ] Desfazer a última depois dos R$ 25,00: falta R$ 50,00 e saldo R$ 837,40; sem restituição ativa → `nothing_to_undo`.
-- [ ] Duas restituições simultâneas da mesma Farmácia: uma passa e a outra dá `409`.
-- [ ] Lançar R$ 200,00 para UserA: saldo R$ 637,40; saques a restituir R$ 550,00; a prévia mostra R$ 837,40 → R$ 637,40.
-- [ ] Editar a Farmácia para R$ 300,00: falta R$ 150,00, saldo R$ 737,40; para R$ 100,00 → `below_repaid`; mudar só a descrição não grava transação.
-- [ ] Excluir a Farmácia: saldo R$ 887,40; some da lista e do `/api/month`; a Saúde perde 1 lançamento.
-- [ ] UserA em qualquer ação no "Presente da mãe" → `403 not_responsible`, nada gravado.
-- [ ] Saque pendente de novembro aparece na lista de dezembro (mês atual) e não na de janeiro.
-- [ ] Rotas sem sessão → `401`; categoria excluída → `400 invalid_category`.
-- [ ] "+" → Saque abre "Novo saque"; salvar recarrega a Home.
-- [ ] O voltar fecha só a folha de cima (Restituir sobre a Home; o diálogo de excluir sobre o "Editar saque").
+- [x] Lista de UserA com o saque Farmácia por último, "R$ 150,00 de R$ 200,00 devolvidos", falta R$ 50,00, "Contas a pagar · 6"; o A pagar continua R$ 3.365,90.
+- [x] Restituir R$ 25,00 da Farmácia: falta R$ 25,00 e saldo R$ 862,40; R$ 60,00 → `exceeds_remaining`.
+- [x] Restituir tudo (R$ 50,00): saldo R$ 887,40 e a Farmácia sai da lista.
+- [x] Desfazer a última depois dos R$ 25,00: falta R$ 50,00 e saldo R$ 837,40; sem restituição ativa → `nothing_to_undo`.
+- [x] Duas restituições simultâneas da mesma Farmácia: uma passa e a outra dá `409`.
+- [x] Lançar R$ 200,00 para UserA: saldo R$ 637,40; saques a restituir R$ 550,00; a prévia mostra R$ 837,40 → R$ 637,40.
+- [x] Editar a Farmácia para R$ 300,00: falta R$ 150,00, saldo R$ 737,40; para R$ 100,00 → `below_repaid`; mudar só a descrição não grava transação.
+- [x] Excluir a Farmácia: saldo R$ 887,40; some da lista e do `/api/month`; a Saúde perde 1 lançamento.
+- [x] UserA em qualquer ação no "Presente da mãe" → `403 not_responsible`, nada gravado.
+- [x] Saque pendente de novembro aparece na lista de dezembro (mês atual) e não na de janeiro.
+- [x] Rotas sem sessão → `401`; categoria excluída → `400 invalid_category`.
+- [x] "+" → Saque abre "Novo saque"; salvar recarrega a Home.
+- [x] O voltar fecha só a folha de cima (Restituir sobre a Home; o diálogo de excluir sobre o "Editar saque").
 
 ## Plano de testes (TDD)
 1. **Go `internal/domain`:**
@@ -192,9 +192,19 @@ Lançar um saque (tirar dinheiro do separado por um tempo), vê-lo na lista da H
 ## Limites conhecidos
 - Um saque restituído por inteiro sai da Home: só dá para desfazer a restituição final quando uma lista o mostrar (Gestão, 13). Anotado no roadmap.
 
+## Revisão (code-reviewer)
+Sem regra de negócio violada nem bug de dinheiro: toda escrita passa pelo `Commit` com o saldo, nada é apagado, os IDs `rep#`/`rev#` são determinísticos, só o responsável age (403 testado), o front só formata o que a API manda. Corrigido:
+- **(média)** o tracejado do saque saía na cor da categoria a 20% (o `borderColor` inline do `Ladrilho` ganhava da classe): o `Ladrilho` aceita `borda`, e a linha passa o verde-água do `Main.png` (1,5 px tracejado);
+- **(média)** testes do voltar: Restituir sobre a lista e o diálogo de excluir sobre o "Editar saque" fecham só a folha de cima;
+- **(média)** a spec dizia que o Restituir usaria o `FolhaValor`; ficou registrado por que não (ver Front);
+- **(baixa)** "Salvar alterações" na edição, como na despesa: a spec foi ajustada;
+- **(baixa)** o chip "Tudo" ganhou `aria-pressed`.
+
+Aceito e registrado: depois de um `exceeds_remaining` ou `nothing_to_undo`, a folha aberta continua com o saque de quando abriu (a lista de trás recarrega; o aviso pede para fechar e abrir de novo). As corridas "restituir × excluir" e "editar × restituir" são protegidas pela versão do saque e pelos `rev#`, sem teste próprio. Excluir um saque com mais de 97 restituições vivas passaria do limite de 100 itens da transação (irrelevante para dois usuários).
+
 ## Perguntas em aberto
 Textos não desenhados, que sigo como recomendação salvo pedido do dono:
-- "Novo saque", "Editar saque", "Salvar saque" e "Dê uma descrição para o saque.";
+- "Novo saque", "Editar saque", "Salvar saque" ("Salvar alterações" na edição, como na despesa) e "Dê uma descrição para o saque.";
 - "Responsável · quem devolve";
 - "Desfazer última restituição · R$ x em dd/mm" e "Tira R$ x do saldo.";
 - "Excluir “Farmácia”?" com "Devolve R$ x ao saldo.";
