@@ -103,15 +103,15 @@ O `withdrawal` (em `/api/bills`, `/api/month` e nas ações) ganha `name`; `desc
 - Nenhuma transação nem saldo muda.
 
 ## Critérios de aceite
-- [ ] Saque com Nome obrigatório e Descrição opcional, na API e no formulário; a lista, o Restituir e o excluir mostram o nome.
-- [ ] Um saque gravado sem `name` aparece com a descrição antiga como nome.
-- [ ] Home de UserA: 51,8% da renda; rodapé R$ 250,00 · R$ 715,90 · R$ 2.400,00.
-- [ ] Sem receita no mês, o % mostra "—".
-- [ ] A pílula mostra R$ 837,40, abre a Gestão e recarrega depois de uma ação na lista.
-- [ ] O seletor troca para a home de UserB: card R$ 1.764,00 · R$ 6.000,00 · R$ 4.236,00 · 29,4%; rodapé R$ 900,00 · R$ 184,00 · R$ 680,00; a faixa com o nome; "Voltar para a minha home" volta.
-- [ ] Na home de UserB, o "Presente da mãe" mostra "Só leitura", sem Restituir e sem abrir edição; a Água tem Separar e separa.
-- [ ] `GET /api/bills?user=userB` devolve a lista de UserB; `user=fulano` → `400 invalid_user`; sem cookie → `401`.
-- [ ] Trocar de aba e voltar abre a minha home.
+- [x] Saque com Nome obrigatório e Descrição opcional, na API e no formulário; a lista, o Restituir e o excluir mostram o nome.
+- [x] Um saque gravado sem `name` aparece com a descrição antiga como nome.
+- [x] Home de UserA: 51,8% da renda; rodapé R$ 250,00 · R$ 715,90 · R$ 2.400,00.
+- [x] Sem receita no mês, o % mostra "—".
+- [x] A pílula mostra R$ 837,40, abre a Gestão e recarrega depois de uma ação na lista.
+- [x] O seletor troca para a home de UserB: card R$ 1.764,00 · R$ 6.000,00 · R$ 4.236,00 · 29,4%; rodapé R$ 900,00 · R$ 184,00 · R$ 680,00; a faixa com o nome; "Voltar para a minha home" volta.
+- [x] Na home de UserB, o "Presente da mãe" mostra "Só leitura", sem Restituir e sem abrir edição; a Água tem Separar e separa.
+- [x] `GET /api/bills?user=userB` devolve a lista de UserB; `user=fulano` → `400 invalid_user`; sem cookie → `401`.
+- [x] Trocar de aba e voltar abre a minha home.
 
 ## Plano de testes (TDD)
 1. **Go `internal/domain`:** `PlanWithdrawal`/`PlanEditWithdrawal` com nome vazio, nome com 61 caracteres e descrição com 201 (os erros da despesa); nome e descrição aparados.
@@ -138,7 +138,20 @@ O `withdrawal` (em `/api/bills`, `/api/month` e nas ações) ganha `name`; `desc
   - abre a home da outra pessoa, separa uma despesa dela e vê o saque dela só leitura;
   - confere que os saques que já tinha continuam com o nome certo e que um saque novo pede Nome.
 
+## Revisão (code-reviewer)
+Nenhuma regra violada: o saque usa as regras de nome e descrição da despesa, a compatibilidade do codec está testada com o item cru, o `?user=` só lê (agir no saque da outra pessoa continua `403`), o front só soma o que vem pronto (ADR 0004) e os números do aceite batem. Corrigido:
+- **(média)** com a lista vazia, o rodapé encostava nas bordas da tela (ficava fora da seção que dá a margem);
+- **(média)** testes de ligação: a pílula relê o saldo depois de restituir pela lista (teste pela `Casca`, que quebra se a pílula deixar de receber as mudanças), o rodapé dentro da Home e o rodapé de UserB;
+- **(baixa)** a função local `pessoa(id)` da lista sombreava a prop nova `pessoa` (renomeada);
+- **(baixa)** a linha do saque só leitura não mostra mais cursor de clique;
+- **(baixa)** o resumo sobe para o rodapé com `useMemo`, sem ida e volta por JSON;
+- **(baixa)** teste do `invalid_name` vindo da API no "Novo saque".
+
+Achado também na prévia: no fim da rolagem, o "+" cobria o valor do meio do rodapé. A `.casca` ganhou a folga da metade do botão que sobe acima da barra (`docs/ui.md`, Armadilhas).
+
 ## Perguntas em aberto
 Textos não desenhados, que sigo como recomendação salvo pedido do dono:
 - "Dê um nome para o saque." (como "Dê um nome para a despesa.");
 - "Só leitura" com cadeado (da captura), e a faixa com o nome (decisão do dono).
+
+Para o dono decidir depois (não muda nada agora): com o mês todo pago, a lista mostra o estado vazio ("Nada lançado em …") e, embaixo, o rodapé com o "Pago até agora". O texto do vazio fica estranho nesse caso; um texto como "Tudo pago em dezembro." resolveria.
