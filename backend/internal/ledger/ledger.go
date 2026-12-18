@@ -395,6 +395,7 @@ type state struct {
 	incRecVersions map[string]int // modelos de receita
 	expRec, incRec []domain.Recurring
 	withdrawals    []domain.Withdrawal
+	wdVersions     map[string]int
 	txs            []domain.Transaction
 	ledger         domain.Ledger
 }
@@ -403,7 +404,7 @@ func (s *Service) load(ctx context.Context) (*state, error) {
 	st := &state{
 		today:    clock.Today(s.opt.Now()),
 		versions: map[string]int{}, recVersions: map[string]int{},
-		incVersions: map[string]int{}, incRecVersions: map[string]int{},
+		incVersions: map[string]int{}, incRecVersions: map[string]int{}, wdVersions: map[string]int{},
 	}
 	exp, err := s.store.Entries(ctx, store.KindExpense)
 	if err != nil {
@@ -442,6 +443,7 @@ func (s *Service) load(ctx context.Context) (*state, error) {
 	}
 	for _, v := range wds {
 		st.withdrawals = append(st.withdrawals, v.Value)
+		st.wdVersions[v.Value.ID] = v.Version
 	}
 	if st.txs, err = s.store.Transactions(ctx); err != nil {
 		return nil, fmt.Errorf("carregando transações: %w", err)
@@ -503,10 +505,13 @@ func (st *state) find(k store.Kind, id string) (domain.Entry, int, error) {
 	return domain.Entry{}, 0, ErrNotFound
 }
 
+// withdrawalViews: os saques não excluídos, com o que voltou e o que falta.
 func (st *state) withdrawalViews() []domain.WithdrawalView {
 	out := make([]domain.WithdrawalView, 0, len(st.withdrawals))
 	for _, w := range st.withdrawals {
-		out = append(out, domain.ViewWithdrawal(w, st.ledger))
+		if !w.Deleted {
+			out = append(out, domain.ViewWithdrawal(w, st.ledger))
+		}
 	}
 	return out
 }

@@ -2,7 +2,6 @@ package ledger_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync"
 
@@ -26,7 +25,7 @@ type fakeStore struct {
 	// beforeCommit, se definido, roda antes de o Commit conferir as versões
 	// (simula outra escrita entre a leitura e a gravação)
 	beforeCommit func()
-	wds          []domain.Withdrawal
+	wds          []store.Versioned[domain.Withdrawal]
 	txs          map[string]domain.Transaction
 	order        []string
 	balance      int64
@@ -40,7 +39,6 @@ func newFake(d seed.Data) *fakeStore {
 	f := &fakeStore{
 		entries:    map[string]store.Versioned[domain.Entry]{},
 		recurring:  map[store.Kind][]domain.Recurring{store.KindExpense: d.ExpenseRecurring, store.KindIncome: d.IncomeRecurring},
-		wds:        d.Withdrawals,
 		cats:       d.Categories,
 		catVersion: map[string]int{},
 		recVersion: map[string]int{},
@@ -48,6 +46,9 @@ func newFake(d seed.Data) *fakeStore {
 	}
 	for _, e := range d.Expenses {
 		f.entries[string(store.KindExpense)+"|"+e.ID] = store.Versioned[domain.Entry]{Value: e, Version: 1}
+	}
+	for _, w := range d.Withdrawals {
+		f.wds = append(f.wds, store.Versioned[domain.Withdrawal]{Value: w, Version: 1})
 	}
 	for _, e := range d.Incomes {
 		f.entries[string(store.KindIncome)+"|"+e.ID] = store.Versioned[domain.Entry]{Value: e, Version: 1}
@@ -107,11 +108,9 @@ func (f *fakeStore) recVersionOf(id string) int {
 }
 
 func (f *fakeStore) Withdrawals(context.Context) ([]store.Versioned[domain.Withdrawal], error) {
-	var out []store.Versioned[domain.Withdrawal]
-	for _, w := range f.wds {
-		out = append(out, store.Versioned[domain.Withdrawal]{Value: w, Version: 1})
-	}
-	return out, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]store.Versioned[domain.Withdrawal](nil), f.wds...), nil
 }
 
 func (f *fakeStore) Transactions(context.Context) ([]domain.Transaction, error) {
@@ -140,9 +139,11 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 	if f.beforeCommit != nil {
 		f.beforeCommit()
 	}
-	// o que o falso ainda não grava falha alto, em vez de sumir em silêncio
-	if len(c.Withdrawals) > 0 {
-		return errors.New("fakeStore: saques ainda não implementados")
+	for _, w := range c.Withdrawals {
+		i := f.wdIndex(w.Withdrawal.ID)
+		if (w.Version == 0 && i >= 0) || (w.Version > 0 && (i < 0 || f.wds[i].Version != w.Version)) {
+			return fmt.Errorf("%w: %s", store.ErrConflict, w.Withdrawal.ID)
+		}
 	}
 	for _, w := range c.Categories {
 		if w.Version == 0 || f.versionOf(w.Category.ID) != w.Version {
@@ -196,6 +197,14 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 	for _, w := range c.Categories {
 		f.catVersion[w.Category.ID] = w.Version + 1
 	}
+	for _, w := range c.Withdrawals {
+		v := store.Versioned[domain.Withdrawal]{Value: w.Withdrawal, Version: w.Version + 1}
+		if i := f.wdIndex(w.Withdrawal.ID); i >= 0 {
+			f.wds[i] = v
+		} else {
+			f.wds = append(f.wds, v)
+		}
+	}
 	for _, t := range c.Transactions {
 		f.txs[t.ID] = t
 		f.order = append(f.order, t.ID)
@@ -203,4 +212,13 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 	}
 	f.commits = append(f.commits, c)
 	return nil
+}
+
+func (f *fakeStore) wdIndex(id string) int {
+	for i, w := range f.wds {
+		if w.Value.ID == id {
+			return i
+		}
+	}
+	return -1
 }
