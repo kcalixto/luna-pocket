@@ -214,7 +214,8 @@ html, body, #root { margin: 0; min-height: 100dvh; }
   max-width: 480px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding-bottom: calc(62px + max(22px, env(safe-area-inset-bottom)));
+  /* a barra de abas + a metade do "+" que sobe acima dela: o fim da lista (o rodapé) não fica atrás dele */
+  padding-bottom: calc(62px + max(22px, env(safe-area-inset-bottom)) + 36px);
 }
 .casca-conteudo { display: flex; flex-direction: column; }
 
@@ -1104,12 +1105,12 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* seletor de home: as duas metades; a ativa na cor da pessoa */
 .seletor-home {
   display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 16px 8px; padding: 5px; min-width: 0;
-  border: 1px solid var(--luna-linha); border-radius: 999px; background: var(--luna-superficie);
+  border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); background: var(--luna-superficie);
 }
 .seletor-home-opcao {
   --cor-pessoa: var(--luna-luar);
   display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; min-width: 0; padding: 0 12px;
-  border: 1.5px solid transparent; border-radius: 999px; background: transparent;
+  border: 1.5px solid transparent; border-radius: var(--luna-raio-campo); background: transparent;
   color: var(--luna-texto-2); font: 700 15px var(--luna-fonte-app); cursor: pointer;
 }
 .seletor-home-opcao span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
