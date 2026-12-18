@@ -1,6 +1,6 @@
 # 16 · PWA e aceite final
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Instalar o Luna no celular como app, com o ícone da lua. Sem internet, ele abre o último estado salvo, só para leitura. E percorrer o checklist completo de `07-aceite.md` para fechar o MVP.

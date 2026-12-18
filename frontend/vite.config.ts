@@ -2,6 +2,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { manifest, regraDaApi } from './src/pwa-config'
 
 // CSP via <meta> só no build: o dev server precisa de HMR e inline que a
 // política bloquearia. Tudo é da mesma origem: a API vem pelo CloudFront em
@@ -25,10 +26,7 @@ function cspOnBuild(): Plugin {
     name: 'csp-on-build',
     apply: 'build',
     transformIndexHtml(html) {
-      return html.replace(
-        '<meta charset="UTF-8" />',
-        `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`,
-      )
+      return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`)
     },
   }
 }
@@ -43,24 +41,17 @@ export default defineConfig({
     cspOnBuild(),
     VitePWA({
       registerType: 'autoUpdate',
-      // o SW já faz precache do shell (index, JS, CSS, ícone, manifest). A API
-      // nunca é cacheada; offline de leitura e ícones completos: feature 16.
-      // O registro é feito no src/pwa.ts (recarrega quando sai versão nova)
+      // o SW faz precache do shell (index, JS, CSS, fontes, ícones, manifest) e
+      // guarda as leituras da API para abrir offline (src/pwa-config.ts). O
+      // registro é feito no src/pwa.ts (recarrega quando sai versão nova)
       injectRegister: false,
-      manifest: {
-        name: 'Luna',
-        short_name: 'Luna',
-        description: 'A conta conjunta da casa, em paz.',
-        lang: 'pt-BR',
-        start_url: '/',
-        display: 'standalone',
-        background_color: '#0B1020',
-        theme_color: '#0B1020',
-        icons: [{ src: '/lua.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
-      },
+      manifest,
       workbox: {
-        // a API nunca passa pelo service worker
+        // navegar para /api nunca cai no index.html do precache
         navigateFallbackDenylist: [/^\/api\//],
+        // as leituras da API, rede primeiro (feature 16)
+        runtimeCaching: [regraDaApi],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // versão nova assume na hora e apaga o precache das antigas
         skipWaiting: true,
         clientsClaim: true,
