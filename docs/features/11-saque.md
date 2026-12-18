@@ -2,6 +2,8 @@
 
 > Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
+> **Ajuste posterior (2026-12-18):** o saque ganhou **Nome** obrigatório, com a descrição opcional, como a despesa e a receita. O dono pediu na abertura da 12; o detalhe está em [`12-home.md`](12-home.md) (Parte 0). Onde esta spec fala em "descrição" do saque como o nome na lista, leia "nome".
+
 ## Objetivo
 Lançar um saque (tirar dinheiro do separado por um tempo), vê-lo na lista da Home até ser devolvido e restituir aos poucos ou de uma vez. Quem fez o saque também edita, exclui e desfaz a última restituição.
 
