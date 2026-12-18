@@ -1,7 +1,7 @@
 // Package expense expõe os lançamentos por HTTP. Despesa: lançar e a lista
 // "Contas a pagar" (feature 07); separar, pagar, desfazer e o saldo (08);
 // editar e excluir com alcance (09). Receita (10, income.go) e a lista limpa
-// do mês (10, month.go). A regra fica no ledger e no domínio; aqui só a borda.
+// do mês (10, month.go). Saque e restituição (11, withdrawal.go). A regra fica no ledger e no domínio; aqui só a borda.
 package expense
 
 import (
@@ -33,6 +33,11 @@ type Service interface {
 	CreateIncome(ctx context.Context, in domain.NewExpense) (int, error)
 	EditIncome(ctx context.Context, incomeID string, scope domain.Scope, in domain.ExpenseEdit) (domain.Entry, error)
 	DeleteIncome(ctx context.Context, incomeID string, scope domain.Scope) error
+	CreateWithdrawal(ctx context.Context, in domain.NewWithdrawal) (domain.WithdrawalView, error)
+	Repay(ctx context.Context, userID, withdrawalID string, amount int64) (domain.WithdrawalView, error)
+	UndoRepayment(ctx context.Context, userID, withdrawalID string) (domain.WithdrawalView, error)
+	EditWithdrawal(ctx context.Context, userID, withdrawalID string, in domain.WithdrawalEdit) (domain.WithdrawalView, error)
+	DeleteWithdrawal(ctx context.Context, userID, withdrawalID string) error
 }
 
 // Handler expõe as rotas de despesa (atrás da sessão).
@@ -134,14 +139,21 @@ type paymentJSON struct {
 }
 
 type withdrawalJSON struct {
-	ID                string `json:"id"`
-	Date              string `json:"date"`
-	Description       string `json:"description"`
-	CategoryID        string `json:"category_id"`
-	Amount            int64  `json:"amount"`
-	ResponsibleUserID string `json:"responsible_user_id"`
-	Repaid            int64  `json:"repaid"`
-	Remaining         int64  `json:"remaining"`
+	ID                string          `json:"id"`
+	Date              string          `json:"date"`
+	Description       string          `json:"description"`
+	CategoryID        string          `json:"category_id"`
+	Amount            int64           `json:"amount"`
+	ResponsibleUserID string          `json:"responsible_user_id"`
+	Repaid            int64           `json:"repaid"`
+	Remaining         int64           `json:"remaining"`
+	Repayments        []repaymentJSON `json:"repayments"`
+}
+
+// repaymentJSON é uma restituição ativa (da mais antiga para a mais recente).
+type repaymentJSON struct {
+	Amount int64  `json:"amount"`
+	Date   string `json:"date"`
 }
 
 type billJSON struct {
@@ -173,7 +185,16 @@ func toWithdrawalJSON(v domain.WithdrawalView) *withdrawalJSON {
 	return &withdrawalJSON{
 		ID: v.ID, Date: v.Date.String(), Description: v.Description, CategoryID: v.CategoryID,
 		Amount: v.Amount, ResponsibleUserID: v.ResponsibleUserID, Repaid: v.Repaid, Remaining: v.Remaining,
+		Repayments: repaymentsJSON(v.Repayments),
 	}
+}
+
+func repaymentsJSON(rs []domain.Repayment) []repaymentJSON {
+	out := make([]repaymentJSON, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, repaymentJSON{Amount: r.Amount, Date: r.Date.String()})
+	}
+	return out
 }
 
 // Bills atende GET /api/bills?month=AAAA-MM: as contas a pagar de quem está
@@ -353,6 +374,9 @@ var badRequests = []struct {
 	{domain.ErrInvalidDate, "invalid_date"},
 	{domain.ErrInvalidName, "invalid_name"},
 	{domain.ErrInvalidDescription, "invalid_description"},
+	{domain.ErrInvalidWithdrawalDescription, "invalid_description"},
+	{domain.ErrExceedsRemaining, "exceeds_remaining"},
+	{domain.ErrBelowRepaid, "below_repaid"},
 	{domain.ErrInvalidInstallments, "invalid_installments"},
 	{domain.ErrInvalidScope, "invalid_scope"},
 	{domain.ErrDateOutsideMonth, "date_outside_month"},
@@ -383,6 +407,10 @@ func fail(c *gin.Context, err error) {
 			c.JSON(http.StatusConflict, gin.H{"error": b.code})
 			return
 		}
+	}
+	if errors.Is(err, ledger.ErrNotResponsible) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "not_responsible"})
+		return
 	}
 	if errors.Is(err, ledger.ErrNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not_found"})

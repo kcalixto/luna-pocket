@@ -39,6 +39,10 @@ type stubService struct {
 	incomeEdits    []editCall
 	incomeDeletes  []string
 	monthAsked     domain.Month
+	// saque
+	wdCalls  []string // "create:<desc>:<user>", "repay:<user>:<id>:<amount>", "undo:<user>:<id>", "edit:<user>:<id>:<amount>", "delete:<user>:<id>"
+	wdCreate domain.NewWithdrawal
+	wdEdit   domain.WithdrawalEdit
 }
 
 type editCall struct {
@@ -169,6 +173,11 @@ func setup(t *testing.T) (*gin.Engine, *stubService) {
 	r.PUT("/api/incomes", h.EditIncome)
 	r.POST("/api/incomes/delete", h.DeleteIncome)
 	r.POST("/api/expenses/delete", h.Delete)
+	r.POST("/api/withdrawals", h.CreateWithdrawal)
+	r.PUT("/api/withdrawals", h.EditWithdrawal)
+	r.POST("/api/withdrawals/delete", h.DeleteWithdrawal)
+	r.POST("/api/withdrawals/repay", h.Repay)
+	r.POST("/api/withdrawals/undo", h.UndoRepayment)
 	return r, svc
 }
 

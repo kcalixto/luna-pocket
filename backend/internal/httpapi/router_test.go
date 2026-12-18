@@ -123,6 +123,17 @@ func (stubExpenses) CreateIncome(c *gin.Context) {
 }
 func (stubExpenses) EditIncome(c *gin.Context)   { c.JSON(http.StatusOK, gin.H{"route": "edit-income"}) }
 func (stubExpenses) DeleteIncome(c *gin.Context) { c.Status(http.StatusNoContent) }
+func (stubExpenses) CreateWithdrawal(c *gin.Context) {
+	c.JSON(http.StatusCreated, gin.H{"route": "create-withdrawal"})
+}
+func (stubExpenses) EditWithdrawal(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"route": "edit-withdrawal"})
+}
+func (stubExpenses) DeleteWithdrawal(c *gin.Context) { c.Status(http.StatusNoContent) }
+func (stubExpenses) Repay(c *gin.Context)            { c.JSON(http.StatusOK, gin.H{"route": "repay"}) }
+func (stubExpenses) UndoRepayment(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"route": "undo-repayment"})
+}
 
 func TestRouterWithAuth(t *testing.T) {
 	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, Categories: stubCategories{}, Expenses: stubExpenses{}})
@@ -169,6 +180,16 @@ func TestRouterWithAuth(t *testing.T) {
 		{"editar receita com sessão", http.MethodPut, "/api/incomes", true, http.StatusOK},
 		{"excluir receita exige sessão", http.MethodPost, "/api/incomes/delete", false, http.StatusUnauthorized},
 		{"excluir receita com sessão", http.MethodPost, "/api/incomes/delete", true, http.StatusNoContent},
+		{"lançar saque exige sessão", http.MethodPost, "/api/withdrawals", false, http.StatusUnauthorized},
+		{"lançar saque com sessão", http.MethodPost, "/api/withdrawals", true, http.StatusCreated},
+		{"editar saque exige sessão", http.MethodPut, "/api/withdrawals", false, http.StatusUnauthorized},
+		{"editar saque com sessão", http.MethodPut, "/api/withdrawals", true, http.StatusOK},
+		{"excluir saque exige sessão", http.MethodPost, "/api/withdrawals/delete", false, http.StatusUnauthorized},
+		{"excluir saque com sessão", http.MethodPost, "/api/withdrawals/delete", true, http.StatusNoContent},
+		{"restituir exige sessão", http.MethodPost, "/api/withdrawals/repay", false, http.StatusUnauthorized},
+		{"restituir com sessão", http.MethodPost, "/api/withdrawals/repay", true, http.StatusOK},
+		{"desfazer restituição exige sessão", http.MethodPost, "/api/withdrawals/undo", false, http.StatusUnauthorized},
+		{"desfazer restituição com sessão", http.MethodPost, "/api/withdrawals/undo", true, http.StatusOK},
 		{"rota desconhecida sem sessão é 401", http.MethodGet, "/api/nao-existe", false, http.StatusUnauthorized},
 		{"rota desconhecida com sessão é 404", http.MethodGet, "/api/nao-existe", true, http.StatusNotFound},
 	}

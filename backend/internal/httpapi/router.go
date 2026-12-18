@@ -41,6 +41,11 @@ type Expenses interface {
 	CreateIncome(c *gin.Context)
 	EditIncome(c *gin.Context)
 	DeleteIncome(c *gin.Context)
+	CreateWithdrawal(c *gin.Context)
+	EditWithdrawal(c *gin.Context)
+	DeleteWithdrawal(c *gin.Context)
+	Repay(c *gin.Context)
+	UndoRepayment(c *gin.Context)
 }
 
 // Config carrega o que o router precisa saber do ambiente. É injetada pelo
@@ -111,6 +116,11 @@ func NewRouter(cfg Config) *gin.Engine {
 		private.POST("/incomes", exp.CreateIncome)
 		private.PUT("/incomes", exp.EditIncome)
 		private.POST("/incomes/delete", exp.DeleteIncome)
+		private.POST("/withdrawals", exp.CreateWithdrawal)
+		private.PUT("/withdrawals", exp.EditWithdrawal)
+		private.POST("/withdrawals/delete", exp.DeleteWithdrawal)
+		private.POST("/withdrawals/repay", exp.Repay)
+		private.POST("/withdrawals/undo", exp.UndoRepayment)
 	}
 
 	// sem sessão, nem a existência de uma rota é revelada: 401 antes do 404

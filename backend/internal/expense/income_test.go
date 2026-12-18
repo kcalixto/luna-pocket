@@ -26,6 +26,11 @@ func (s *stubService) Month(_ context.Context, m domain.Month) (ledger.MonthView
 		v.Expenses = append(v.Expenses, domain.ViewExpense(e, l, today))
 	}
 	v.Incomes = domain.OccurrencesInMonth(s.data.IncomeRecurring, s.data.Incomes, m)
+	for _, w := range s.data.Withdrawals {
+		if m.Contains(w.Date) {
+			v.Withdrawals = append(v.Withdrawals, domain.ViewWithdrawal(w, l))
+		}
+	}
 	return v, nil
 }
 
