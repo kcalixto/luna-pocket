@@ -1244,13 +1244,13 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .graficos-vazio { margin: 0; padding: 24px 0; text-align: center; color: var(--luna-texto-2); }
 
 /* anel por categoria */
-.anel { position: relative; width: 190px; height: 190px; margin: 4px auto 8px; }
+.anel { position: relative; width: 200px; height: 200px; margin: 4px auto 8px; }
 .anel-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.anel-fundo { fill: none; stroke: var(--luna-superficie-2); stroke-width: 22; }
-.anel-fatia { fill: none; stroke-width: 22; }
+.anel-fundo { fill: none; stroke: var(--luna-superficie-2); stroke-width: 20; }
+.anel-fatia { fill: none; stroke-width: 20; }
 .anel-centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
 .anel-total { font-size: 20px; font-weight: 800; }
-.anel-rotulo { font-size: 13px; color: var(--luna-texto-2); }
+.anel-rotulo { font-size: 12px; color: var(--luna-texto-2); }
 
 /* legenda */
 .legenda { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
