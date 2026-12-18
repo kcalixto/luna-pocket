@@ -11,6 +11,7 @@ import Mensal from '../telas/Mensal'
 import Avatar from './Avatar'
 import BarraAbas from './BarraAbas'
 import NovoLancamento from './NovoLancamento'
+import PilulaSaldo from './PilulaSaldo'
 
 type Props = { me: Me; onPerfilSalvo: (u: User) => void; onSair: () => void }
 
@@ -24,6 +25,8 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   const [form, setForm] = useState<Tipo | 'saque' | null>(null)
   // sobe a cada lançamento salvo: as listas recarregam
   const [versao, setVersao] = useState(0)
+  // sobe a cada ação na lista da Home (separar, pagar, restituir...): a pílula relê o saldo
+  const [mudancas, setMudancas] = useState(0)
   const propsMes = { mes, mesAtual, onMudarMes: setMes }
 
   return (
@@ -33,8 +36,16 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
           <Route
             path="/"
             element={
-              <Mensal {...propsMes}>
-                <Home mes={mes} eu={me.user} users={me.users} today={me.today} versao={versao} onNovo={() => setNovo(true)} />
+              <Mensal {...propsMes} direita={<PilulaSaldo versao={versao + mudancas} />}>
+                <Home
+                  mes={mes}
+                  eu={me.user}
+                  users={me.users}
+                  today={me.today}
+                  versao={versao}
+                  onNovo={() => setNovo(true)}
+                  onMudou={() => setMudancas((n) => n + 1)}
+                />
               </Mensal>
             }
           />

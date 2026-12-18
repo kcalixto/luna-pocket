@@ -11,17 +11,30 @@ type Props = {
   today: string
   versao: number // sobe quando um lançamento é salvo pelo "+": tudo recarrega
   onNovo: () => void
+  onMudou?: () => void // uma ação na lista mudou o saldo: a pílula (na Casca) recarrega
 }
 
 // Home (04-telas.md, Main): o card do topo e as contas a pagar. Separar,
 // pagar, desfazer, editar ou excluir na lista mudam o A pagar: o card recarrega.
-export default function Home({ mes, eu, users, today, versao, onNovo }: Props) {
+export default function Home({ mes, eu, users, today, versao, onNovo, onMudou }: Props) {
   const [mudancas, setMudancas] = useState(0)
   const [resumo, setResumo] = useState<ResumoHome | null>(null)
   return (
     <>
       <ResumoMes mes={mes} eu={eu} users={users} today={today} versao={versao + mudancas} onResumo={setResumo} />
-      <ContasAPagar mes={mes} eu={eu} users={users} today={today} rodape={resumo} versao={versao} onNovo={onNovo} onMudou={() => setMudancas((n) => n + 1)} />
+      <ContasAPagar
+        mes={mes}
+        eu={eu}
+        users={users}
+        today={today}
+        rodape={resumo}
+        versao={versao}
+        onNovo={onNovo}
+        onMudou={() => {
+          setMudancas((n) => n + 1)
+          onMudou?.()
+        }}
+      />
     </>
   )
 }

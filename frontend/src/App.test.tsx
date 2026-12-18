@@ -17,6 +17,7 @@ const HOME = {
   'GET /api/bills?month=2026-12': () => json(200, []),
   'GET /api/bills?month=2027-01': () => json(200, []),
   'GET /api/categories': () => json(200, []),
+  'GET /api/balance': () => json(200, { balance: 83740 }),
 }
 
 let caminho = ''
@@ -103,6 +104,14 @@ describe('App: casca', () => {
     expect(caminho).toBe('/ajustes')
     await user.click(within(abas()).getByRole('link', { name: 'Home' }))
     expect(caminho).toBe('/')
+  })
+
+  it('a pílula de saldo da Home mostra R$ 837,40 e abre a Gestão', async () => {
+    mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
+    abrir()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('link', { name: 'Saldo R$\u00a0837,40' }))
+    expect(caminho).toBe('/gestao')
   })
 
   it('abrir /gestao direto mostra a Gestão, com os dois avatares', async () => {

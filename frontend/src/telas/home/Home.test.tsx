@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { DespesaConta } from '../../api/despesas'
 import { json, mockApi } from '../../test-api'
 import Home from './Home'
@@ -34,7 +34,8 @@ describe('Home', () => {
       ],
       'POST /api/expenses/delete': () => new Response(null, { status: 204 }),
     })
-    render(<Home mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onNovo={() => {}} />)
+    const onMudou = vi.fn<() => void>()
+    render(<Home mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onNovo={() => {}} onMudou={onMudou} />)
     const user = userEvent.setup()
     const card = await screen.findByRole('region', { name: 'Resumo do mês' })
     expect(within(card).getByTestId('a-pagar')).toHaveTextContent('R$ 210,00')
@@ -45,5 +46,6 @@ describe('Home', () => {
 
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Resumo do mês' })).getByTestId('a-pagar')).toHaveTextContent('R$ 0,00'))
     expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/month?month=2026-12')).toHaveLength(2)
+    expect(onMudou).toHaveBeenCalled() // a pílula de saldo (na Casca) recarrega
   })
 })

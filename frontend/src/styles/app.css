@@ -1091,3 +1091,12 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .rodape-contas-valor { font-size: 15px; font-weight: 800; white-space: nowrap; }
 .rodape-contas-valor.separado { color: var(--luna-separada); }
 .rodape-contas-valor.pago { color: var(--luna-receita); }
+.pilula-saldo {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 16px 6px 12px;
+  border: 1px solid var(--luna-linha); border-radius: 999px; background: var(--luna-superficie);
+  color: var(--luna-texto); text-decoration: none;
+}
+.pilula-saldo:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+.pilula-saldo-texto { display: flex; flex-direction: column; line-height: 1.15; }
+.pilula-saldo-rotulo { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--luna-texto-2); }
+.pilula-saldo-valor { font-size: 15px; font-weight: 800; white-space: nowrap; }
