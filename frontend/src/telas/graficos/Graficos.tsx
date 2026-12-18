@@ -107,33 +107,33 @@ export default function Graficos({ mes, users, versao }: Props) {
   const { dados, categorias } = estado
   const categoria = (id: string) => categorias.find((c) => c.id === id)
   const usuario = (id: string) => users.find((u) => u.id === id)
-  const f = filtros[aba]
-  const pessoa = f.pessoa || undefined
-  const cat = f.categoria || undefined
+  const guardado = filtros[aba]
 
   // o que entra no anel desta aba, e o rótulo do centro
   let fatias: Fatia[]
   let rotulo: string
   let campos: Campo[]
-  let doMes: { category_id: string }[]
+  const doMes: { category_id: string }[] = aba === 'despesas' ? dados.despesas : aba === 'saques' ? dados.saques : dados.receitas
+  // uma categoria que não está no mês (trocou de mês com ela filtrada) vale
+  // como Todas: o chip não fica ativo à toa nem o gráfico vazio
+  const f = { ...guardado, categoria: guardado.categoria && categoriasDoMes(doMes).includes(guardado.categoria) ? guardado.categoria : '' }
+  const pessoa = f.pessoa || undefined
+  const cat = f.categoria || undefined
   const nome = nomeMes(mes)
   if (aba === 'despesas') {
     const filtro: FiltroDespesas = { pessoa, categoria: cat, status: (f.status || undefined) as StatusDespesa | undefined }
     fatias = porCategoriaDespesas(dados.despesas, filtro)
     rotulo = `despesas · ${nome}`
     campos = ['pessoa', 'categoria', 'status']
-    doMes = dados.despesas
   } else if (aba === 'saques') {
     const filtro: FiltroSaques = { pessoa, categoria: cat, estado: (f.estado || undefined) as EstadoSaque | undefined }
     fatias = porCategoriaSaques(dados.saques, filtro)
     rotulo = filtro.estado === 'pendente' ? 'falta restituir' : filtro.estado === 'restituido' ? `restituído · ${nome}` : `saques · ${nome}`
     campos = ['pessoa', 'categoria', 'estado']
-    doMes = dados.saques
   } else {
     fatias = porCategoriaReceitas(dados.receitas, { pessoa, categoria: cat })
     rotulo = `receitas · ${nome}`
     campos = ['pessoa', 'categoria']
-    doMes = dados.receitas
   }
 
   const opcoes = (campo: Campo): Opcao[] => {
@@ -175,7 +175,7 @@ export default function Graficos({ mes, users, versao }: Props) {
         ))}
       </div>
 
-      <section className="cartao-grafico" aria-label="Por categoria">
+      <section className="cartao-grafico">
         {fatias.length === 0 ? (
           <p className="graficos-vazio">{algumFiltro ? 'Nada para mostrar com esses filtros.' : `Nada lançado em ${nome}.`}</p>
         ) : (

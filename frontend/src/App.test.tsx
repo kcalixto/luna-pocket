@@ -71,16 +71,16 @@ describe('App: entrada', () => {
   })
 
   it('sem conexão ao abrir mostra o Login', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>(() => Promise.reject(new TypeError('Failed to fetch'))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => Promise.reject(new TypeError('Failed to fetch'))),
+    )
     abrir()
     expect(await screen.findByLabelText('Sua senha')).toBeInTheDocument()
   })
 
   it('entra pelo Login e cai na Home do mês atual', async () => {
-    mockApi({ ...HOME,
-      'GET /api/me': [() => json(401, { error: 'unauthorized' }), () => json(200, meA)],
-      'POST /api/login': () => json(200, { user: userA }),
-    })
+    mockApi({ ...HOME, 'GET /api/me': [() => json(401, { error: 'unauthorized' }), () => json(200, meA)], 'POST /api/login': () => json(200, { user: userA }) })
     abrir()
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Sua senha'), 'lua-cheia-1')
@@ -205,6 +205,14 @@ describe('App: casca', () => {
     expect(await screen.findByRole('button', { name: 'Despesas' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Nada lançado em dezembro.')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '% da renda' })).toBeInTheDocument()
+
+    // sair da aba zera os filtros
+    await user.click(screen.getByRole('button', { name: /^Status Todos/ }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Status' })).getByRole('button', { name: 'Paga' }))
+    expect(await screen.findByRole('button', { name: /^Status Paga/ })).toBeInTheDocument()
+    await user.click(within(abas()).getByRole('link', { name: 'Home' }))
+    await user.click(within(abas()).getByRole('link', { name: 'Gráficos' }))
+    expect(await screen.findByRole('button', { name: /^Status Todos/ })).toBeInTheDocument()
   })
 
   it('abrir /gestao direto mostra a Gestão, com os dois avatares', async () => {
@@ -253,7 +261,6 @@ describe('App: casca', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(mais).toHaveFocus()
-
   })
 
   it('"+" → Saque abre "Novo saque"; salvar fecha e recarrega a Home', async () => {
@@ -298,7 +305,8 @@ describe('App: casca', () => {
 
   it('"+" → Receita abre "Nova receita" e salva em /incomes', async () => {
     const salario = { id: 'salario', name: 'Salário', color: '#5BD6A0', icon: 'briefcase', count: 0 }
-    const fetchMock = mockApi({ ...HOME,
+    const fetchMock = mockApi({
+      ...HOME,
       'GET /api/me': () => json(200, meA),
       'GET /api/categories': () => json(200, [salario]),
       'POST /api/incomes': () => json(201, { count: 1 }),
@@ -308,7 +316,18 @@ describe('App: casca', () => {
           json(200, {
             month: '2026-12',
             expenses: [],
-            incomes: [{ id: 'b', name: 'Bico', description: '', date: '2026-12-16', frequency: 'single', category_id: 'salario', amount: 30000, responsible_user_id: 'userA' }],
+            incomes: [
+              {
+                id: 'b',
+                name: 'Bico',
+                description: '',
+                date: '2026-12-16',
+                frequency: 'single',
+                category_id: 'salario',
+                amount: 30000,
+                responsible_user_id: 'userA',
+              },
+            ],
           }),
       ],
     })
@@ -337,12 +356,23 @@ describe('App: casca', () => {
     const luz = {
       kind: 'expense',
       expense: {
-        id: 'e1', name: 'Luz', description: '', date: '2026-12-18', frequency: 'single', category_id: 'contas', amount: 21000,
-        responsible_user_id: 'userA', status: 'pending', overdue: false, effective_user_id: 'userA', effective_amount: 21000,
+        id: 'e1',
+        name: 'Luz',
+        description: '',
+        date: '2026-12-18',
+        frequency: 'single',
+        category_id: 'contas',
+        amount: 21000,
+        responsible_user_id: 'userA',
+        status: 'pending',
+        overdue: false,
+        effective_user_id: 'userA',
+        effective_amount: 21000,
       },
     }
     const contas = { id: 'contas', name: 'Contas da casa', color: '#4FC3D9', icon: 'lightbulb', count: 0 }
-    const fetchMock = mockApi({ ...HOME,
+    const fetchMock = mockApi({
+      ...HOME,
       'GET /api/me': () => json(200, meA),
       'GET /api/categories': () => json(200, [contas]),
       'GET /api/bills?month=2026-12': [() => json(200, []), () => json(200, [luz])],
@@ -372,7 +402,8 @@ describe('App: casca', () => {
   })
 
   it('Sair em Ajustes volta ao Login', async () => {
-    const fetchMock = mockApi({ ...HOME,
+    const fetchMock = mockApi({
+      ...HOME,
       'GET /api/categories': () => json(200, []),
       'GET /api/me': () => json(200, meA),
       'POST /api/logout': () => new Response(null, { status: 204 }),
@@ -386,11 +417,7 @@ describe('App: casca', () => {
 
   it('salvar o perfil em Ajustes muda o avatar na Gestão sem recarregar', async () => {
     const lua = { id: 'userA', name: 'Lua', color: '#5FD4C4' }
-    mockApi({ ...HOME,
-      'GET /api/categories': () => json(200, []),
-      'GET /api/me': () => json(200, meA),
-      'PUT /api/me': () => json(200, { user: lua }),
-    })
+    mockApi({ ...HOME, 'GET /api/categories': () => json(200, []), 'GET /api/me': () => json(200, meA), 'PUT /api/me': () => json(200, { user: lua }) })
     abrir('/ajustes')
     const user = userEvent.setup()
     const nome = await screen.findByLabelText('Nome')
@@ -407,7 +434,8 @@ describe('App: casca', () => {
   })
 
   it('avisa quando não deu para sair e continua dentro', async () => {
-    mockApi({ ...HOME,
+    mockApi({
+      ...HOME,
       'GET /api/categories': () => json(200, []),
       'GET /api/me': () => json(200, meA),
       'POST /api/logout': () => json(500, { error: 'internal' }),
@@ -433,7 +461,8 @@ describe('App: retomada e erros', () => {
   it('um /api/me da retomada que chega depois do salvar não desfaz o perfil', async () => {
     const lua = { id: 'userA', name: 'Lua', color: '#8E7CFF' }
     let responderVelho: (r: Response) => void = () => {}
-    mockApi({ ...HOME,
+    mockApi({
+      ...HOME,
       'GET /api/categories': () => json(200, []),
       'GET /api/me': [() => json(200, meA), () => new Promise<Response>((r) => (responderVelho = r))],
       'PUT /api/me': () => json(200, { user: lua }),
@@ -471,7 +500,8 @@ describe('App: retomada e erros', () => {
   })
 
   it('login certo mas /api/me falhou: volta ao Login avisando', async () => {
-    mockApi({ ...HOME,
+    mockApi({
+      ...HOME,
       'GET /api/me': [() => json(401, { error: 'unauthorized' }), () => json(500, { error: 'internal' })],
       'POST /api/login': () => json(200, { user: userA }),
     })
@@ -483,7 +513,8 @@ describe('App: retomada e erros', () => {
   })
 
   it('depois de sair em Ajustes, o próximo login cai na Home', async () => {
-    mockApi({ ...HOME,
+    mockApi({
+      ...HOME,
       'GET /api/categories': () => json(200, []),
       'GET /api/me': () => json(200, meA),
       'POST /api/logout': () => new Response(null, { status: 204 }),

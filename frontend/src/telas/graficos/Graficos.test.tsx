@@ -12,9 +12,13 @@ const ROTAS = {
 
 function montar(rotas: Record<string, unknown> = {}) {
   const fetchMock = mockApi({ ...ROTAS, ...(rotas as typeof ROTAS) })
-  const props = { mes: '2026-12', users: [userA, userB] }
-  const r = render(<Graficos {...props} versao={0} />)
-  return { fetchMock, user: userEvent.setup(), rerender: (versao: number) => r.rerender(<Graficos {...props} versao={versao} />) }
+  const props = { users: [userA, userB] }
+  const r = render(<Graficos {...props} mes="2026-12" versao={0} />)
+  return {
+    fetchMock,
+    user: userEvent.setup(),
+    rerender: (versao: number, mes = '2026-12') => r.rerender(<Graficos {...props} mes={mes} versao={versao} />),
+  }
 }
 
 const legenda = () => screen.getByRole('list', { name: 'Por categoria' })
@@ -26,7 +30,7 @@ const linhas = () =>
 async function filtrar(user: ReturnType<typeof userEvent.setup>, chip: RegExp, opcao: string) {
   await user.click(screen.getByRole('button', { name: chip }))
   const folha = screen.getByRole('dialog')
-  await user.click(within(folha).getByRole('radio', { name: opcao }))
+  await user.click(within(folha).getByRole('button', { name: opcao }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 }
 
@@ -60,10 +64,40 @@ describe('Gráficos (07-aceite)', () => {
     const { user } = montar()
     await screen.findByTestId('total')
     await user.click(screen.getByRole('button', { name: /^Categoria Todas/ }))
-    const opcoes = within(screen.getByRole('dialog', { name: 'Categoria' }))
-      .getAllByRole('radio')
-      .map((r) => r.getAttribute('aria-label') ?? r.closest('label')?.textContent ?? '')
-    expect(opcoes).toEqual(['Todas', 'Contas da casa', 'Lazer', 'Mercado', 'Moradia', 'Móveis', 'Pets'])
+    const opcoes = () =>
+      within(screen.getByRole('dialog', { name: 'Categoria' }))
+        .getAllByRole('button')
+        .filter((b) => b.hasAttribute('aria-pressed'))
+        .map((b) => b.textContent)
+    expect(opcoes()).toEqual(['Todas', 'Contas da casa', 'Lazer', 'Mercado', 'Moradia', 'Móveis', 'Pets'])
+    // a marcada é a atual; tocar nela fecha a folha
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Todas' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Todas' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // na aba Saques, só as categorias dos saques do mês
+    await user.click(screen.getByRole('button', { name: 'Saques' }))
+    await user.click(screen.getByRole('button', { name: /^Categoria Todas/ }))
+    expect(opcoes()).toEqual(['Todas', 'Presentes', 'Saúde'])
+  })
+
+  it('trocar para um mês sem a categoria filtrada: o filtro volta a Todas (o chip não fica ativo à toa)', async () => {
+    const janeiro = { ...MES_API, month: '2027-01', expenses: MES_API.expenses.filter((d) => d.category_id !== 'moradia') }
+    const { fetchMock, user, rerender } = montar({ 'GET /api/month?month=2027-01': () => json(200, janeiro) })
+    await screen.findByTestId('total')
+    await filtrar(user, /^Categoria Todas/, 'Moradia')
+    expect(screen.getByTestId('total')).toHaveTextContent('R$ 3.080,00')
+    rerender(0, '2027-01')
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/month?month=2027-01')).toBe(true))
+    await waitFor(() => expect(screen.getByTestId('total')).toHaveTextContent('R$ 2.049,90'))
+    expect(screen.getByRole('button', { name: /^Categoria Todas/ })).not.toHaveClass('ativo')
+  })
+
+  it('o anel é decorativo, com uma fatia por categoria', async () => {
+    montar()
+    await screen.findByTestId('total')
+    const svg = document.querySelector('.anel-svg')!
+    expect(svg).toHaveAttribute('aria-hidden', 'true')
+    expect(svg.querySelectorAll('.anel-fatia')).toHaveLength(6)
   })
 
   it('o % da renda (só em Despesas), sem mudar com os filtros', async () => {
@@ -104,6 +138,12 @@ describe('Gráficos (07-aceite)', () => {
     await filtrar(user, /^Estado Restituído/, 'Todos')
     const todos = within(screen.getByRole('region', { name: 'Cada saque, dividido' })).getAllByRole('listitem')
     expect(todos[1]).toHaveTextContent(/Presente da mãe\s*R\$\s300,00.*Restituído R\$\s0,00.*Pendente R\$\s300,00/)
+
+    // o filtro Pessoa também vale para cada saque; sem nenhum, o aviso curto
+    await filtrar(user, /^Pessoa Todos/, 'UserB')
+    expect(within(screen.getByRole('region', { name: 'Cada saque, dividido' })).getAllByRole('listitem')).toHaveLength(1)
+    await filtrar(user, /^Estado Todos/, 'Restituído')
+    expect(screen.getByRole('region', { name: 'Cada saque, dividido' })).toHaveTextContent('Nenhum saque com esses filtros.')
   })
 
   it('receitas: o anel por categoria e o filtro Pessoa', async () => {

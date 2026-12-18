@@ -16,6 +16,7 @@ export default function CadaSaque({ saques, categoria, usuario }: Props) {
         Cada saque, dividido
       </h2>
       <p className="cartao-grafico-texto">Um saque de R$ 200 com R$ 150 devolvidos soma R$ 50 em Pendente e R$ 150 em Restituído.</p>
+      {saques.length === 0 && <p className="graficos-vazio">Nenhum saque com esses filtros.</p>}
       <ul className="cada-saque">
         {saques.map((s) => {
           const c = categoria(s.category_id)
