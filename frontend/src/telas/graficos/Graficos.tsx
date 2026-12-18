@@ -1,0 +1,209 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { User } from '../../api/auth'
+import { type Categoria, listarCategorias } from '../../api/categorias'
+import { type Mes, lerMes } from '../../api/mes'
+import { nomeMes } from '../../mes'
+import Anel from './Anel'
+import CadaSaque from './CadaSaque'
+import ChipFiltro from './ChipFiltro'
+import FolhaFiltro, { type Opcao } from './FolhaFiltro'
+import Legenda from './Legenda'
+import PctRenda from './PctRenda'
+import {
+  type EstadoSaque,
+  type Fatia,
+  type FiltroDespesas,
+  type FiltroSaques,
+  type StatusDespesa,
+  categoriasDoMes,
+  porCategoriaDespesas,
+  porCategoriaReceitas,
+  porCategoriaSaques,
+  saquesFiltrados,
+} from './agrupar'
+
+type Props = {
+  mes: string
+  users: User[]
+  versao: number // sobe quando um lançamento é salvo: recarrega
+}
+
+type Aba = 'despesas' | 'saques' | 'receitas'
+type Campo = 'pessoa' | 'categoria' | 'status' | 'estado'
+// os filtros de cada aba, guardados enquanto se está em Gráficos ('' = Todos)
+type Filtros = Record<Aba, Partial<Record<Campo, string>>>
+
+type Pronto = { tipo: 'pronto'; dados: Mes; categorias: Categoria[] }
+type Lido = { tipo: 'erro' } | Pronto
+
+async function buscar(mes: string): Promise<Lido> {
+  const [dados, categorias] = await Promise.all([lerMes(mes), listarCategorias()])
+  if (!dados) return { tipo: 'erro' }
+  return { tipo: 'pronto', dados, categorias: categorias ?? [] }
+}
+
+const ABAS: { valor: Aba; nome: string }[] = [
+  { valor: 'despesas', nome: 'Despesas' },
+  { valor: 'saques', nome: 'Saques' },
+  { valor: 'receitas', nome: 'Receitas' },
+]
+const STATUS: Opcao[] = [
+  { valor: '', nome: 'Todos' },
+  { valor: 'pending', nome: 'Pendente' },
+  { valor: 'reserved', nome: 'Separada' },
+  { valor: 'paid', nome: 'Paga' },
+]
+const ESTADO: Opcao[] = [
+  { valor: '', nome: 'Todos' },
+  { valor: 'pendente', nome: 'Pendente' },
+  { valor: 'restituido', nome: 'Restituído' },
+]
+const TITULO: Record<Campo, string> = { pessoa: 'Pessoa', categoria: 'Categoria', status: 'Status', estado: 'Estado' }
+
+// A aba Gráficos (Graficos.png, GraficosSaques.png; feature 14): despesas,
+// saques e receitas do mês por categoria, com filtros; o % da renda e cada
+// saque dividido. O /api/month traz tudo pronto: aqui só se filtra, agrupa e
+// soma (ADR 0004).
+export default function Graficos({ mes, users, versao }: Props) {
+  const [tentativa, setTentativa] = useState(0)
+  const [aba, setAba] = useState<Aba>('despesas')
+  const [filtros, setFiltros] = useState<Filtros>({ despesas: {}, saques: {}, receitas: {} })
+  const [folha, setFolha] = useState<Campo | null>(null)
+  const pedido = `${mes}|${versao}|${tentativa}`
+  const [lido, setLido] = useState<{ pedido: string; mes: string; valor: Lido } | null>(null)
+  const estado = lido?.pedido === pedido ? lido.valor : lido?.mes === mes && lido.valor.tipo === 'pronto' ? lido.valor : null
+
+  useEffect(() => {
+    let ativo = true
+    void buscar(mes).then((valor) => {
+      if (ativo) setLido({ pedido, mes, valor })
+    })
+    return () => {
+      ativo = false
+    }
+  }, [mes, pedido])
+
+  const tentarDeNovo = useCallback(() => setTentativa((n) => n + 1), [])
+
+  if (estado === null) {
+    return (
+      <output className="esqueletos" aria-label="Carregando">
+        <span className="esqueleto esqueleto-cartao" />
+        <span className="esqueleto esqueleto-lista" />
+      </output>
+    )
+  }
+  if (estado.tipo === 'erro') {
+    return (
+      <div className="aviso-erro" role="alert">
+        <p>Não deu para carregar os gráficos.</p>
+        <button type="button" className="botao-contorno" onClick={tentarDeNovo}>
+          Tentar de novo
+        </button>
+      </div>
+    )
+  }
+
+  const { dados, categorias } = estado
+  const categoria = (id: string) => categorias.find((c) => c.id === id)
+  const usuario = (id: string) => users.find((u) => u.id === id)
+  const f = filtros[aba]
+  const pessoa = f.pessoa || undefined
+  const cat = f.categoria || undefined
+
+  // o que entra no anel desta aba, e o rótulo do centro
+  let fatias: Fatia[]
+  let rotulo: string
+  let campos: Campo[]
+  let doMes: { category_id: string }[]
+  const nome = nomeMes(mes)
+  if (aba === 'despesas') {
+    const filtro: FiltroDespesas = { pessoa, categoria: cat, status: (f.status || undefined) as StatusDespesa | undefined }
+    fatias = porCategoriaDespesas(dados.despesas, filtro)
+    rotulo = `despesas · ${nome}`
+    campos = ['pessoa', 'categoria', 'status']
+    doMes = dados.despesas
+  } else if (aba === 'saques') {
+    const filtro: FiltroSaques = { pessoa, categoria: cat, estado: (f.estado || undefined) as EstadoSaque | undefined }
+    fatias = porCategoriaSaques(dados.saques, filtro)
+    rotulo = filtro.estado === 'pendente' ? 'falta restituir' : filtro.estado === 'restituido' ? `restituído · ${nome}` : `saques · ${nome}`
+    campos = ['pessoa', 'categoria', 'estado']
+    doMes = dados.saques
+  } else {
+    fatias = porCategoriaReceitas(dados.receitas, { pessoa, categoria: cat })
+    rotulo = `receitas · ${nome}`
+    campos = ['pessoa', 'categoria']
+    doMes = dados.receitas
+  }
+
+  const opcoes = (campo: Campo): Opcao[] => {
+    if (campo === 'pessoa') return [{ valor: '', nome: 'Todos' }, ...users.map((u) => ({ valor: u.id, nome: u.name }))]
+    if (campo === 'status') return STATUS
+    if (campo === 'estado') return ESTADO
+    const doMesNomeadas = categoriasDoMes(doMes)
+      .map((id) => ({ valor: id, nome: categoria(id)?.name ?? 'Sem categoria' }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    return [{ valor: '', nome: 'Todas' }, ...doMesNomeadas]
+  }
+  const nomeDe = (campo: Campo) => opcoes(campo).find((o) => o.valor === (f[campo] ?? ''))?.nome ?? opcoes(campo)[0]!.nome
+  const algumFiltro = campos.some((c) => f[c])
+  const escolher = (campo: Campo, valor: string) => {
+    setFiltros((antes) => ({ ...antes, [aba]: { ...antes[aba], [campo]: valor } }))
+    setFolha(null)
+  }
+
+  return (
+    <div className="graficos">
+      <fieldset className="segmentado">
+        <legend className="visualmente-oculto">Gráfico de</legend>
+        {ABAS.map((a) => (
+          <button
+            key={a.valor}
+            type="button"
+            className={a.valor === aba ? 'segmentado-opcao ativa' : 'segmentado-opcao'}
+            aria-pressed={a.valor === aba}
+            onClick={() => setAba(a.valor)}
+          >
+            {a.nome}
+          </button>
+        ))}
+      </fieldset>
+
+      <div className="chips-filtro">
+        {campos.map((c) => (
+          <ChipFiltro key={c} rotulo={TITULO[c]} valor={nomeDe(c)} ativo={Boolean(f[c])} onAbrir={() => setFolha(c)} />
+        ))}
+      </div>
+
+      <section className="cartao-grafico" aria-label="Por categoria">
+        {fatias.length === 0 ? (
+          <p className="graficos-vazio">{algumFiltro ? 'Nada para mostrar com esses filtros.' : `Nada lançado em ${nome}.`}</p>
+        ) : (
+          <>
+            <Anel fatias={fatias.map((x) => ({ cor: categoria(x.categoriaId)?.color ?? '#8790AD', valor: x.valor }))} rotulo={rotulo} />
+            <Legenda fatias={fatias} categoria={categoria} />
+          </>
+        )}
+      </section>
+
+      {aba === 'despesas' && <PctRenda mes={dados} users={users} />}
+      {aba === 'saques' && (
+        <CadaSaque
+          saques={saquesFiltrados(dados.saques, { pessoa, categoria: cat, estado: (f.estado || undefined) as EstadoSaque | undefined })}
+          categoria={categoria}
+          usuario={usuario}
+        />
+      )}
+
+      {folha && (
+        <FolhaFiltro
+          titulo={TITULO[folha]}
+          opcoes={opcoes(folha)}
+          atual={f[folha] ?? ''}
+          onEscolher={(v) => escolher(folha, v)}
+          onFechar={() => setFolha(null)}
+        />
+      )}
+    </div>
+  )
+}

@@ -7,6 +7,7 @@ import Ajustes from '../telas/Ajustes'
 import FormDespesa from '../telas/despesa/FormDespesa'
 import FormSaque from '../telas/saque/FormSaque'
 import Gestao from '../telas/gestao/Gestao'
+import Graficos from '../telas/graficos/Graficos'
 import Home from '../telas/home/Home'
 import Mensal from '../telas/Mensal'
 import Avatar from './Avatar'
@@ -68,7 +69,14 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
               </Mensal>
             }
           />
-          <Route path="/graficos" element={<Mensal {...propsMes} titulo="Gráficos" />} />
+          <Route
+            path="/graficos"
+            element={
+              <Mensal {...propsMes} titulo="Gráficos">
+                <Graficos mes={mes} users={me.users} versao={versao} />
+              </Mensal>
+            }
+          />
           <Route path="/ajustes" element={<Ajustes me={me} onPerfilSalvo={onPerfilSalvo} onSair={onSair} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

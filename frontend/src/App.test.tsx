@@ -196,6 +196,17 @@ describe('App: casca', () => {
     expect(await screen.findByRole('link', { name: 'Saldo R$\u00a0887,40' })).toBeInTheDocument()
   })
 
+  it('a aba Gráficos abre com as despesas do mês', async () => {
+    mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
+    abrir()
+    const user = userEvent.setup()
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Abas' })).findByRole('link', { name: 'Gráficos' }))
+    expect(caminho).toBe('/graficos')
+    expect(await screen.findByRole('button', { name: 'Despesas' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Nada lançado em dezembro.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '% da renda' })).toBeInTheDocument()
+  })
+
   it('abrir /gestao direto mostra a Gestão, com os dois avatares', async () => {
     mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
     abrir('/gestao')

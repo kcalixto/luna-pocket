@@ -1208,3 +1208,85 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 /* saque quitado (os restituídos): sem Restituir */
 .saque-quitado { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 700; color: var(--luna-paga); white-space: nowrap; }
+
+/* ── Feature 14: Gráficos ── */
+.graficos { display: flex; flex-direction: column; gap: 14px; padding: 8px 16px; }
+
+/* segmentado (03-design-system.md): o ativo em superfície 2 com contorno */
+.segmentado {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; padding: 4px; min-width: 0;
+  border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-campo); background: var(--luna-superficie);
+}
+.segmentado-opcao {
+  min-height: 44px; border: 1px solid transparent; border-radius: 12px; background: transparent;
+  color: var(--luna-texto-2); font: 600 15px var(--luna-fonte-app); cursor: pointer;
+}
+.segmentado-opcao.ativa { border-color: var(--luna-linha); background: var(--luna-superficie-2); color: var(--luna-texto); font-weight: 800; }
+.segmentado-opcao:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+
+/* chip de filtro: "Rótulo Valor ▾" */
+.chips-filtro { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-filtro {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--luna-linha); border-radius: 22px; background: transparent;
+  color: var(--luna-texto-2); font: 500 14px var(--luna-fonte-app); cursor: pointer;
+}
+.chip-filtro-valor { color: var(--luna-texto); font-weight: 800; }
+.chip-filtro.ativo { border-color: color-mix(in srgb, var(--luna-luar) 50%, transparent); background: color-mix(in srgb, var(--luna-luar) 12%, transparent); }
+.chip-filtro:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+
+.cartao-grafico {
+  display: flex; flex-direction: column; gap: 14px; padding: 20px 16px;
+  border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); background: var(--luna-superficie);
+}
+.cartao-grafico-titulo { margin: 0; font-size: 17px; font-weight: 800; }
+.cartao-grafico-texto { margin: -6px 0 0; font-size: 14px; color: var(--luna-texto-2); line-height: 1.4; }
+.graficos-vazio { margin: 0; padding: 24px 0; text-align: center; color: var(--luna-texto-2); }
+
+/* anel por categoria */
+.anel { position: relative; width: 190px; height: 190px; margin: 4px auto 8px; }
+.anel-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.anel-fundo { fill: none; stroke: var(--luna-superficie-2); stroke-width: 22; }
+.anel-fatia { fill: none; stroke-width: 22; }
+.anel-centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.anel-total { font-size: 20px; font-weight: 800; }
+.anel-rotulo { font-size: 13px; color: var(--luna-texto-2); }
+
+/* legenda */
+.legenda { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.legenda-linha { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.legenda-linha + .legenda-linha { border-top: 1px solid var(--luna-linha); }
+.legenda-corpo { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.legenda-topo, .legenda-baixo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.legenda-nome { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legenda-valor { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.legenda-barra { flex: 1; height: 6px; border-radius: 999px; background: var(--luna-superficie-2); overflow: hidden; }
+.legenda-barra > span { display: block; height: 100%; min-width: 4px; border-radius: 999px; }
+.legenda-pct { flex: none; min-width: 48px; text-align: right; font-size: 13px; font-weight: 700; color: var(--luna-texto-2); }
+
+/* % da renda */
+.pct-renda { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.pct-renda-linha { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
+.pct-renda-linha + .pct-renda-linha { border-top: 1px solid var(--luna-linha); }
+.pct-renda-topo { display: flex; align-items: center; gap: 12px; }
+.pct-renda-texto { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pct-renda-texto strong { font-size: 16px; font-weight: 800; }
+.pct-renda-conta { font-size: 13px; color: var(--luna-texto-2); }
+.pct-renda-valor { flex: none; font-size: 26px; font-weight: 800; }
+
+/* cada saque, dividido: restituído cheio, pendente hachurado */
+.cada-saque { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.cada-saque-linha { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
+.cada-saque-linha + .cada-saque-linha { border-top: 1px solid var(--luna-linha); }
+.cada-saque-topo { display: flex; align-items: center; gap: 12px; }
+.cada-saque-nome { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cada-saque-valor { flex: none; font-size: 16px; font-weight: 800; }
+.cada-saque-barra {
+  display: block; height: 10px; border-radius: 999px; overflow: hidden;
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--luna-saque) 35%, transparent) 0 6px, var(--luna-superficie-2) 6px 12px);
+}
+.cada-saque-barra > span { display: block; height: 100%; background: var(--luna-saque); }
+.cada-saque-baixo { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 700; }
+.cada-saque-restituido { color: var(--luna-saque); }
+.cada-saque-pendente { color: var(--luna-texto-2); }
+.opcao-filtro-nome { font-size: 16px; font-weight: 800; }
