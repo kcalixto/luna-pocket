@@ -1,6 +1,6 @@
 # 12 · Home completa (e o Nome no saque)
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Fechar a Home: o % da renda no card, o rodapé de Contas a pagar, a pílula de saldo e a home da outra pessoa (com os saques dela só leitura). Antes disso, um ajuste da 11: o saque ganha **Nome** obrigatório, com a descrição opcional, como a despesa e a receita.
@@ -138,7 +138,18 @@ O `withdrawal` (em `/api/bills`, `/api/month` e nas ações) ganha `name`; `desc
   - abre a home da outra pessoa, separa uma despesa dela e vê o saque dela só leitura;
   - confere que os saques que já tinha continuam com o nome certo e que um saque novo pede Nome.
 
-## Revisão (code-reviewer)
+## Resultado (2026-12-18)
+- Prévia local com a API simulada (390 px):
+  - a home de UserA igual à `Main.png`: R$ 3.365,90 · R$ 6.500,00 · R$ 3.134,10 · 51,8%, a pílula R$ 837,40 e o rodapé R$ 250,00 · R$ 715,90 · R$ 2.400,00;
+  - a home de UserB igual à `HomeOutro.png`: a faixa com o nome, R$ 1.764,00 · R$ 6.000,00 · R$ 4.236,00 · 29,4% (barra rosa), o "Presente da mãe" com "Só leitura" e o rodapé R$ 900,00 · R$ 184,00 · R$ 680,00.
+- CI `ee4e38e`: test e deploy (backend e site) passaram; só a espera da invalidação do CloudFront estourou o tempo (a invalidação seguiu sozinha).
+- Em dev:
+  - `GET /api/bills?month=2026-12&user=userB`, `POST` e `PUT /api/withdrawals` sem cookie → `401`; health e `/` → `200`;
+  - o bundle novo tem "Você está vendo a home de", "Voltar para a minha home", "Pago até agora" e "Dê um nome para o saque";
+  - os 4 saques antigos continuam só com `description` na tabela (nada foi regravado); o nome vem da leitura compatível;
+  - `BALANCE` 300000 = soma das 46 transações (a mudança desde a 11 é uso do app em dev, não o deploy).
+
+
 Nenhuma regra violada: o saque usa as regras de nome e descrição da despesa, a compatibilidade do codec está testada com o item cru, o `?user=` só lê (agir no saque da outra pessoa continua `403`), o front só soma o que vem pronto (ADR 0004) e os números do aceite batem. Corrigido:
 - **(média)** com a lista vazia, o rodapé encostava nas bordas da tela (ficava fora da seção que dá a margem);
 - **(média)** testes de ligação: a pílula relê o saldo depois de restituir pela lista (teste pela `Casca`, que quebra se a pílula deixar de receber as mudanças), o rodapé dentro da Home e o rodapé de UserB;
