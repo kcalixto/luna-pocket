@@ -945,6 +945,7 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
   animation: aparece 0.2s ease-out;
 }
 .folha-centro .folha-titulo { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .folha-centro { animation: none; } }
 .folha-centro .folha-subtitulo { font-size: 15px; line-height: 1.45; }
 .dialogo-alcance { display: flex; flex-direction: column; gap: 12px; }
 .opcoes-alcance { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }

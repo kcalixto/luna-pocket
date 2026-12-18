@@ -2,7 +2,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import { manifest, regraDaApi } from './src/pwa-config'
+import { manifest, regraDaApi } from './src/pwa-config.ts'
 
 // CSP via <meta> só no build: o dev server precisa de HMR e inline que a
 // política bloquearia. Tudo é da mesma origem: a API vem pelo CloudFront em
@@ -68,6 +68,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
+    // o app.css passa pelo Vite nos testes: o movimento.test.ts o lê com ?raw
+    css: { include: [/app\.css/] },
     server: {
       deps: {
         // ESM com imports sem extensão: o Node puro não resolve, então o
