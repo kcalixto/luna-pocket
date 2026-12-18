@@ -88,6 +88,26 @@ func TestBillsOnSeed(t *testing.T) {
 	assert.Equal(t, []string{"luz", "gas", "sofa", "streaming", "internet", "farmacia"}, keys)
 }
 
+// A home da outra pessoa (feature 12): a lista de UserB, lida por quem quer
+// que esteja logado; um id que não é de um dos dois é recusado.
+func TestBillsOfTheOtherPerson(t *testing.T) {
+	svc, _ := setup(t)
+	bills, err := svc.Bills(context.Background(), "userB", dec)
+	require.NoError(t, err)
+	var keys []string
+	for _, b := range bills {
+		if b.Expense != nil {
+			keys = append(keys, key(*b.Expense))
+		} else {
+			keys = append(keys, b.Withdrawal.ID)
+		}
+	}
+	assert.Equal(t, []string{"agua", "pet", "mercado", "presente"}, keys)
+
+	_, err = svc.Bills(context.Background(), "fulano", dec)
+	assert.ErrorIs(t, err, ledger.ErrInvalidUser)
+}
+
 func TestReserveGhostMaterializesInSameCommit(t *testing.T) {
 	svc, f := setup(t)
 	v, err := svc.Reserve(context.Background(), "streaming@2026-12-18", "userA", 5590)

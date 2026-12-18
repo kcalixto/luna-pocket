@@ -141,6 +141,9 @@ func (s *stubService) CreateExpense(_ context.Context, in domain.NewExpense) (in
 
 func (s *stubService) Bills(_ context.Context, userID string, m domain.Month) ([]domain.Bill, error) {
 	s.billsUser = userID
+	if userID != "userA" && userID != "userB" {
+		return nil, ledger.ErrInvalidUser
+	}
 	l := domain.NewLedger(s.data.Transactions)
 	var views []domain.ExpenseView
 	for _, e := range domain.OccurrencesBetween(s.data.ExpenseRecurring, s.data.Expenses, domain.MustMonth("2026-01"), m) {
@@ -263,14 +266,14 @@ func TestBillsOnSeed(t *testing.T) {
 			names = append(names, b.Expense["name"].(string))
 		case "withdrawal":
 			assert.Nil(t, b.Expense)
-			names = append(names, "saque:"+b.Withdrawal["description"].(string))
+			names = append(names, "saque:"+b.Withdrawal["name"].(string))
 		default:
 			t.Fatalf("kind inesperado: %v", b.Kind)
 		}
 	}
 	require.Len(t, names, 6)
 	assert.Equal(t, []string{"Luz", "Gás", "Sofá", "Streaming", "Internet"}, names[:5])
-	assert.True(t, strings.HasPrefix(names[5], "saque:"), names[5])
+	assert.Equal(t, "saque:Farmácia", names[5])
 
 	for i, name := range []string{"Luz", "Gás", "Sofá"} {
 		assert.Equal(t, true, got[i]["expense"]["overdue"], name)
@@ -289,9 +292,20 @@ func TestBillsOnSeed(t *testing.T) {
 
 	wd, _ := json.Marshal(got[5]["withdrawal"])
 	assert.NotContains(t, string(wd), "pending")
-	for _, k := range []string{"id", "date", "description", "category_id", "amount", "responsible_user_id", "repaid", "remaining"} {
+	for _, k := range []string{"id", "date", "name", "description", "category_id", "amount", "responsible_user_id", "repaid", "remaining"} {
 		assert.Contains(t, got[5]["withdrawal"], k)
 	}
+}
+
+func TestBillsOfAnotherUser(t *testing.T) {
+	r, svc := setup(t)
+	w := do(r, http.MethodGet, "/api/bills?month=2026-12&user=userB", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "userB", svc.billsUser, "a home de UserB, vista por UserA")
+
+	w = do(r, http.MethodGet, "/api/bills?month=2026-12&user=fulano", "")
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.JSONEq(t, `{"error":"invalid_user"}`, w.Body.String())
 }
 
 func TestBillsInvalidMonth(t *testing.T) {

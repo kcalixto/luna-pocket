@@ -198,15 +198,22 @@ func repaymentsJSON(rs []domain.Repayment) []repaymentJSON {
 	return out
 }
 
-// Bills atende GET /api/bills?month=AAAA-MM: as contas a pagar de quem está
-// logado, na ordem da lista (atrasadas primeiro), com tudo já derivado.
+// Bills atende GET /api/bills?month=AAAA-MM[&user=<id>]: as contas a pagar de
+// quem está logado (ou da pessoa pedida), na ordem da lista (atrasadas
+// primeiro), com tudo já derivado.
 func (h *Handler) Bills(c *gin.Context) {
 	m, err := domain.ParseMonth(c.Query("month"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_month"})
 		return
 	}
-	bills, err := h.svc.Bills(c.Request.Context(), h.userID(c), m)
+	// ?user=: a home da outra pessoa (feature 12). Ler é permitido aos dois
+	// (conta conjunta); agir no saque dela a API recusa.
+	user := c.Query("user")
+	if user == "" {
+		user = h.userID(c)
+	}
+	bills, err := h.svc.Bills(c.Request.Context(), user, m)
 	if err != nil {
 		fail(c, err)
 		return
