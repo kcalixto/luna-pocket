@@ -2,7 +2,7 @@
 
 Go numa única Lambda (`provided.al2023`, arm64), router Gin via `aws-lambda-go-api-proxy/gin` (`ginadapter.NewV2`), DynamoDB, `sa-east-1`, deploy com Serverless Framework v3 ([ADR 0002](../docs/decisions/0002-go-lambda-serverless-v3.md)). As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: features 00 a 10. Rotas em `internal/httpapi` (login, sessão e perfil em `internal/auth`, `docs/auth.md`; categorias em `internal/category`; despesa, contas a pagar, separar/pagar/desfazer, saldo, editar e excluir, receita e a lista do mês em `internal/expense`, sobre o `ledger`, que trata despesa e receita por tipo), regras puras em `internal/domain` (`docs/dominio.md`), DynamoDB em `internal/store` e serviço em `internal/ledger` (`docs/dados.md`), entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
+> Estado: features 00 a 11. Rotas em `internal/httpapi` (login, sessão e perfil em `internal/auth`, `docs/auth.md`; categorias em `internal/category`; despesa, contas a pagar, separar/pagar/desfazer, saldo, editar e excluir, receita, saque e restituição e a lista do mês em `internal/expense`, sobre o `ledger`, que trata despesa e receita por tipo), regras puras em `internal/domain` (`docs/dominio.md`), DynamoDB em `internal/store` e serviço em `internal/ledger` (`docs/dados.md`), entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
 
 ## Layout
 
@@ -18,7 +18,7 @@ backend/
     ledger/              serviço: store + domínio (lista limpa do mês, ações)
     auth/                login por senha (SSM, em texto), sessão em cookie, perfil; colors.json = paleta do perfil (o front importa)
     category/            cadastro de categorias; options.json = cores e ícones aceitos (o front importa)
-    expense/             HTTP dos lançamentos: despesa (lançar, contas a pagar, separar/pagar/desfazer, saldo, editar/excluir), receita (income.go) e o mês (month.go); a regra fica no ledger e no domain
+    expense/             HTTP dos lançamentos: despesa (lançar, contas a pagar, separar/pagar/desfazer, saldo, editar/excluir), receita (income.go), saque (withdrawal.go) e o mês (month.go); a regra fica no ledger e no domain
     <modulo>/            handler.go (HTTP) + service.go (regra) + store.go (DynamoDB)
   scripts/               cargas de uso único: seed-users.sh e seed-categories.sh (dev e prd), seed-data.sh (só dev)
   Makefile               test, lint, build (bootstrap arm64), run
