@@ -117,6 +117,12 @@ func (stubExpenses) Undo(c *gin.Context)    { c.JSON(http.StatusOK, gin.H{"route
 func (stubExpenses) Balance(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"route": "balance"}) }
 func (stubExpenses) Edit(c *gin.Context)    { c.JSON(http.StatusOK, gin.H{"route": "edit"}) }
 func (stubExpenses) Delete(c *gin.Context)  { c.JSON(http.StatusOK, gin.H{"route": "delete"}) }
+func (stubExpenses) Month(c *gin.Context)   { c.JSON(http.StatusOK, gin.H{"route": "month"}) }
+func (stubExpenses) CreateIncome(c *gin.Context) {
+	c.JSON(http.StatusCreated, gin.H{"route": "create-income"})
+}
+func (stubExpenses) EditIncome(c *gin.Context)   { c.JSON(http.StatusOK, gin.H{"route": "edit-income"}) }
+func (stubExpenses) DeleteIncome(c *gin.Context) { c.Status(http.StatusNoContent) }
 
 func TestRouterWithAuth(t *testing.T) {
 	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, Categories: stubCategories{}, Expenses: stubExpenses{}})
@@ -155,6 +161,14 @@ func TestRouterWithAuth(t *testing.T) {
 		{"editar com sessão", http.MethodPut, "/api/expenses", true, http.StatusOK},
 		{"excluir exige sessão", http.MethodPost, "/api/expenses/delete", false, http.StatusUnauthorized},
 		{"excluir com sessão", http.MethodPost, "/api/expenses/delete", true, http.StatusOK},
+		{"mês exige sessão", http.MethodGet, "/api/month?month=2026-12", false, http.StatusUnauthorized},
+		{"mês com sessão", http.MethodGet, "/api/month?month=2026-12", true, http.StatusOK},
+		{"lançar receita exige sessão", http.MethodPost, "/api/incomes", false, http.StatusUnauthorized},
+		{"lançar receita com sessão", http.MethodPost, "/api/incomes", true, http.StatusCreated},
+		{"editar receita exige sessão", http.MethodPut, "/api/incomes", false, http.StatusUnauthorized},
+		{"editar receita com sessão", http.MethodPut, "/api/incomes", true, http.StatusOK},
+		{"excluir receita exige sessão", http.MethodPost, "/api/incomes/delete", false, http.StatusUnauthorized},
+		{"excluir receita com sessão", http.MethodPost, "/api/incomes/delete", true, http.StatusNoContent},
 		{"rota desconhecida sem sessão é 401", http.MethodGet, "/api/nao-existe", false, http.StatusUnauthorized},
 		{"rota desconhecida com sessão é 404", http.MethodGet, "/api/nao-existe", true, http.StatusNotFound},
 	}

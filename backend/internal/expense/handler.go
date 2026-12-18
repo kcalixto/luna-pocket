@@ -1,7 +1,7 @@
-// Package expense expõe a despesa por HTTP: lançar e a lista "Contas a pagar"
-// (feature 07); separar, pagar, desfazer e o saldo (feature 08); editar e
-// excluir com alcance (feature 09). A regra fica
-// no ledger e no domínio; aqui só a borda.
+// Package expense expõe os lançamentos por HTTP. Despesa: lançar e a lista
+// "Contas a pagar" (feature 07); separar, pagar, desfazer e o saldo (08);
+// editar e excluir com alcance (09). Receita (10, income.go) e a lista limpa
+// do mês (10, month.go). A regra fica no ledger e no domínio; aqui só a borda.
 package expense
 
 import (
@@ -29,6 +29,10 @@ type Service interface {
 	Balance(ctx context.Context) (int64, error)
 	EditExpense(ctx context.Context, expenseID string, scope domain.Scope, in domain.ExpenseEdit) (domain.ExpenseView, error)
 	DeleteExpense(ctx context.Context, expenseID string, scope domain.Scope) error
+	Month(ctx context.Context, m domain.Month) (ledger.MonthView, error)
+	CreateIncome(ctx context.Context, in domain.NewExpense) (int, error)
+	EditIncome(ctx context.Context, incomeID string, scope domain.Scope, in domain.ExpenseEdit) (domain.Entry, error)
+	DeleteIncome(ctx context.Context, incomeID string, scope domain.Scope) error
 }
 
 // Handler expõe as rotas de despesa (atrás da sessão).
@@ -55,20 +59,20 @@ type createJSON struct {
 
 // Create atende POST /api/expenses: 201 {count}.
 func (h *Handler) Create(c *gin.Context) {
+	h.create(c, h.svc.CreateExpense)
+}
+
+// create lê o formulário de lançamento (despesa ou receita) e responde 201 {count}.
+func (h *Handler) create(c *gin.Context, do func(context.Context, domain.NewExpense) (int, error)) {
 	var in createJSON
 	if !bind(c, &in) {
 		return
 	}
-	var date domain.Date
-	if in.Date != "" {
-		d, err := domain.ParseDate(in.Date)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_date"})
-			return
-		}
-		date = d
+	date, ok := parseDate(c, in.Date)
+	if !ok {
+		return
 	}
-	n, err := h.svc.CreateExpense(c.Request.Context(), domain.NewExpense{
+	n, err := do(c.Request.Context(), domain.NewExpense{
 		Frequency: domain.Frequency(in.Frequency), Amount: in.Amount, Date: date,
 		Name: in.Name, Description: in.Description, CategoryID: in.CategoryID,
 		ResponsibleUserID: in.ResponsibleUserID, Installments: in.Installments,
@@ -78,6 +82,20 @@ func (h *Handler) Create(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"count": n})
+}
+
+// parseDate lê a data do corpo (vazia fica zero, para o domínio recusar com
+// invalid_date); com formato errado já responde 400.
+func parseDate(c *gin.Context, s string) (domain.Date, bool) {
+	if s == "" {
+		return domain.Date{}, true
+	}
+	d, err := domain.ParseDate(s)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_date"})
+		return domain.Date{}, false
+	}
+	return d, true
 }
 
 type installmentJSON struct {
@@ -250,34 +268,43 @@ type deleteJSON struct {
 // Edit atende PUT /api/expenses: edita com o alcance e devolve {expense}, a
 // despesa editada (com o ID novo, se era fantasma). Qualquer um dos dois edita.
 func (h *Handler) Edit(c *gin.Context) {
-	var in editJSON
-	if !bind(c, &in) {
+	id, scope, in, ok := parseEdit(c)
+	if !ok {
 		return
 	}
-	var date domain.Date
-	if in.Date != "" {
-		d, err := domain.ParseDate(in.Date)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_date"})
-			return
-		}
-		date = d
+	v, err := h.svc.EditExpense(c.Request.Context(), id, scope, in)
+	respond(c, v, err)
+}
+
+// parseEdit lê o corpo da edição (despesa ou receita).
+func parseEdit(c *gin.Context) (string, domain.Scope, domain.ExpenseEdit, bool) {
+	var in editJSON
+	if !bind(c, &in) {
+		return "", "", domain.ExpenseEdit{}, false
 	}
-	v, err := h.svc.EditExpense(c.Request.Context(), in.ID, domain.Scope(in.Scope), domain.ExpenseEdit{
+	date, ok := parseDate(c, in.Date)
+	if !ok {
+		return "", "", domain.ExpenseEdit{}, false
+	}
+	return in.ID, domain.Scope(in.Scope), domain.ExpenseEdit{
 		Amount: in.Amount, Date: date, Name: in.Name, Description: in.Description,
 		CategoryID: in.CategoryID, ResponsibleUserID: in.ResponsibleUserID,
-	})
-	respond(c, v, err)
+	}, true
 }
 
 // Delete atende POST /api/expenses/delete: exclui com o alcance (204).
 // Qualquer um dos dois exclui; o que foi separado e pago volta por estorno.
 func (h *Handler) Delete(c *gin.Context) {
+	remove(c, h.svc.DeleteExpense)
+}
+
+// remove lê {id, scope}, exclui e responde 204.
+func remove(c *gin.Context, do func(context.Context, string, domain.Scope) error) {
 	var in deleteJSON
 	if !bind(c, &in) {
 		return
 	}
-	if err := h.svc.DeleteExpense(c.Request.Context(), in.ID, domain.Scope(in.Scope)); err != nil {
+	if err := do(c.Request.Context(), in.ID, domain.Scope(in.Scope)); err != nil {
 		fail(c, err)
 		return
 	}
@@ -361,6 +388,6 @@ func fail(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not_found"})
 		return
 	}
-	slog.ErrorContext(c.Request.Context(), "despesa falhou", "err", err)
+	slog.ErrorContext(c.Request.Context(), "lançamento falhou", "err", err)
 	c.JSON(http.StatusInternalServerError, gin.H{"error": "internal"})
 }

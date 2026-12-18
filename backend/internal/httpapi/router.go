@@ -27,7 +27,7 @@ type Categories interface {
 	Delete(c *gin.Context)
 }
 
-// Expenses são as rotas de despesa (expense.Handler cumpre).
+// Expenses são as rotas dos lançamentos: despesa, receita e o mês (expense.Handler cumpre).
 type Expenses interface {
 	Create(c *gin.Context)
 	Bills(c *gin.Context)
@@ -37,6 +37,10 @@ type Expenses interface {
 	Balance(c *gin.Context)
 	Edit(c *gin.Context)
 	Delete(c *gin.Context)
+	Month(c *gin.Context)
+	CreateIncome(c *gin.Context)
+	EditIncome(c *gin.Context)
+	DeleteIncome(c *gin.Context)
 }
 
 // Config carrega o que o router precisa saber do ambiente. É injetada pelo
@@ -103,6 +107,10 @@ func NewRouter(cfg Config) *gin.Engine {
 		private.PUT("/expenses", exp.Edit)
 		private.POST("/expenses/delete", exp.Delete)
 		private.GET("/balance", exp.Balance)
+		private.GET("/month", exp.Month)
+		private.POST("/incomes", exp.CreateIncome)
+		private.PUT("/incomes", exp.EditIncome)
+		private.POST("/incomes/delete", exp.DeleteIncome)
 	}
 
 	// sem sessão, nem a existência de uma rota é revelada: 401 antes do 404

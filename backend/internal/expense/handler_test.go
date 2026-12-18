@@ -34,6 +34,11 @@ type stubService struct {
 	balance   int64
 	edits     []editCall
 	deletes   []string // "<id>:<scope>"
+	// receita
+	createdIncomes []domain.NewExpense
+	incomeEdits    []editCall
+	incomeDeletes  []string
+	monthAsked     domain.Month
 }
 
 type editCall struct {
@@ -159,6 +164,10 @@ func setup(t *testing.T) (*gin.Engine, *stubService) {
 	r.POST("/api/expenses/undo", h.Undo)
 	r.GET("/api/balance", h.Balance)
 	r.PUT("/api/expenses", h.Edit)
+	r.GET("/api/month", h.Month)
+	r.POST("/api/incomes", h.CreateIncome)
+	r.PUT("/api/incomes", h.EditIncome)
+	r.POST("/api/incomes/delete", h.DeleteIncome)
 	r.POST("/api/expenses/delete", h.Delete)
 	return r, svc
 }
