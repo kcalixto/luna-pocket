@@ -6,10 +6,10 @@
 
 | | dev | prd |
 |---|---|---|
-| Stack | `luna-dev` | `luna-prd` (ainda não criado) |
-| Site e API | `https://d2b6kp2r1vdm9m.cloudfront.net` (API em `/api`) | — |
-| Segredos SSM | `/luna/dev/origin-secret`, `/luna/dev/password/{user_id}` | `/luna/prd/origin-secret` (criar **antes** do 1º deploy), `/luna/prd/password/{user_id}` |
-| Tabela | `luna-tb-main-dev`, sem backup (carga: `scripts/seed-users.sh dev` + `scripts/seed-data.sh dev`) | `luna-tb-main-prd`, PITR de 7 dias (carga: só `scripts/seed-users.sh prd`) |
+| Stack | `luna-dev` | `luna-prd` (criado em 2026-12-18, CloudFront `E79DC1MA8DZZ6`) |
+| Site e API | `https://d2b6kp2r1vdm9m.cloudfront.net` (API em `/api`) | `https://dygu45y93s7zj.cloudfront.net` (API em `/api`) |
+| Segredos SSM | `/luna/dev/origin-secret`, `/luna/dev/password/{user_id}` | `/luna/prd/origin-secret` (criado), `/luna/prd/password/{user_id}` (o dono define) |
+| Tabela | `luna-tb-main-dev`, sem backup (carga: `scripts/seed-users.sh dev` + `scripts/seed-data.sh dev`) | `luna-tb-main-prd`, PITR de 7 dias (carga feita: `seed-users.sh prd` com `userA`/`userB` e `seed-categories.sh prd`) |
 
 ## Mapa
 
