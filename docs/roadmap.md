@@ -16,7 +16,7 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 | 07 | Despesa: lançar e listar | Formulário (única, fixa, parcelada) com a calculadora e lista "Contas a pagar" da Home | FormDespesa, NovoLancamento, Main, Calculadora | feita |
 | 08 | Separar, pagar e desfazer | Folhas de separar e pagar com valor sugerido; desfazer um passo por vez | Separar, Detalhe, `05-fluxos.md` | feita |
 | 09 | Editar e excluir com alcance | Diálogos "só esta" / "esta e as próximas" / "não finalizadas" | Alcance | feita |
-| 10 | Receita | Formulário e folha de Receitas aberta por "A receber"; card do topo da Home (A pagar · A receber · Sobra); editar e excluir receita | Receitas, Main | spec |
+| 10 | Receita | Formulário e folha de Receitas aberta por "A receber"; card do topo da Home (A pagar · A receber · Sobra); editar e excluir receita | Receitas, Main | em andamento |
 | 11 | Saque e restituição | Formulário, restituição parcial, só leitura para a outra pessoa | Restituir | — |
 | 12 | Home completa | % da renda, rodapé, pílula de saldo, home da outra pessoa (o card com A pagar / A receber / Sobra veio na 10) | Main, HomeOutro, `07-aceite.md` (Homes) | — |
 | 13 | Gestão | Saldo em destaque e composição, totais do mês, separado por pessoa, despesas dos dois | Gestao, `07-aceite.md` (Gestão) | — |

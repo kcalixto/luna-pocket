@@ -1,6 +1,6 @@
 # 10 · Receita
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md)
 
 ## Objetivo
 Lançar, ver, editar e excluir as receitas de cada um. A Home ganha o card do topo (A pagar · A receber · Sobra do mês). Tocar em "A receber" abre a folha **A receber**: as receitas da pessoa no mês e a conta da sobra.
@@ -102,19 +102,19 @@ Nada novo: `INCOME` (registradas) e os modelos de receita já existem desde a 02
   - excluir fecha o diálogo e o formulário e recarrega a folha e o card.
 
 ## Critérios de aceite
-- [ ] `GET /api/month?month=2026-12`: 3 receitas (Salário de UserA, Salário de UserB, Freela), somando R$ 12.500,00; UserB R$ 6.000,00.
-- [ ] Card de UserA em dezembro: A pagar **R$ 3.365,90** · A receber **R$ 6.500,00** · Sobra **R$ 3.134,10** (verde).
-- [ ] Sobra negativa aparece em vermelho com "−" (front, fixture).
-- [ ] Folha de UserA: "Dezembro 2026 · UserA", R$ 6.500,00, a linha "Salário · Receita · Fixa · +R$ 6.500,00" e o quadro com A pagar −R$ 3.365,90 e Sobra R$ 3.134,10.
-- [ ] Lançar uma receita única de R$ 300,00 para UserA em 20/12: A receber R$ 6.800,00, Sobra R$ 3.434,10, e o saldo continua **R$ 837,40** (nenhuma transação).
-- [ ] Lançar uma receita parcelada de R$ 100,00 em 3: R$ 33,33 · R$ 33,33 · R$ 33,34.
-- [ ] Editar o Salário de UserA em janeiro, "esta e as próximas", para R$ 7.000,00: dezembro continua R$ 6.500,00; janeiro e fevereiro passam a R$ 7.000,00.
-- [ ] Editar só janeiro do Salário: fevereiro continua R$ 6.500,00.
-- [ ] Excluir o Freela: as receitas de UserB vão a R$ 5.200,00 e o saldo não muda.
-- [ ] Excluir o Salário de UserA a partir de janeiro, "esta e todas as próximas": dezembro fica, janeiro em diante some.
-- [ ] Rotas sem sessão → `401`; categoria excluída → `400 invalid_category`; modelo mudado no meio → `409`.
-- [ ] "+" → Receita abre "Nova receita"; salvar recarrega o card.
-- [ ] O voltar fecha só a folha de cima (formulário sobre a folha "A receber").
+- [x] `GET /api/month?month=2026-12`: 3 receitas (Salário de UserA, Salário de UserB, Freela), somando R$ 12.500,00; UserB R$ 6.000,00.
+- [x] Card de UserA em dezembro: A pagar **R$ 3.365,90** · A receber **R$ 6.500,00** · Sobra **R$ 3.134,10** (verde).
+- [x] Sobra negativa aparece em vermelho com "−" (front, fixture).
+- [x] Folha de UserA: "Dezembro 2026 · UserA", R$ 6.500,00, a linha "Salário · Receita · Fixa · +R$ 6.500,00" e o quadro com A pagar −R$ 3.365,90 e Sobra R$ 3.134,10.
+- [x] Lançar uma receita única de R$ 300,00 para UserA em 20/12: A receber R$ 6.800,00, Sobra R$ 3.434,10, e o saldo continua **R$ 837,40** (nenhuma transação).
+- [x] Lançar uma receita parcelada de R$ 100,00 em 3: R$ 33,33 · R$ 33,33 · R$ 33,34.
+- [x] Editar o Salário de UserA em janeiro, "esta e as próximas", para R$ 7.000,00: dezembro continua R$ 6.500,00; janeiro e fevereiro passam a R$ 7.000,00.
+- [x] Editar só janeiro do Salário: fevereiro continua R$ 6.500,00.
+- [x] Excluir o Freela: as receitas de UserB vão a R$ 5.200,00 e o saldo não muda.
+- [x] Excluir o Salário de UserA a partir de janeiro, "esta e todas as próximas": dezembro fica, janeiro em diante some.
+- [x] Rotas sem sessão → `401`; categoria excluída → `400 invalid_category`; modelo mudado no meio → `409`.
+- [x] "+" → Receita abre "Nova receita"; salvar recarrega o card.
+- [x] O voltar fecha só a folha de cima (formulário sobre a folha "A receber").
 
 ## Plano de testes (TDD)
 1. Go `internal/ledger`:
@@ -145,9 +145,30 @@ Nada novo: `INCOME` (registradas) e os modelos de receita já existem desde a 02
   - exclui a receita lançada;
   - confere que o saldo não mudou.
 
+## Resultado (2026-12-17)
+- Prévia local com a API simulada (390 px):
+  - card de UserA: A pagar R$ 3.365,90 · A receber R$ 6.500,00 · Sobra R$ 3.134,10 (`Main.png`);
+  - folha "A receber" igual à `Receitas.png`;
+  - "Editar receita" com o x à esquerda, a lixeira à direita e o valor em verde;
+  - excluir o Salário "só esta" fecha o diálogo e o formulário e recarrega a folha e o card (sobra negativa em vermelho com "−");
+  - "Nova receita" pela folha; o voltar fecha só a folha de cima; ao fechar tudo, nenhuma entrada sobra no histórico.
+- Dev: preenchido depois do push (abaixo).
+
+### Revisão (code-reviewer)
+Sem violação de regra: receita nunca grava transação, as ações de despesa ficam em `KindExpense`, as rotas estão atrás da sessão, o front só soma. Corrigido:
+- **(alta)** a lixeira e o x do "Editar receita" não respondiam ao toque: a regra de centralizar o título da folha alta pegava também a `div` das ações (`pointer-events: none`). Achado também na prévia; o seletor exclui `.folha-acoes`;
+- **(média)** teste de que separar, pagar, desfazer, editar e excluir despesa nunca acham uma receita (registrada ou fantasma), sem gravar nada;
+- **(média)** teste de que o "+" → Receita recarrega o card;
+- **(baixa)** a recarga que falha com a folha aberta agora avisa na folha ("Não deu para carregar as receitas.", com "Tentar de novo"), em vez de mostrar números velhos em silêncio;
+- **(baixa)** o "Editar receita" recebe o `today` de verdade;
+- **(baixa)** testes de editar receita: a categoria travada, a parcelada "esta e as próximas" e a registrada seguinte repontada para o modelo novo.
+
+Aceito e registrado: o foco cai no `body` depois de excluir pelo "Editar receita", como no Detalhe (`docs/ui.md`, Armadilhas).
+
 ## Perguntas em aberto
 Textos não desenhados, que sigo como recomendação salvo pedido do dono:
 - "Nova receita", "Editar receita", "Salvar receita";
 - "Receita · Única", "Receita · Fixa" (da captura) e "Receita · Parcela 3/10";
 - "Nenhuma receita em dezembro.", "Não deu para carregar o resumo." e "Não deu para carregar as receitas.";
-- os subtítulos do excluir: "Receita fixa · R$ 6.500,00 todo dia 5." e "Receita única · R$ x.".
+- os subtítulos do excluir: "Receita fixa · R$ 6.500,00 todo dia 5." e "Receita única · R$ x.";
+- inventados na implementação: "Responsável · quem recebe", "Dê um nome para a receita.", "Valor da receita" (subtítulo da calculadora), "Essa receita mudou…" / "Essa receita não existe mais." (os erros da despesa com "receita").
