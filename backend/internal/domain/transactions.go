@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 // TxKind é o tipo de movimento de dinheiro.
 type TxKind string
 
@@ -24,6 +26,10 @@ type Transaction struct {
 	ExpenseID    string
 	WithdrawalID string
 	ReversesID   string // só no estorno
+	// CreatedAt é o instante da escrita (feature 18), o mesmo para todas as
+	// transações de uma escrita; carimbado pelo ledger, que tem o relógio.
+	// Zero nas transações anteriores à feature e nas do seed.
+	CreatedAt time.Time
 }
 
 // Ledger indexa as transações para responder o que está ativo.

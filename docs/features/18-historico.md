@@ -1,6 +1,6 @@
 # 18 · Histórico de transações
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 6 a 10, 21 e 22)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 6 a 10, 21 e 22)
 
 ## Objetivo
 Ver todo movimento de dinheiro da conta conjunta numa lista só: separações, pagamentos, saques, restituições e estornos, do mais recente para o mais antigo. Tocar num movimento abre o lançamento para conferir ou editar.
