@@ -167,3 +167,58 @@ func TestHistoryPaymentUsesReservationBeforeIt(t *testing.T) {
 	assert.Equal(t, "userB", items[0].PersonID)
 	assert.Equal(t, "userA", items[len(items)-1].PersonID)
 }
+
+func TestHistoryPaymentSkipsReservationReversedBeforeIt(t *testing.T) {
+	// transações antigas (sem hora), tudo no mesmo dia: A separou, desfez, B
+	// separou e pagou. O id da separação de A vem antes, mas ela foi estornada
+	// antes do pagamento: o pagamento é de B.
+	d := domain.MustDate("2026-12-10")
+	txs := []domain.Transaction{
+		{ID: "a-r1", Kind: domain.KindReservation, Delta: 100, Date: d, UserID: "userA", ExpenseID: "gas"},
+		{ID: "x1", Kind: domain.KindReversal, Delta: -100, Date: d, ExpenseID: "gas", ReversesID: "a-r1"},
+		{ID: "b-r2", Kind: domain.KindReservation, Delta: 100, Date: d, UserID: "userB", ExpenseID: "gas"},
+		{ID: "p", Kind: domain.KindPayment, Delta: -100, Date: d, ExpenseID: "gas"},
+	}
+	items := domain.History(txs, seedResponsible(t))
+	require.Equal(t, "p", items[1].ID)
+	assert.Equal(t, "userB", items[1].PersonID)
+}
+
+func TestHistoryReversalsOfOneWriteFollowTheOriginals(t *testing.T) {
+	// excluir uma despesa paga grava os dois estornos juntos (mesma hora, ids
+	// aleatórios): o do pagamento fica acima do da separação, como as originais.
+	// No saque, os das restituições ficam acima do do saque.
+	d := domain.MustDate("2026-12-16")
+	at := time.Date(2026, 12, 16, 15, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		txs  []domain.Transaction
+		want []string
+	}{
+		{
+			name: "despesa paga excluída",
+			txs: []domain.Transaction{
+				{ID: "r", Kind: domain.KindReservation, Date: d.AddDays(-2), ExpenseID: "e"},
+				{ID: "p", Kind: domain.KindPayment, Date: d.AddDays(-1), ExpenseID: "e"},
+				{ID: "a", Kind: domain.KindReversal, Date: d, CreatedAt: at, ExpenseID: "e", ReversesID: "r"},
+				{ID: "z", Kind: domain.KindReversal, Date: d, CreatedAt: at, ExpenseID: "e", ReversesID: "p"},
+			},
+			want: []string{"z", "a", "p", "r"},
+		},
+		{
+			name: "saque com restituição excluído",
+			txs: []domain.Transaction{
+				{ID: "w", Kind: domain.KindWithdrawal, Date: d.AddDays(-2), WithdrawalID: "s"},
+				{ID: "t", Kind: domain.KindRepayment, Date: d.AddDays(-1), WithdrawalID: "s"},
+				{ID: "a", Kind: domain.KindReversal, Date: d, CreatedAt: at, WithdrawalID: "s", ReversesID: "w"},
+				{ID: "z", Kind: domain.KindReversal, Date: d, CreatedAt: at, WithdrawalID: "s", ReversesID: "t"},
+			},
+			want: []string{"z", "a", "t", "w"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, ids(domain.History(tt.txs, func(string) string { return "" })))
+		})
+	}
+}

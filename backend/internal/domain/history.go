@@ -17,36 +17,52 @@ type HistoryItem struct {
 }
 
 // rank é a ordem natural dentro do mesmo instante (ou do mesmo dia nas
-// transações sem hora): a que vem depois numa sequência real fica acima.
-var rank = map[TxKind]int{KindWithdrawal: 0, KindReservation: 1, KindPayment: 2, KindRepayment: 3, KindReversal: 4}
+// transações sem hora): a que vem depois numa sequência real fica acima. O
+// estorno fica acima de tudo e, entre estornos da mesma escrita (excluir uma
+// despesa paga, ou um saque com restituições), segue a ordem das originais.
+var rank = map[TxKind]int{KindWithdrawal: 0, KindReservation: 1, KindPayment: 2, KindRepayment: 3}
 
-// Newer diz se a vem antes de b no histórico (mais recente primeiro): data,
+const rankReversal = 5
+
+// newer diz se a vem antes de b no histórico (mais recente primeiro): data,
 // depois a hora da escrita (a sem hora é anterior à feature, então é mais
 // antiga), depois a ordem natural e, no empate, o id (a ordem não muda entre
-// leituras).
-func Newer(a, b Transaction) bool {
+// leituras). kindOf dá o tipo da original de um estorno.
+func newer(a, b Transaction, kindOf func(id string) TxKind) bool {
 	if c := a.Date.Compare(b.Date); c != 0 {
 		return c > 0
 	}
 	if !a.CreatedAt.Equal(b.CreatedAt) {
 		return a.CreatedAt.After(b.CreatedAt)
 	}
-	if ra, rb := rank[a.Kind], rank[b.Kind]; ra != rb {
+	if ra, rb := naturalRank(a, kindOf), naturalRank(b, kindOf); ra != rb {
 		return ra > rb
 	}
 	return a.ID < b.ID
+}
+
+func naturalRank(tx Transaction, kindOf func(id string) TxKind) int {
+	if tx.Kind == KindReversal {
+		return rankReversal + rank[kindOf(tx.ReversesID)]
+	}
+	return rank[tx.Kind]
 }
 
 // History ordena todas as transações para o histórico e resolve a pessoa e
 // os estornos. responsible dá o responsável da despesa, para o pagamento sem
 // separação antes dele.
 func History(txs []Transaction, responsible func(expenseID string) string) []HistoryItem {
+	kinds := make(map[string]TxKind, len(txs))
+	for _, tx := range txs {
+		kinds[tx.ID] = tx.Kind
+	}
+	kindOf := func(id string) TxKind { return kinds[id] }
 	sorted := slices.Clone(txs)
 	slices.SortFunc(sorted, func(a, b Transaction) int {
 		switch {
-		case Newer(a, b):
+		case newer(a, b, kindOf):
 			return -1
-		case Newer(b, a):
+		case newer(b, a, kindOf):
 			return 1
 		}
 		return 0
@@ -70,14 +86,7 @@ func History(txs []Transaction, responsible func(expenseID string) string) []His
 		p := tx.UserID
 		switch tx.Kind {
 		case KindPayment:
-			// a separação mais recente da despesa antes do pagamento
-			p = responsible(tx.ExpenseID)
-			for _, older := range sorted[i+1:] {
-				if older.Kind == KindReservation && older.ExpenseID == tx.ExpenseID {
-					p = older.UserID
-					break
-				}
-			}
+			p = payer(sorted[i+1:], tx.ExpenseID, reversed, responsible)
 		case KindReversal:
 			if j, ok := byID[tx.ReversesID]; ok {
 				p = person(j)
@@ -96,4 +105,27 @@ func History(txs []Transaction, responsible func(expenseID string) string) []His
 		out[i] = it
 	}
 	return out
+}
+
+// payer é a pessoa do pagamento: a separação mais recente da despesa entre as
+// transações mais antigas que ele, preferindo a que não foi estornada (nas
+// antigas, sem hora, uma separação desfeita no mesmo dia empata com a que a
+// substituiu). Sem separação antes dele, o responsável.
+func payer(older []Transaction, expenseID string, reversed map[string]bool, responsible func(string) string) string {
+	first := ""
+	for _, tx := range older {
+		if tx.Kind != KindReservation || tx.ExpenseID != expenseID {
+			continue
+		}
+		if !reversed[tx.ID] {
+			return tx.UserID
+		}
+		if first == "" {
+			first = tx.UserID
+		}
+	}
+	if first != "" {
+		return first
+	}
+	return responsible(expenseID)
 }

@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, mockApi } from '../../test-api'
 import { CATEGORIAS, ITENS, pagina, userA, userB } from './fixtures-teste'
 import Historico from './Historico'
@@ -20,6 +20,8 @@ function montar(rotas: Record<string, unknown> = {}, onMudou = vi.fn<() => void>
   )
   return { fetchMock, onMudou, user: userEvent.setup() }
 }
+
+afterEach(() => vi.unstubAllGlobals())
 
 const chamadas = (f: ReturnType<typeof mockApi>, url: string) => f.mock.calls.filter(([u]) => String(u) === url).length
 
@@ -102,6 +104,53 @@ describe('Histórico (feature 18)', () => {
     expect(screen.getByRole('button', { name: /^Gás: Separação/ })).toBeInTheDocument()
     await user.click(tentar)
     expect(await screen.findByRole('region', { name: 'Novembro de 2026' })).toBeInTheDocument()
+  })
+
+  it('a página seguinte vem sozinha quando o fim da lista aparece na tela', async () => {
+    let avisar: IntersectionObserverCallback = () => {}
+    const observados: Element[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: IntersectionObserverCallback) {
+          avisar = cb
+        }
+        observe(el: Element) {
+          observados.push(el)
+        }
+        disconnect() {}
+      },
+    )
+    const { fetchMock } = montar({
+      'GET /api/history': () => json(200, pagina(ITENS.slice(0, 9), 'tx-condominio-reservation')),
+      'GET /api/history?cursor=tx-condominio-reservation': () => json(200, pagina(ITENS.slice(9))),
+    })
+    const fim = await screen.findByRole('button', { name: 'Carregar mais' })
+    await waitFor(() => expect(observados).toContain(fim))
+    // fora da tela: nada
+    act(() => avisar([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver))
+    expect(chamadas(fetchMock, '/api/history?cursor=tx-condominio-reservation')).toBe(0)
+    act(() => avisar([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver))
+    expect(await screen.findByRole('region', { name: 'Novembro de 2026' })).toBeInTheDocument()
+    expect(chamadas(fetchMock, '/api/history?cursor=tx-condominio-reservation')).toBe(1)
+  })
+
+  it('a página seguinte que falha depois de a lista recarregar não marca erro na lista nova', async () => {
+    let falhar: (r: Response) => void = () => {}
+    const { user } = montar({
+      'GET /api/history': () => json(200, pagina(ITENS.slice(0, 9), 'tx-condominio-reservation')),
+      'GET /api/history?cursor=tx-condominio-reservation': () => new Promise<Response>((r) => (falhar = r)),
+      'GET /api/history?kind=reservation': () => json(200, pagina(ITENS.filter((i) => i.kind === 'reservation').slice(0, 3), 'tx-mercado-reservation')),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Carregar mais' }))
+    // troca o filtro enquanto a página seguinte ainda não voltou
+    await user.click(screen.getByRole('button', { name: 'Tipo Todos' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Tipo' })).getByRole('button', { name: 'Separação' }))
+    expect(await screen.findByRole('button', { name: 'Tipo Separação' })).toBeInTheDocument()
+    await screen.findByRole('button', { name: 'Carregar mais' })
+    await act(async () => falhar(json(500, {})))
+    expect(screen.getByRole('button', { name: 'Carregar mais' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
   })
 
   it('carregando e erro com tentar de novo', async () => {

@@ -58,6 +58,10 @@ export default function Historico({ eu, users, today, versao, onMudou }: Props) 
   const [lido, setLido] = useState<{ pedido: string; base: string; valor: Lido } | null>(null)
   const estado = lido?.pedido === pedido ? lido.valor : lido?.base === base && lido.valor.tipo === 'pronto' ? lido.valor : null
   const [mais, setMais] = useState<'parado' | 'carregando' | 'erro'>('parado')
+  const lidoAtual = useRef(lido)
+  useEffect(() => {
+    lidoAtual.current = lido
+  })
 
   useEffect(() => {
     let ativo = true
@@ -79,7 +83,9 @@ export default function Historico({ eu, users, today, versao, onMudou }: Props) 
     setMais('carregando')
     const p = await lerHistorico({ ...filtro, cursor: anterior.proximo })
     if (!p) {
-      setMais('erro')
+      // a lista pode ter recarregado (ação, filtro) enquanto esta página vinha:
+      // o erro é da lista antiga, não da que está na tela
+      if (lidoAtual.current === atual) setMais('erro')
       return
     }
     setLido((l) =>
