@@ -1,6 +1,6 @@
 # 17 · Rodapé de totais na Gestão
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2)
 
 ## Objetivo
 Na Gestão, ver de relance quanto das despesas do mês dos dois já está separado, quanto ainda espera separação e quanto já foi pago, com o mesmo rodapé da Home.
@@ -35,12 +35,12 @@ Nenhuma mudança.
 ## Critérios de aceite
 Números do seed (dezembro de 2026), os dois juntos. A soma é a dos rodapés da Home de cada uma:
 UserA 250,00 · 715,90 · 2.400,00 (`07-aceite.md`) e UserB 900,00 · 184,00 · 680,00 (`telas/home/resumo.test.ts`).
-- [ ] `totaisGestao` de dezembro: separado **R$ 1.150,00**, esperando **R$ 899,90**, pagas **R$ 3.080,00**; separado + esperando + pagas = despesas (**R$ 5.129,90**).
-- [ ] A Gestão de dezembro mostra no fim da seção Despesas o rodapé com Separado **R$ 1.150,00** · Esperando separação **R$ 899,90** · Pago até agora **R$ 3.080,00**, dentro do cartão da lista, depois da linha "pagas este mês".
-- [ ] A lista do rodapé na Gestão tem o nome acessível "Despesas do mês por estado"; o "Totais do mês" continua sendo só o card de cima. Na Home, o nome continua "Totais do mês".
-- [ ] Mês sem despesa: "Nenhuma despesa em aberto." e nenhum rodapé.
-- [ ] Separar uma despesa pendente pela Gestão recarrega o mês e o rodapé passa o valor de Esperando para Separado.
-- [ ] A Home continua igual (testes da Home verdes sem mudança de comportamento).
+- [x] `totaisGestao` de dezembro: separado **R$ 1.150,00**, esperando **R$ 899,90**, pagas **R$ 3.080,00**; separado + esperando + pagas = despesas (**R$ 5.129,90**).
+- [x] A Gestão de dezembro mostra no fim da seção Despesas o rodapé com Separado **R$ 1.150,00** · Esperando separação **R$ 899,90** · Pago até agora **R$ 3.080,00**, dentro do cartão da lista, depois da linha "pagas este mês".
+- [x] A lista do rodapé na Gestão tem o nome acessível "Despesas do mês por estado"; o "Totais do mês" continua sendo só o card de cima. Na Home, o nome continua "Totais do mês".
+- [x] Mês sem despesa: "Nenhuma despesa em aberto." e nenhum rodapé.
+- [x] Separar uma despesa pendente pela Gestão recarrega o mês e o rodapé passa o valor de Esperando para Separado.
+- [x] A Home continua igual (testes da Home verdes sem mudança de comportamento).
 
 ## Plano de testes (TDD)
 1. Front `src/telas/gestao/totais.test.ts`: `separado` e `esperando` de dezembro do seed e a soma dos três igual a `despesas` (RED: os campos não existem).
@@ -55,6 +55,10 @@ UserA 250,00 · 715,90 · 2.400,00 (`07-aceite.md`) e UserB 900,00 · 184,00 · 
 - O bundle publicado tem "Despesas do mês por estado".
 - `GET /api/month` sem cookie dá `401` (nada mudou na API).
 - No celular, a Gestão em dev mostra o rodapé no fim da seção Despesas.
+
+## Revisão
+- `code-reviewer` (2026-12-20): sem achado de regra nem de correção; pediu só os docs (`docs/ui.md`, `frontend/CLAUDE.md`). Conferiu também o ajuste da folha (`583966a`): nenhuma folha dependia de filho encolher (a `.barra-salvar` sticky da folha alta segue grudada; a `.folha-centro` passa a rolar inteira se passar da altura).
+- Prévia local em 390 px com a API simulada: rodapé no fim do cartão (R$ 1.150,00 · R$ 899,90 · R$ 3.080,00). Em 375 × 600, a folha "Escolher categoria" rola até a última categoria e o formulário de fundo não se mexe.
 
 ## Perguntas em aberto
 Nenhuma. A posição (fim do cartão da seção Despesas, os dois juntos) é a resposta 1 do dono; o visual repete o da Home.
