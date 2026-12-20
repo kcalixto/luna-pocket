@@ -10,6 +10,7 @@ import MarcadorEstado from '../../componentes/MarcadorEstado'
 import { formatarReais } from '../../dinheiro'
 import FolhaConta, { type Aberta } from '../home/FolhaConta'
 import CardSaldo from './CardSaldo'
+import RodapeContas from '../home/RodapeContas'
 import Recolhivel from './Recolhivel'
 import TotaisMes from './TotaisMes'
 import { pagasDoMes, restituidosDoMes, totaisGestao } from './totais'
@@ -101,6 +102,7 @@ export default function Gestao({ mes, eu, users, today, versao, onMudou }: Props
     const despesas = contas.flatMap((c) => (c.kind === 'expense' ? [c.expense] : []))
     const saques = contas.flatMap((c) => (c.kind === 'withdrawal' ? [c.withdrawal] : []))
     const pagas = pagasDoMes(dados)
+    const totais = totaisGestao(dados)
     const restituidos = restituidosDoMes(dados)
 
     const linhaDespesa = (d: DespesaConta) => (
@@ -140,7 +142,7 @@ export default function Gestao({ mes, eu, users, today, versao, onMudou }: Props
     return (
       <div className="gestao">
         <CardSaldo saldo={dados.saldo} users={users} />
-        <TotaisMes totais={totaisGestao(dados)} users={users} />
+        <TotaisMes totais={totais} users={users} />
 
         <section className="secao-gestao" aria-labelledby="gestao-despesas">
           <header className="secao-cabecalho">
@@ -174,6 +176,9 @@ export default function Gestao({ mes, eu, users, today, versao, onMudou }: Props
                 >
                   {pagas.map(linhaDespesa)}
                 </Recolhivel>
+              )}
+              {totais.despesas > 0 && (
+                <RodapeContas resumo={{ separado: totais.separado, esperando: totais.esperando, pago: totais.pagas }} rotulo="Despesas do mês por estado" />
               )}
             </div>
           )}
