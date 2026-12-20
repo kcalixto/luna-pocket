@@ -1,6 +1,6 @@
 # 18 · Histórico de transações
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 6 a 10, 21 e 22)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 6 a 10, 21 e 22)
 
 ## Objetivo
 Ver todo movimento de dinheiro da conta conjunta numa lista só: separações, pagamentos, saques, restituições e estornos, do mais recente para o mais antigo. Tocar num movimento abre o lançamento para conferir ou editar.
@@ -113,29 +113,29 @@ Hoje as transações não guardam hora: o id é aleatório e só a data é grava
 Os números são do seed de dev (dezembro de 2026, hoje 16/12).
 
 **Backend**
-- [ ] A ordem do histórico:
+- [x] A ordem do histórico:
   - mais recente primeiro;
   - no mesmo dia, uma com `created_at` fica acima de uma sem;
   - entre duas sem `created_at` no mesmo dia, o estorno fica acima da original e o pagamento acima da separação;
   - a ordem é estável entre leituras.
-- [ ] A pessoa da transação:
+- [x] A pessoa da transação:
   - a separação do Gás é de UserA (quem separou, embora o responsável seja UserB);
   - o pagamento do Aluguel é da pessoa efetiva do Aluguel;
   - a restituição da Farmácia é de UserA;
   - o estorno herda a pessoa da original.
-- [ ] `reversed` e `deleted`:
+- [x] `reversed` e `deleted`:
   - desfazer um pagamento gera o estorno com `reverses_kind = payment`, e o pagamento passa a `reversed: true`;
   - excluir uma despesa separada marca `deleted: true` nas linhas dela, e ela não entra em `expenses`.
-- [ ] Toda transação gravada por separar, pagar, desfazer, excluir, sacar, restituir e editar saque leva `created_at`, com o mesmo valor para toda a escrita. O mock do DynamoDB afirma o atributo na `TransactWriteItemsInput`.
-- [ ] Paginação:
+- [x] Toda transação gravada por separar, pagar, desfazer, excluir, sacar, restituir e editar saque leva `created_at`, com o mesmo valor para toda a escrita. O mock do DynamoDB afirma o atributo na `TransactWriteItemsInput`.
+- [x] Paginação:
   - `limit=2` devolve 2 itens e o `next_cursor`;
   - a página seguinte continua do item certo;
   - a última devolve `next_cursor: ""`;
   - uma transação nova entre as duas leituras não faz a segunda repetir item.
-- [ ] Filtros:
+- [x] Filtros:
   - `kind=reversal` só traz estornos;
   - `user=userB` só traz transações da pessoa UserB.
-- [ ] Erros:
+- [x] Erros:
   - cursor desconhecido dá `400 invalid_cursor`;
   - `kind` inválido dá `400 invalid_kind`;
   - `user` desconhecido dá `400 invalid_user`;
@@ -143,18 +143,18 @@ Os números são do seed de dev (dezembro de 2026, hoje 16/12).
   - sem sessão dá `401`.
 
 **Front**
-- [ ] A Gestão tem o botão "Histórico" abaixo do card do saldo. Ele leva a `/gestao/historico`, onde a barra diz "Histórico", o voltar volta para a Gestão e a aba Gestão fica acesa.
-- [ ] A lista mostra os cabeçalhos de mês e de dia ("Hoje", "Ontem", "seg., 14 de dez."), as linhas com nome, tipo, pessoa e valor com sinal, o estorno na própria linha e a original com "· estornada" e o valor riscado.
-- [ ] "Carregar mais" traz a página seguinte e junta os grupos: um dia que continua na página nova não ganha um segundo cabeçalho. Sem `next_cursor`, o botão some.
-- [ ] Os filtros Tipo e Pessoa recarregam do começo com `kind` e `user`, e com filtro e nada encontrado aparece "Nenhuma transação com esses filtros.".
-- [ ] Tocar:
+- [x] A Gestão tem o botão "Histórico" abaixo do card do saldo. Ele leva a `/gestao/historico`, onde a barra diz "Histórico", o voltar volta para a Gestão e a aba Gestão fica acesa.
+- [x] A lista mostra os cabeçalhos de mês e de dia ("Hoje", "Ontem", "seg., 14 de dez."), as linhas com nome, tipo, pessoa e valor com sinal, o estorno na própria linha e a original com "· estornada" e o valor riscado.
+- [x] "Carregar mais" traz a página seguinte e junta os grupos: um dia que continua na página nova não ganha um segundo cabeçalho. Sem `next_cursor`, o botão some.
+- [x] Os filtros Tipo e Pessoa recarregam do começo com `kind` e `user`, e com filtro e nada encontrado aparece "Nenhuma transação com esses filtros.".
+- [x] Tocar:
   - numa separação abre o Detalhe da despesa;
   - no meu saque abre o Editar saque;
   - no saque da outra pessoa abre a folha só leitura, sem botão de ação e com a nota;
   - num estorno abre o lançamento da original;
   - numa linha de lançamento excluído não acontece nada (a linha não é botão).
-- [ ] Separar ou desfazer pelo Detalhe aberto no Histórico recarrega a lista do começo e avisa a `Casca`.
-- [ ] Carregando, erro com "Tentar de novo", e erro no "Carregar mais" sem perder o que já está na tela.
+- [x] Separar ou desfazer pelo Detalhe aberto no Histórico recarrega a lista do começo e avisa a `Casca`.
+- [x] Carregando, erro com "Tentar de novo", e erro no "Carregar mais" sem perder o que já está na tela.
 
 ## Plano de testes (TDD)
 1. Go `internal/domain`:

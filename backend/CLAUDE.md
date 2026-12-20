@@ -2,7 +2,7 @@
 
 Go numa única Lambda (`provided.al2023`, arm64), router Gin via `aws-lambda-go-api-proxy/gin` (`ginadapter.NewV2`), DynamoDB, `sa-east-1`, deploy com Serverless Framework v3 ([ADR 0002](../docs/decisions/0002-go-lambda-serverless-v3.md)). As **regras de negócio** estão no `CLAUDE.md` da raiz; este arquivo é só o que é específico deste pacote.
 
-> Estado: features 00 a 13. Rotas em `internal/httpapi` (login, sessão e perfil em `internal/auth`, `docs/auth.md`; categorias em `internal/category`; despesa, contas a pagar, separar/pagar/desfazer, saldo, editar e excluir, receita, saque e restituição e a lista do mês em `internal/expense`, sobre o `ledger`, que trata despesa e receita por tipo), regras puras em `internal/domain` (`docs/dominio.md`), DynamoDB em `internal/store` e serviço em `internal/ledger` (`docs/dados.md`), entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
+> Estado: features 00 a 18 (o backend mudou na 18: histórico de transações e `created_at` na transação). Rotas em `internal/httpapi` (login, sessão e perfil em `internal/auth`, `docs/auth.md`; categorias em `internal/category`; despesa, contas a pagar, separar/pagar/desfazer, saldo, editar e excluir, receita, saque e restituição, a lista do mês e o histórico em `internal/expense`, sobre o `ledger`, que trata despesa e receita por tipo), regras puras em `internal/domain` (`docs/dominio.md`), DynamoDB em `internal/store` e serviço em `internal/ledger` (`docs/dados.md`), entrada em `cmd/api`. Infra e deploy em `docs/infra.md`.
 
 ## Layout
 

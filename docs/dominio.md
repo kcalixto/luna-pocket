@@ -21,6 +21,7 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 | Edição | [`edit.go:43`](../backend/internal/domain/edit.go) | `PlanEditExpense`: só esta (materializa a fantasma, `occurrence_date` fica); esta e as próximas na fixa (encerra e cria o modelo, ou edita no lugar na 1ª ocorrência, e reponta as registradas seguintes) e na parcelada (valor da parcela e datas mensais a partir da editada). Frequência e parcelas não mudam |
 | Parcelas | [`installments.go:6`](../backend/internal/domain/installments.go) | centavos na última (D4) |
 | Despesa nova | [`newexpense.go:43`](../backend/internal/domain/newexpense.go) | `PlanExpense(in, today, newID)`: valida (`validateFields`, o mesmo da edição: valor até `MaxAmount`, nome 1–60, descrição até 200; parcelas 2–48) e monta a única, o modelo da fixa ou as N parcelas, com `CreatedAt = today` na única e nas parcelas ([`newexpense.go:90`](../backend/internal/domain/newexpense.go), datas no dia de âncora) |
+| Histórico | [`history.go`](../backend/internal/domain/history.go) | `History(txs, responsible)` (feature 18): ordem mais recente primeiro (`newer`: data, `CreatedAt`, ordem natural, id) e, por linha, a pessoa (`PersonID`), `Reversed` e `ReversesKind`. Ordem natural: estorno > restituição > pagamento > separação > saque; entre estornos da mesma escrita, a das originais. A pessoa do pagamento é a separação mais antiga que ele, preferindo a não estornada (`payer`) |
 | Seed do handoff | `backend/internal/seed/seed.go` | converte `docs/handoff/mock/seed.json` para este modelo |
 
 ## Por que é assim
@@ -56,3 +57,4 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 make -C backend test
 node --test docs/handoff/reference/logica/dominio.test.mjs   # o oráculo continua verde
 ```
+- **Histórico sem hora nas transações antigas** (feature 18): antes da 18 só a data era gravada e o id é aleatório. Dentro do dia, a ordem natural põe cada transação depois da que a precede numa sequência real; o empate final é o id (estável, mas arbitrário). Uma separação desfeita e refeita no mesmo dia, antes da 18, pode dar a pessoa errada a um pagamento se o pagamento também tiver sido desfeito: não há como saber sem hora. As novas trazem `CreatedAt` e não têm esse problema.
