@@ -64,17 +64,19 @@ As perguntas mantêm a numeração original (2 a 5 eram do Pagar direto, descart
 **20 · Saque sem devolução**
 
 15. **(a)** Limite = "Sobras de contas pagas" acumuladas de sempre, dos dois juntos, no momento do saque.
-16. Pendente: o dono pediu explicação (rodada 2).
+16. **(a)** (respondida na rodada 2) A linha "Sobras de contas pagas" mostra as sobras já descontados os saques sem devolução: o número é o limite do próximo.
 17. **(a) + Histórico** Fora de "Contas a pagar" da Home; na lista de saques da Gestão com o selo "Sem devolução"; e no Histórico.
 18. **(a)** Opção "Sem devolução" no filtro Estado de Gráficos › Saques; entra no total sem filtro, fora de Pendente e de Restituído.
 19. **(a)** Como o saque normal (só o responsável); excluir lança estorno e devolve às sobras; editar o valor respeita o limite; a opção não muda depois de lançado.
 20. **(a)** "Sacar das sobras · não precisa devolver", ajuda "Até R$ X, o que sobrou das contas pagas."; sem sobras, opção desligada e "Não há sobras para sacar."
 
-### Perguntas (rodada 2) — [R] = recomendação
+### Respostas da rodada 2 (2026-12-20)
 
-16. (de novo, explicada) O card do saldo da Gestão mostra o saldo e três linhas que somam exatamente ele. Exemplo: saldo R$ 1.000 = Separado, aguardando pagamento R$ 700 − Saques a restituir R$ 0 + Sobras de contas pagas R$ 300. Aí alguém faz um saque sem devolução de R$ 100: o saldo vai a R$ 900 e as linhas precisam continuar somando R$ 900. **(a) [R]** "Sobras de contas pagas" passa a mostrar R$ 200 (as sobras menos o que já foi sacado delas): o número da linha é exatamente o limite do próximo saque sem devolução · (b) "Sobras de contas pagas" continua R$ 300 e entra uma quarta linha "Saques sem devolução −R$ 100"; o limite (R$ 200) não aparece escrito em lugar nenhum, só na ajuda do formulário.
-21. Histórico › tocar numa transação de lançamento **excluído** (a exclusão gera estornos; a despesa ou o saque não existe mais): **(a) [R]** a linha não abre nada (sem toque) · (b) abre um resumo só leitura.
-22. Histórico › tocar numa transação de saque **da outra pessoa**: pela regra, editar nem aparece. **(a) [R]** a linha não abre nada, como na home da outra pessoa · (b) abre o saque só leitura.
+16. **(a)** "Sobras de contas pagas" mostra as sobras menos os saques sem devolução; é exatamente o limite do próximo. A composição continua com três linhas somando o saldo.
+21. **(a)** Histórico: transação de lançamento excluído não abre nada (linha sem toque).
+22. **(b)** Histórico: transação de saque da outra pessoa abre o saque **só leitura** (sem editar, restituir nem excluir; a API já recusa). Essa vista só leitura é nova e entra na spec da 18.
+
+Escopo da rodada 2 fechado. Detalhes de tela e de texto que o handoff não cobre ficam na spec de cada feature, com recomendação, para o dono aprovar.
 
 ## Fora do roteiro (anotado durante o trabalho)
 
