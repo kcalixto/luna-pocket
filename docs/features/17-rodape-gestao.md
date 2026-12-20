@@ -1,6 +1,6 @@
 # 17 · Rodapé de totais na Gestão
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2)
 
 ## Objetivo
 Na Gestão, ver de relance quanto das despesas do mês dos dois já está separado, quanto ainda espera separação e quanto já foi pago, com o mesmo rodapé da Home.
