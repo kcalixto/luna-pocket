@@ -12,10 +12,18 @@ describe('totaisGestao (07-aceite, Gestão)', () => {
       despesas: 512990,
       pagas: 308000,
       abertas: 204990,
+      separado: 115000,
+      esperando: 89990,
       saques: 50000,
       restituido: 15000,
       falta: 35000,
     })
+  })
+
+  it('rodapé (feature 17): separado, esperando e pagas somam as despesas', () => {
+    const t = totaisGestao(MES)
+    expect(t.separado + t.esperando + t.pagas).toBe(t.despesas)
+    expect(t.separado + t.esperando).toBe(t.abertas)
   })
 
   it('mês vazio: zeros', () => {
@@ -25,6 +33,8 @@ describe('totaisGestao (07-aceite, Gestão)', () => {
       despesas: 0,
       pagas: 0,
       abertas: 0,
+      separado: 0,
+      esperando: 0,
       saques: 0,
       restituido: 0,
       falta: 0,

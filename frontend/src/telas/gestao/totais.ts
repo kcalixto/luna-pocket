@@ -12,6 +12,8 @@ export type TotaisGestao = {
   despesas: number // Σ valor efetivo
   pagas: number
   abertas: number
+  separado: number // rodapé (feature 17): as abertas já separadas
+  esperando: number // e as que esperam separação
   saques: number
   restituido: number
   falta: number
@@ -23,16 +25,20 @@ export function totaisGestao(mes: MesSomado): TotaisGestao {
   const receitasPor: Record<string, number> = {}
   for (const r of mes.receitas) receitasPor[r.responsible_user_id] = (receitasPor[r.responsible_user_id] ?? 0) + r.amount
   const despesas = soma(mes.despesas, (d) => d.effective_amount)
-  const pagas = soma(
-    mes.despesas.filter((d) => d.status === 'paid'),
-    (d) => d.effective_amount,
-  )
+  const porEstado = (status: DespesaConta['status']) =>
+    soma(
+      mes.despesas.filter((d) => d.status === status),
+      (d) => d.effective_amount,
+    )
+  const pagas = porEstado('paid')
   return {
     receitas: soma(mes.receitas, (r) => r.amount),
     receitasPor,
     despesas,
     pagas,
     abertas: despesas - pagas,
+    separado: porEstado('reserved'),
+    esperando: porEstado('pending'),
     saques: soma(mes.saques, (s) => s.amount),
     restituido: soma(mes.saques, (s) => s.repaid),
     falta: soma(mes.saques, (s) => s.remaining),

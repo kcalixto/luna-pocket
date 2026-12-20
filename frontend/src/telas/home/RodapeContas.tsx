@@ -4,10 +4,13 @@ import type { ResumoHome } from './resumo'
 
 // Rodapé de Contas a pagar (Main.png; 06-decisoes.md): Separado · Esperando
 // separação · Pago até agora, das despesas do mês da pessoa da home. Somam o
-// A pagar do card.
-export default function RodapeContas({ resumo }: { resumo: ResumoHome }) {
+// A pagar do card. A Gestão (feature 17) usa o mesmo, com os dois juntos e
+// outro nome acessível (lá, "Totais do mês" é o card de cima).
+type Props = { resumo: Pick<ResumoHome, 'separado' | 'esperando' | 'pago'>; rotulo?: string }
+
+export default function RodapeContas({ resumo, rotulo = 'Totais do mês' }: Props) {
   return (
-    <ul className="rodape-contas" aria-label="Totais do mês">
+    <ul className="rodape-contas" aria-label={rotulo}>
       <li>
         <span className="rodape-contas-rotulo">
           <MarcadorEstado estado="reserved" />

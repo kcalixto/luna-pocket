@@ -135,6 +135,37 @@ describe('Gestão (07-aceite)', () => {
     expect(onMudou).toHaveBeenCalledTimes(1)
   })
 
+  it('rodapé (feature 17): separado, esperando e pago do mês dos dois, fechando o cartão das despesas', async () => {
+    montar()
+    const secao = await screen.findByRole('region', { name: /Despesas em aberto/ })
+    const rodape = within(secao).getByRole('list', { name: 'Despesas do mês por estado' })
+    const [separado, esperando, pago] = within(rodape).getAllByRole('listitem')
+    expect(separado).toHaveTextContent(/Separado\s*R\$\s1\.150,00/)
+    expect(esperando).toHaveTextContent(/Esperando separação\s*R\$\s899,90/)
+    expect(pago).toHaveTextContent(/Pago até agora\s*R\$\s3\.080,00/)
+    // o rodapé fecha o cartão, depois da linha "pagas este mês" (como na Home)
+    expect(secao.querySelector('.cartao-contas')!.lastElementChild).toBe(rodape)
+    // o "Totais do mês" continua sendo só o card de cima
+    expect(screen.getAllByRole('list', { name: 'Totais do mês' })).toHaveLength(1)
+  })
+
+  it('rodapé (feature 17): separar pela Gestão passa o valor de Esperando para Separado', async () => {
+    const luz = MES_API.expenses.find((d) => d.id === 'luz')!
+    const separada = { ...luz, status: 'reserved' as const, reservation: { user_id: 'userA', amount: 21000, date: '2026-12-16' } }
+    const mesDepois = { ...MES_API, expenses: MES_API.expenses.map((d) => (d.id === 'luz' ? separada : d)) }
+    const { user } = montar({
+      'GET /api/balance': () => json(200, { balance: 104740 }),
+      'POST /api/expenses/reserve': () => json(200, { expense: separada }),
+      'GET /api/month?month=2026-12': [() => json(200, MES_API), () => json(200, mesDepois)],
+    })
+    await user.click(await screen.findByRole('button', { name: 'Separar Luz' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Separar dinheiro' })).getByRole('button', { name: /^Separar R\$/ }))
+    // Luz é R$ 210,00: sai de Esperando (899,90 → 689,90) e entra em Separado (1.150,00 → 1.360,00)
+    const rodape = () => screen.getByRole('list', { name: 'Despesas do mês por estado' })
+    await waitFor(() => expect(rodape()).toHaveTextContent(/Separado\s*R\$\s1\.360,00/))
+    expect(rodape()).toHaveTextContent(/Esperando separação\s*R\$\s689,90/)
+  })
+
   it('carregando e erro com tentar de novo', async () => {
     const { user } = montar({ 'GET /api/month?month=2026-12': [() => json(500, {}), () => json(200, MES_API)] })
     expect(screen.getByRole('status', { name: 'Carregando' })).toBeInTheDocument()
@@ -150,5 +181,6 @@ describe('Gestão (07-aceite)', () => {
     })
     expect(await screen.findByText('Nenhuma despesa em aberto.')).toBeInTheDocument()
     expect(screen.getByText('Nenhum saque a restituir.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Despesas do mês por estado' })).not.toBeInTheDocument()
   })
 })
