@@ -105,6 +105,19 @@ describe('App: entrada', () => {
 })
 
 describe('App: casca', () => {
+  it('Histórico (18): o botão da Gestão abre /gestao/historico com a aba Gestão acesa; o voltar volta', async () => {
+    mockApi({ ...HOME, 'GET /api/me': () => json(200, meA), 'GET /api/history': () => json(200, { items: [], expenses: {}, withdrawals: {}, next_cursor: '' }) })
+    abrir('/gestao')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('link', { name: 'Histórico' }))
+    expect(caminho).toBe('/gestao/historico')
+    expect(screen.getByRole('heading', { level: 1, name: /Histórico/ })).toBeInTheDocument()
+    expect(within(abas()).getByRole('link', { name: 'Gestão' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByText('Nenhuma transação ainda.')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Voltar para a Gestão' }))
+    expect(caminho).toBe('/gestao')
+  })
+
   it('as abas mudam a URL e marcam a ativa', async () => {
     mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
     abrir()

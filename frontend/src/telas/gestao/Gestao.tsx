@@ -1,4 +1,6 @@
+import { History } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
 import { type Conta, type DespesaConta, type SaqueConta, contasAPagar } from '../../api/despesas'
@@ -142,6 +144,10 @@ export default function Gestao({ mes, eu, users, today, versao, onMudou }: Props
     return (
       <div className="gestao">
         <CardSaldo saldo={dados.saldo} users={users} />
+        <Link to="/gestao/historico" className="botao-contorno botao-historico">
+          <History size={20} aria-hidden="true" />
+          Histórico
+        </Link>
         <TotaisMes totais={totais} users={users} />
 
         <section className="secao-gestao" aria-labelledby="gestao-despesas">

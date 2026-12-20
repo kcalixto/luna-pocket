@@ -17,7 +17,8 @@ const DIREITA: Aba[] = [
 
 function Item({ para, nome, Icone }: Aba) {
   return (
-    <NavLink to={para} end className="aba">
+    // a Home só na raiz; as outras também nas telas de dentro (Gestão → Histórico, 18)
+    <NavLink to={para} end={para === '/'} className="aba">
       {({ isActive }) => (
         <>
           <Icone size={22} strokeWidth={isActive ? 2.2 : 1.8} aria-hidden="true" />

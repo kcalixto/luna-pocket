@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { json, mockApi } from '../../test-api'
 import { CATEGORIAS, CONTAS_TODOS, FARMACIA, MES_API, PRESENTE, saque, userA, userB } from './fixtures-teste'
@@ -13,7 +14,11 @@ const ROTAS = {
 
 function montar(rotas: Record<string, unknown> = {}, onMudou = vi.fn<() => void>()) {
   const fetchMock = mockApi({ ...ROTAS, ...(rotas as typeof ROTAS) })
-  render(<Gestao mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onMudou={onMudou} />)
+  render(
+    <MemoryRouter>
+      <Gestao mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onMudou={onMudou} />
+    </MemoryRouter>,
+  )
   return { fetchMock, onMudou, user: userEvent.setup() }
 }
 
@@ -32,6 +37,14 @@ describe('Gestão (07-aceite)', () => {
     expect(linhas[2]).toHaveTextContent(/Sobras de contas pagas\s*\+R\$\s37,40/)
   })
 
+  it('Histórico (feature 18): o botão logo abaixo do card do saldo', async () => {
+    montar()
+    const card = await screen.findByRole('region', { name: 'Saldo reservado · conta conjunta' })
+    const link = screen.getByRole('link', { name: 'Histórico' })
+    expect(link).toHaveAttribute('href', '/gestao/historico')
+    expect(card.nextElementSibling).toBe(link)
+  })
+
   it('sobra negativa (pagou mais que o separado) sai com o menos tipográfico', async () => {
     montar({
       'GET /api/month?month=2026-12': () =>
@@ -44,9 +57,17 @@ describe('Gestão (07-aceite)', () => {
   it('lançar pelo "+" (versão nova) recarrega a Gestão', async () => {
     const fetchMock = mockApi(ROTAS)
     const props = { mes: '2026-12', eu: userA, users: [userA, userB], today: '2026-12-16' }
-    const { rerender } = render(<Gestao {...props} versao={0} />)
+    const { rerender } = render(
+      <MemoryRouter>
+        <Gestao {...props} versao={0} />
+      </MemoryRouter>,
+    )
     await screen.findByTestId('saldo')
-    rerender(<Gestao {...props} versao={1} />)
+    rerender(
+      <MemoryRouter>
+        <Gestao {...props} versao={1} />
+      </MemoryRouter>,
+    )
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/month?month=2026-12')).toHaveLength(2))
     expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/bills?month=2026-12&user=all')).toHaveLength(2)
   })

@@ -9,6 +9,7 @@ import FormDespesa from '../telas/despesa/FormDespesa'
 import FormSaque from '../telas/saque/FormSaque'
 import Gestao from '../telas/gestao/Gestao'
 import Graficos from '../telas/graficos/Graficos'
+import Historico from '../telas/historico/Historico'
 import Home from '../telas/home/Home'
 import Mensal from '../telas/Mensal'
 import Avatar from './Avatar'
@@ -74,6 +75,10 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
                 <Gestao mes={mes} eu={me.user} users={me.users} today={me.today} versao={versao} onMudou={() => setMudancas((n) => n + 1)} />
               </Mensal>
             }
+          />
+          <Route
+            path="/gestao/historico"
+            element={<Historico eu={me.user} users={me.users} today={me.today} versao={versao} onMudou={() => setMudancas((n) => n + 1)} />}
           />
           <Route
             path="/graficos"

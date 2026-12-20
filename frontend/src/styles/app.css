@@ -1312,3 +1312,24 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 }
 .faixa-conexao:empty { display: none; }
 .faixa-conexao svg { flex: none; color: var(--luna-luar); }
+
+/* ── Feature 18: Histórico (botão na Gestão, a tela, a linha e o saque só leitura) ── */
+.botao-historico { width: 100%; max-width: none; margin-top: 0; text-decoration: none; }
+.historico { display: flex; flex-direction: column; gap: 16px; padding: 8px 16px 24px; }
+.voltar {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px;
+  color: var(--luna-texto-2); font-weight: 700; text-decoration: none;
+}
+.voltar:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+.historico-mes { display: flex; flex-direction: column; gap: 12px; }
+.historico-dia { display: flex; flex-direction: column; gap: 8px; }
+.historico-dia-titulo { margin: 0; font-size: 13px; font-weight: 700; color: var(--luna-texto-2); }
+.linha-historico .linha-despesa-valor s { color: var(--luna-texto-3); }
+.historico-mais { align-self: center; margin-top: 0; }
+.so-leitura { display: flex; flex-direction: column; gap: 16px; }
+.so-leitura-dados { margin: 0; padding: 0; list-style: none; border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); }
+.so-leitura-dados li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 16px; font-size: 15px; }
+.so-leitura-dados li + li { border-top: 1px solid var(--luna-linha); }
+.so-leitura-dados span { color: var(--luna-texto-2); }
+.so-leitura-dados strong { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.so-leitura-pessoa { display: inline-flex; align-items: center; gap: 8px; }
