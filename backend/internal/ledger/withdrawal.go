@@ -33,7 +33,7 @@ func (s *Service) CreateWithdrawal(ctx context.Context, in domain.NewWithdrawal)
 		Withdrawals:  []store.WithdrawalWrite{{Withdrawal: w}},
 		Transactions: []domain.Transaction{tx},
 	}
-	if err := s.store.Commit(ctx, c); err != nil {
+	if err := s.commit(ctx, c); err != nil {
 		return domain.WithdrawalView{}, fmt.Errorf("novo saque: %w", err)
 	}
 	return domain.ViewWithdrawal(w, domain.NewLedger([]domain.Transaction{tx})), nil
@@ -117,7 +117,7 @@ func (s *Service) withdrawalAct(ctx context.Context, userID, id string, do func(
 	if p.cat != nil {
 		c.Categories = []store.CategoryWrite{*p.cat}
 	}
-	if err := s.store.Commit(ctx, c); err != nil {
+	if err := s.commit(ctx, c); err != nil {
 		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, err)
 	}
 	return domain.ViewWithdrawal(p.w, domain.NewLedger(append(st.txs, p.txs...))), nil

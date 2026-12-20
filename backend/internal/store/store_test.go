@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
@@ -107,6 +108,25 @@ func TestEntryCreatedAt(t *testing.T) {
 	require.Len(t, got, 2)
 	assert.Equal(t, nova, got[0].Value)
 	assert.Equal(t, velha, got[1].Value)
+}
+
+// created_at da transação (feature 18): RFC 3339 com nanossegundos em UTC, vai
+// e volta; zero (as antigas e as do seed) não grava o atributo.
+func TestTransactionCreatedAt(t *testing.T) {
+	at := time.Date(2026, 12, 20, 14, 3, 5, 123456789, time.UTC)
+	nova := domain.Transaction{ID: "n", Kind: domain.KindReservation, Delta: 100, Date: domain.MustDate("2026-12-20"), UserID: "userA", ExpenseID: "luz", CreatedAt: at}
+	velha := domain.Transaction{ID: "v", Kind: domain.KindPayment, Delta: -100, Date: domain.MustDate("2026-12-19"), ExpenseID: "gas"}
+	in := captureCommit(t, store.Change{Transactions: []domain.Transaction{nova, velha}})
+	items := putItems(in, "TX")
+	require.Len(t, items, 2)
+	assert.Equal(t, "2026-12-20T14:03:05.123456789Z", items[0]["created_at"].(*types.AttributeValueMemberS).Value)
+	assert.NotContains(t, items[1], "created_at")
+
+	db := &mockDB{}
+	queryReturns(db, "TX", items)
+	got, err := store.New(db, table).Transactions(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, []domain.Transaction{nova, velha}, got)
 }
 
 func TestRecurringWithdrawalsAndTransactionsRoundTrip(t *testing.T) {

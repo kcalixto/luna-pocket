@@ -158,7 +158,7 @@ func (s *Service) create(ctx context.Context, k store.Kind, in domain.NewExpense
 	if plan.Recurring != nil {
 		c.Recurring = []store.RecurringWrite{{Kind: k, Recurring: *plan.Recurring}}
 	}
-	if err := s.store.Commit(ctx, c); err != nil {
+	if err := s.commit(ctx, c); err != nil {
 		return 0, fmt.Errorf("nova %s: %w", noun(k), err)
 	}
 	return len(c.Entries) + len(c.Recurring), nil
@@ -238,7 +238,7 @@ func (s *Service) act(ctx context.Context, expenseID string, do func(domain.Expe
 	}
 	c.Entries = []store.EntryWrite{{Kind: store.KindExpense, Entry: entry, Version: version}}
 	c.Transactions = []domain.Transaction{tx}
-	err = s.store.Commit(ctx, c)
+	err = s.commit(ctx, c)
 	if err != nil {
 		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
 	}
@@ -293,7 +293,7 @@ func (s *Service) edit(ctx context.Context, k store.Kind, id string, scope domai
 		c.Recurring = append(c.Recurring, store.RecurringWrite{Kind: k, Recurring: r, Version: kd.recVersions[r.ID]})
 	}
 	st.lockTemplate(k, &c, target)
-	if err := s.store.Commit(ctx, c); err != nil {
+	if err := s.commit(ctx, c); err != nil {
 		return domain.Entry{}, nil, fmt.Errorf("editar %s: %w", id, err)
 	}
 	return plan.Target, st, nil
@@ -351,7 +351,7 @@ func (s *Service) delete(ctx context.Context, k store.Kind, id string, scope dom
 		c.Recurring = []store.RecurringWrite{{Kind: k, Recurring: *plan.Close, Version: kd.recVersions[plan.Close.ID]}}
 	}
 	st.lockTemplate(k, &c, target)
-	if err := s.store.Commit(ctx, c); err != nil {
+	if err := s.commit(ctx, c); err != nil {
 		return fmt.Errorf("excluir %s: %w", id, err)
 	}
 	return nil

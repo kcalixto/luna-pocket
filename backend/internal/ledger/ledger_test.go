@@ -140,7 +140,7 @@ func TestReserveGhostMaterializesInSameCommit(t *testing.T) {
 	require.Len(t, c.Transactions, 1)
 	assert.Equal(t, domain.Transaction{
 		ID: "novo-1", Kind: domain.KindReservation, Delta: 5590, Date: domain.MustDate("2026-12-16"),
-		UserID: "userA", ExpenseID: "occ#streaming@2026-12-18",
+		UserID: "userA", ExpenseID: "occ#streaming@2026-12-18", CreatedAt: agora,
 	}, c.Transactions[0])
 
 	m, err := svc.Month(context.Background(), dec)

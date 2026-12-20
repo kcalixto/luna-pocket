@@ -2,6 +2,7 @@ package store
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/kcalixto/luna-pocket/backend/internal/domain"
 )
@@ -151,13 +152,20 @@ type txItem struct {
 	ExpenseID    string `dynamodbav:"expense_id,omitempty"`
 	WithdrawalID string `dynamodbav:"withdrawal_id,omitempty"`
 	ReversesID   string `dynamodbav:"reverses_id,omitempty"`
+	// CreatedAt: instante da escrita em RFC 3339 com nanossegundos, UTC
+	// (feature 18). Ausente nas transações anteriores.
+	CreatedAt string `dynamodbav:"created_at,omitempty"`
 }
 
 func txFrom(t domain.Transaction) txItem {
-	return txItem{
+	it := txItem{
 		PK: pkTx, SK: t.ID, Kind: string(t.Kind), Delta: t.Delta, Date: t.Date.String(), UserID: t.UserID,
 		ExpenseID: t.ExpenseID, WithdrawalID: t.WithdrawalID, ReversesID: t.ReversesID,
 	}
+	if !t.CreatedAt.IsZero() {
+		it.CreatedAt = t.CreatedAt.UTC().Format(time.RFC3339Nano)
+	}
+	return it
 }
 
 func (it txItem) toDomain() (domain.Transaction, error) {
@@ -165,9 +173,15 @@ func (it txItem) toDomain() (domain.Transaction, error) {
 	if err != nil {
 		return domain.Transaction{}, err
 	}
+	var created time.Time
+	if it.CreatedAt != "" {
+		if created, err = time.Parse(time.RFC3339Nano, it.CreatedAt); err != nil {
+			return domain.Transaction{}, fmt.Errorf("transação com created_at inválido: %w", err)
+		}
+	}
 	return domain.Transaction{
 		ID: it.SK, Kind: domain.TxKind(it.Kind), Delta: it.Delta, Date: date, UserID: it.UserID,
-		ExpenseID: it.ExpenseID, WithdrawalID: it.WithdrawalID, ReversesID: it.ReversesID,
+		ExpenseID: it.ExpenseID, WithdrawalID: it.WithdrawalID, ReversesID: it.ReversesID, CreatedAt: created,
 	}, nil
 }
 
