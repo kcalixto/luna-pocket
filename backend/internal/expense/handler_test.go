@@ -43,6 +43,10 @@ type stubService struct {
 	wdCalls  []string // "create:<desc>:<user>", "repay:<user>:<id>:<amount>", "undo:<user>:<id>", "edit:<user>:<id>:<amount>", "delete:<user>:<id>"
 	wdCreate domain.NewWithdrawal
 	wdEdit   domain.WithdrawalEdit
+	// histórico
+	historyCalls []historyCall
+	historyPage  ledger.HistoryPage
+	historyErr   error
 }
 
 type editCall struct {
@@ -181,6 +185,7 @@ func setup(t *testing.T) (*gin.Engine, *stubService) {
 	r.POST("/api/withdrawals/delete", h.DeleteWithdrawal)
 	r.POST("/api/withdrawals/repay", h.Repay)
 	r.POST("/api/withdrawals/undo", h.UndoRepayment)
+	r.GET("/api/history", h.History)
 	return r, svc
 }
 

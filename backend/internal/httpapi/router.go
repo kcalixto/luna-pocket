@@ -46,6 +46,7 @@ type Expenses interface {
 	DeleteWithdrawal(c *gin.Context)
 	Repay(c *gin.Context)
 	UndoRepayment(c *gin.Context)
+	History(c *gin.Context)
 }
 
 // Config carrega o que o router precisa saber do ambiente. É injetada pelo
@@ -121,6 +122,7 @@ func NewRouter(cfg Config) *gin.Engine {
 		private.POST("/withdrawals/delete", exp.DeleteWithdrawal)
 		private.POST("/withdrawals/repay", exp.Repay)
 		private.POST("/withdrawals/undo", exp.UndoRepayment)
+		private.GET("/history", exp.History)
 	}
 
 	// sem sessão, nem a existência de uma rota é revelada: 401 antes do 404

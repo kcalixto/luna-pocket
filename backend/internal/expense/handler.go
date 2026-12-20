@@ -38,6 +38,7 @@ type Service interface {
 	UndoRepayment(ctx context.Context, userID, withdrawalID string) (domain.WithdrawalView, error)
 	EditWithdrawal(ctx context.Context, userID, withdrawalID string, in domain.WithdrawalEdit) (domain.WithdrawalView, error)
 	DeleteWithdrawal(ctx context.Context, userID, withdrawalID string) error
+	History(ctx context.Context, f ledger.HistoryFilter, cursor string, limit int) (ledger.HistoryPage, error)
 }
 
 // Handler expõe as rotas de despesa (atrás da sessão).
