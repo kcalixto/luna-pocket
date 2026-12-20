@@ -26,53 +26,55 @@ Status: `—` não começada · `spec` spec em revisão · `aprovada` · `em and
 
 ## Rodada 2 (pós-MVP, pedida em 2026-12-18)
 
-Ordem por complexidade, da mais simples para a mais complexa. Cada uma segue o mesmo rito (spec aprovada antes do código). As perguntas abaixo fecham o escopo antes das specs; a resposta do dono fica registrada ao lado de cada uma.
+Ordem por complexidade, da mais simples para a mais complexa. Cada uma segue o mesmo rito (spec aprovada antes do código). As perguntas abaixo fecham o escopo antes das specs; a resposta do dono fica registrada em cada uma.
 
 | # | Feature | Entrega | Por que nessa posição | Status |
 |---|---|---|---|---|
-| 17 | Rodapé de totais na Gestão | O mesmo rodapé da Home (Separado · Esperando separação · Pago até agora) na Gestão | Só front: os números já vêm no `/api/month` | — |
-| 18 | Pagar direto | Pagar uma despesa pendente sem passar por "Separar" | Uma ação nova no domínio + um botão; **muda a regra** "pagar só a partir de separada" (CLAUDE.md) | — |
-| 19 | Histórico de transações | Lista de todas as transações (separação, pagamento, saque, restituição, estorno) | Rota nova de leitura + tela nova; as transações já existem na partição `TX` | — |
-| 20 | Período nos Gráficos | Filtrar de um dia X a um dia Y em todos os gráficos | Leitura por período no backend (hoje tudo é por mês) + seletor de datas + todos os cartões dos Gráficos | — |
-| 21 | Saque sem devolução | Opção no formulário de saque para sacar das "Sobras de contas pagas", limitado a elas, sem restituição | Mexe no modelo do saque, na composição do saldo, no limite (com corrida entre os dois), em Home, Gestão, Gráficos e formulário; **muda regras** do saque (CLAUDE.md) | — |
+| 17 | Rodapé de totais na Gestão | O mesmo rodapé da Home (Separado · Esperando separação · Pago até agora) no fim da seção Despesas da Gestão, somando os dois | Só front: os números já vêm no `/api/month` | — |
+| 18 | Histórico de transações | Botão "Histórico" na Gestão → tela própria com todas as transações, lista corrida agrupada por mês e dia, chips de Tipo e Pessoa; tocar abre o lançamento para editar | Rota nova de leitura paginada + tela nova; as transações já existem na partição `TX` | — |
+| 19 | Período nos Gráficos | Chip "Período" (De/Até, dentro do mês do seletor) em todos os gráficos | Recorte por dia sobre o `/api/month` + folha de datas + todos os cartões dos Gráficos | — |
+| 20 | Saque sem devolução | Opção no formulário de saque para sacar das "Sobras de contas pagas", limitado a elas, sem restituição | Mexe no modelo do saque, na composição do saldo, no limite (com corrida entre os dois), em Gestão, Gráficos, Histórico e formulário; **muda regras** do saque (CLAUDE.md) | — |
 
 Ajuste feito antes da rodada: a folha "Escolher categoria" cortava a lista e o dedo rolava o fundo (`583966a`).
 
-### Perguntas (rodada 1) — [R] = recomendação
+Descartada pelo dono (2026-12-20): **Pagar direto** (pagar sem passar por "Separar"). A regra "pagar só a partir de separada" continua.
+
+### Respostas da rodada 1 (2026-12-20)
+
+As perguntas mantêm a numeração original (2 a 5 eram do Pagar direto, descartado).
 
 **17 · Rodapé na Gestão**
-1. Onde e de quem? **(a) [R]** um rodapé no fim da seção Despesas, somando os dois (a lista da Gestão já é dos dois) · (b) um rodapé por pessoa.
+1. **(a)** Um rodapé no fim da seção Despesas, somando os dois.
 
-**18 · Pagar direto**
+**18 · Histórico**
 
-2. Quem fica como "quem separou" (define a pessoa efetiva, a home e o % da renda)? **(a) [R]** a folha pergunta, como no Separar · (b) sempre quem tocou · (c) sempre o responsável.
-3. Efeito no saldo: **(a) [R]** é separar e pagar o mesmo valor juntos (uma transação de cada, na mesma escrita): o saldo não muda e a sobra é zero · (b) só um pagamento: o saldo cai (sai das sobras).
-4. Desfazer depois de pagar direto: **(a) [R]** volta para separada, um passo por vez como hoje · (b) volta direto para pendente.
-5. Onde aparece: **(a) [R]** no Detalhe da despesa pendente, um botão "Pagar direto" abaixo do "Separar" (a pílula da Home continua "Separar") · (b) também na pílula da Home.
+6. **(a)** Botão "Histórico" na Gestão, abaixo do card do saldo, abrindo uma tela própria com voltar.
+7. **(b) + agrupado** Lista corrida de todas as transações, mais recente primeiro, carregando mais ao rolar, **agrupada por mês e por dia** (pela data da transação: o dia em que separou, pagou ou restituiu; no saque, a data do saque). Não depende do seletor de mês.
+8. **(a)** Estorno em linha própria ("Estorno · Pagamento de Aluguel"); a original fica marcada "estornada".
+9. **(a)** Chips de Tipo e Pessoa, como nos Gráficos.
+10. **(b) com editar** Tocar numa linha abre o lançamento: o Detalhe da despesa (com editar) ou o Editar saque.
 
-**19 · Histórico**
+**19 · Período nos Gráficos**
 
-6. Por onde se abre: **(a) [R]** um botão "Histórico" na Gestão, logo abaixo do card do saldo, que abre uma tela própria com voltar · (b) uma aba nova · (c) em Ajustes.
-7. Recorte: **(a) [R]** pelo mês do seletor, mais recente primeiro (pela data da transação: o dia em que separou, pagou ou restituiu; no saque, a data do saque) · (b) tudo numa lista corrida, carregando mais ao rolar.
-8. Estornos (desfazer e excluir): **(a) [R]** linha própria ("Estorno · Pagamento de Aluguel") e a original fica marcada "estornada" · (b) esconder os pares estornados e mostrar só o que vale.
-9. Filtros: **(a) [R]** chips de Tipo e Pessoa, como nos Gráficos · (b) sem filtro nesta primeira versão.
-10. Tocar numa linha: **(a) [R]** só leitura nesta versão · (b) abre o Detalhe da despesa ou o Editar saque.
+11. **(b)** Só dentro do mês do seletor.
+12. **(a)** Padrão é o mês inteiro; chip "Período" abre uma folha com De e Até; trocar o mês volta ao mês inteiro.
+13. **(a)** "% da renda" com as despesas e receitas com data no período.
+14. **(a)** Entram os saques com data no período; "falta restituir" é o que falta hoje.
 
-**20 · Período nos Gráficos**
+**20 · Saque sem devolução**
 
-11. O período atravessa meses? **(a) [R]** sim, de qualquer dia a qualquer dia, até 12 meses · (b) só dentro do mês do seletor.
-12. Convívio com o seletor de mês: **(a) [R]** o padrão é o mês do seletor inteiro; um chip "Período" abre uma folha com De e Até; trocar o mês volta ao mês inteiro · (b) o seletor de mês some dos Gráficos e fica só o período.
-13. "% da renda" no período: **(a) [R]** despesas e receitas com data no período · (b) continua sendo do mês.
-14. Saques no período: **(a) [R]** entram os saques com data no período, e "falta restituir" é o que falta hoje · (b) outra regra (diga qual).
+15. **(a)** Limite = "Sobras de contas pagas" acumuladas de sempre, dos dois juntos, no momento do saque.
+16. Pendente: o dono pediu explicação (rodada 2).
+17. **(a) + Histórico** Fora de "Contas a pagar" da Home; na lista de saques da Gestão com o selo "Sem devolução"; e no Histórico.
+18. **(a)** Opção "Sem devolução" no filtro Estado de Gráficos › Saques; entra no total sem filtro, fora de Pendente e de Restituído.
+19. **(a)** Como o saque normal (só o responsável); excluir lança estorno e devolve às sobras; editar o valor respeita o limite; a opção não muda depois de lançado.
+20. **(a)** "Sacar das sobras · não precisa devolver", ajuda "Até R$ X, o que sobrou das contas pagas."; sem sobras, opção desligada e "Não há sobras para sacar."
 
-**21 · Saque sem devolução**
+### Perguntas (rodada 2) — [R] = recomendação
 
-15. O limite: **(a) [R]** as "Sobras de contas pagas" acumuladas de sempre (o número do card do saldo na Gestão, dos dois juntos), no momento do saque · (b) só as sobras do mês · (c) só as sobras da própria pessoa.
-16. Na composição do saldo (Gestão): **(a) [R]** a linha "Sobras de contas pagas" já mostra descontados os saques sem devolução (o número é o que ainda dá para sacar) · (b) linha nova "Saques sem devolução −R$ X" e as sobras ficam brutas.
-17. Onde aparece depois de lançado: **(a) [R]** fora de "Contas a pagar" da Home (não há o que restituir); na lista de saques da Gestão com o selo "Sem devolução" · (b) também em Contas a pagar.
-18. Gráficos > Saques, filtro Estado: **(a) [R]** opção nova "Sem devolução"; entra no total sem filtro e fica fora de Pendente e de Restituído · (b) fica fora dos gráficos de saque.
-19. Editar e excluir: **(a) [R]** como no saque normal (só o responsável); excluir lança estorno e o valor volta às sobras; editar o valor respeita o limite; a opção não muda depois de lançado (exclua e lance de novo) · (b) dá para ligar ou desligar a opção na edição.
-20. Texto da opção no formulário: **(a) [R]** "Sacar das sobras · não precisa devolver", com a ajuda "Até R$ X, o que sobrou das contas pagas." (sem sobras: opção desligada e "Não há sobras para sacar.") · (b) outro texto (diga qual).
+16. (de novo, explicada) O card do saldo da Gestão mostra o saldo e três linhas que somam exatamente ele. Exemplo: saldo R$ 1.000 = Separado, aguardando pagamento R$ 700 − Saques a restituir R$ 0 + Sobras de contas pagas R$ 300. Aí alguém faz um saque sem devolução de R$ 100: o saldo vai a R$ 900 e as linhas precisam continuar somando R$ 900. **(a) [R]** "Sobras de contas pagas" passa a mostrar R$ 200 (as sobras menos o que já foi sacado delas): o número da linha é exatamente o limite do próximo saque sem devolução · (b) "Sobras de contas pagas" continua R$ 300 e entra uma quarta linha "Saques sem devolução −R$ 100"; o limite (R$ 200) não aparece escrito em lugar nenhum, só na ajuda do formulário.
+21. Histórico › tocar numa transação de lançamento **excluído** (a exclusão gera estornos; a despesa ou o saque não existe mais): **(a) [R]** a linha não abre nada (sem toque) · (b) abre um resumo só leitura.
+22. Histórico › tocar numa transação de saque **da outra pessoa**: pela regra, editar nem aparece. **(a) [R]** a linha não abre nada, como na home da outra pessoa · (b) abre o saque só leitura.
 
 ## Fora do roteiro (anotado durante o trabalho)
 
