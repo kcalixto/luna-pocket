@@ -32,7 +32,7 @@ Ordem por complexidade, da mais simples para a mais complexa. Cada uma segue o m
 |---|---|---|---|---|
 | 17 | Rodapé de totais na Gestão | O mesmo rodapé da Home (Separado · Esperando separação · Pago até agora) no fim da seção Despesas da Gestão, somando os dois | Só front: os números já vêm no `/api/month` | feita |
 | 18 | Histórico de transações | Botão "Histórico" na Gestão → tela própria com todas as transações, lista corrida agrupada por mês e dia, chips de Tipo e Pessoa; tocar abre o lançamento para editar | Rota nova de leitura paginada + tela nova; as transações já existem na partição `TX` | feita |
-| 19 | Período nos Gráficos | Chip "Período" (De/Até, dentro do mês do seletor) em todos os gráficos | Recorte por dia sobre o `/api/month` + folha de datas + todos os cartões dos Gráficos | spec |
+| 19 | Período nos Gráficos | Chip "Período" (De/Até, dentro do mês do seletor) em todos os gráficos | Recorte por dia sobre o `/api/month` + folha de datas + todos os cartões dos Gráficos | em andamento |
 | 20 | Saque sem devolução | Opção no formulário de saque para sacar das "Sobras de contas pagas", limitado a elas, sem restituição | Mexe no modelo do saque, na composição do saldo, no limite (com corrida entre os dois), em Gestão, Gráficos, Histórico e formulário; **muda regras** do saque (CLAUDE.md) | — |
 
 Ajuste feito antes da rodada: a folha "Escolher categoria" cortava a lista e o dedo rolava o fundo (`583966a`).

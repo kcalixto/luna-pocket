@@ -1,6 +1,6 @@
 # 19 · Período nos Gráficos
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 11 a 14)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 11 a 14)
 
 ## Objetivo
 Nos Gráficos, recortar o mês do seletor em um período de dias (de X a Y) e ver todos os cartões só com o que tem data nesse período.
@@ -23,7 +23,7 @@ Nos Gráficos, recortar o mês do seletor em um período de dias (de X a Y) e ve
   - **% da renda**: A pagar e A receber de cada um só com as despesas e receitas do período (resposta 13). O texto troca "da receita do mês" por "da receita do período" quando há recorte.
 - **Rótulo e vazio do anel**:
   - o rótulo usa o período no lugar do nome do mês: `despesas · 5 a 15 de dez.`, `saques · …`, `restituído · …`, `receitas · …`. "falta restituir" não muda;
-  - sem nada no período e sem outro filtro: "Nada lançado de 5 a 15 de dez." (com o mês inteiro continua "Nada lançado em Dezembro de 2026.").
+  - sem nada no período e sem outro filtro: "Nada lançado de 5 a 15 de dez." (com o mês inteiro continua "Nada lançado em dezembro.", como hoje).
 - **Opções do chip Categoria**: saem dos lançamentos do período. Uma categoria escolhida que não aparece no período vale como "Todas", como já acontece ao trocar de mês.
 - **Trocar de mês** volta ao mês inteiro (resposta 12). O período guarda o mês dele e só vale nesse mês; não é preciso efeito.
 - O período vive enquanto se está em Gráficos, como os outros filtros. Sair da aba e voltar começa do mês inteiro.
