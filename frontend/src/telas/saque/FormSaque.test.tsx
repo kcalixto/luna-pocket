@@ -279,6 +279,21 @@ describe('Saque sem devolução (feature 20)', () => {
     expect(interruptor(f)).toHaveAccessibleDescription(/Até R\$\s7,40/)
   })
 
+  it('conflito (409) ao lançar das sobras: relê as sobras para a próxima tentativa', async () => {
+    const { user } = montar({
+      'POST /api/withdrawals': () => json(409, { error: 'conflict' }),
+      'GET /api/leftovers': [() => json(200, { available: 3740 }), () => json(200, { available: 1240 })],
+    })
+    const f = form('Novo saque')
+    await waitFor(() => expect(interruptor(f)).toBeEnabled())
+    await user.click(interruptor(f))
+    await valor(user, f, '20')
+    await user.type(within(f).getByLabelText('Nome'), 'Pizza')
+    await escolherSaude(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    await waitFor(() => expect(interruptor(f)).toHaveAccessibleDescription(/Até R\$\s12,40/))
+  })
+
   it('as sobras acabaram depois de ligar: dá para desligar e lançar como saque normal', async () => {
     const { user, onSalvo, fetchMock } = montar({
       'POST /api/withdrawals': [() => json(400, { error: 'exceeds_leftovers' }), () => json(201, { withdrawal: FARMACIA })],

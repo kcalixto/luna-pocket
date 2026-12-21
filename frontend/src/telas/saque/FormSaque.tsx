@@ -179,6 +179,8 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
         break
       default:
         setErros({ geral: atualSaque ? mensagemSaque(erro, 'salvar', atualSaque) : 'Não deu para salvar. Tente de novo.' })
+        // um conflito pode ser outro movimento mexendo nas sobras (ADR 0007)
+        if (erro === 'conflito' && dasSobras) void lerSobras().then(setSobras)
         if (atualSaque && desatualizou(erro)) onDesatualizada?.()
     }
   }
