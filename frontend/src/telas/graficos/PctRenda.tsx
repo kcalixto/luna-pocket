@@ -5,17 +5,18 @@ import Avatar from '../../componentes/Avatar'
 import { formatarReais } from '../../dinheiro'
 import { formatarPct, resumoHome } from '../home/resumo'
 
-type Props = { mes: Mes; users: User[] }
+type Props = { mes: Mes; users: User[]; doPeriodo?: boolean }
 
 // "% da renda" (Graficos.png): A pagar ÷ A receber de cada um, como na Home
-// (dominio.mjs pctRenda). Não depende dos filtros do gráfico.
-export default function PctRenda({ mes, users }: Props) {
+// (dominio.mjs pctRenda). Não depende dos filtros do gráfico; com período
+// (feature 19), chega só com o que tem data nele.
+export default function PctRenda({ mes, users, doPeriodo = false }: Props) {
   return (
     <section className="cartao-grafico" aria-labelledby="pct-renda-titulo">
       <h2 id="pct-renda-titulo" className="cartao-grafico-titulo">
         % da renda
       </h2>
-      <p className="cartao-grafico-texto">Quanto as despesas de cada um (pela pessoa efetiva) consomem da receita do mês.</p>
+      <p className="cartao-grafico-texto">Quanto as despesas de cada um (pela pessoa efetiva) consomem da receita {doPeriodo ? 'do período' : 'do mês'}.</p>
       <ul className="pct-renda">
         {users.map((u) => {
           const r = resumoHome(mes, u.id)

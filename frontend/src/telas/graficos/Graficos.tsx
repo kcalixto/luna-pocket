@@ -7,8 +7,10 @@ import Anel from './Anel'
 import CadaSaque from './CadaSaque'
 import ChipFiltro from './ChipFiltro'
 import FolhaFiltro, { type Opcao } from './FolhaFiltro'
+import FolhaPeriodo from './FolhaPeriodo'
 import Legenda from './Legenda'
 import PctRenda from './PctRenda'
+import { type Periodo, noPeriodo, rotuloPeriodo } from './periodo'
 import {
   type EstadoSaque,
   type Fatia,
@@ -68,7 +70,15 @@ export default function Graficos({ mes, users, versao }: Props) {
   const [tentativa, setTentativa] = useState(0)
   const [aba, setAba] = useState<Aba>('despesas')
   const [filtros, setFiltros] = useState<Filtros>({ despesas: {}, saques: {}, receitas: {} })
-  const [folha, setFolha] = useState<Campo | null>(null)
+  const [folha, setFolha] = useState<Campo | 'periodo' | null>(null)
+  // o período (feature 19): um recorte de dias do mês do seletor, o mesmo nas
+  // três abas; trocar de mês volta ao mês inteiro (null)
+  const [periodo, setPeriodo] = useState<Periodo | null>(null)
+  const [mesDoPeriodo, setMesDoPeriodo] = useState(mes)
+  if (mesDoPeriodo !== mes) {
+    setMesDoPeriodo(mes)
+    setPeriodo(null)
+  }
   const pedido = `${mes}|${versao}|${tentativa}`
   const [lido, setLido] = useState<{ pedido: string; mes: string; valor: Lido } | null>(null)
   const estado = lido?.pedido === pedido ? lido.valor : lido?.mes === mes && lido.valor.tipo === 'pronto' ? lido.valor : null
@@ -104,7 +114,13 @@ export default function Graficos({ mes, users, versao }: Props) {
     )
   }
 
-  const { dados, categorias } = estado
+  const { categorias } = estado
+  const dados: Mes = {
+    ...estado.dados,
+    despesas: noPeriodo(estado.dados.despesas, periodo),
+    receitas: noPeriodo(estado.dados.receitas, periodo),
+    saques: noPeriodo(estado.dados.saques, periodo),
+  }
   const categoria = (id: string) => categorias.find((c) => c.id === id)
   const usuario = (id: string) => users.find((u) => u.id === id)
   const guardado = filtros[aba]
@@ -119,7 +135,9 @@ export default function Graficos({ mes, users, versao }: Props) {
   const f = { ...guardado, categoria: guardado.categoria && categoriasDoMes(doMes).includes(guardado.categoria) ? guardado.categoria : '' }
   const pessoa = f.pessoa || undefined
   const cat = f.categoria || undefined
-  const nome = nomeMes(mes)
+  const nome = periodo ? rotuloPeriodo(periodo) : nomeMes(mes)
+  // "dez." já fecha a frase: sem ponto a mais
+  const vazio = periodo ? `Nada lançado ${periodo.de === periodo.ate ? 'em' : 'de'} ${nome}`.replace(/\.?$/, '.') : `Nada lançado em ${nome}.`
   if (aba === 'despesas') {
     const filtro: FiltroDespesas = { pessoa, categoria: cat, status: (f.status || undefined) as StatusDespesa | undefined }
     fatias = porCategoriaDespesas(dados.despesas, filtro)
@@ -170,6 +188,7 @@ export default function Graficos({ mes, users, versao }: Props) {
       </fieldset>
 
       <div className="chips-filtro">
+        <ChipFiltro rotulo="Período" valor={rotuloPeriodo(periodo)} ativo={periodo !== null} onAbrir={() => setFolha('periodo')} />
         {campos.map((c) => (
           <ChipFiltro key={c} rotulo={TITULO[c]} valor={nomeDe(c)} ativo={Boolean(f[c])} onAbrir={() => setFolha(c)} />
         ))}
@@ -177,7 +196,7 @@ export default function Graficos({ mes, users, versao }: Props) {
 
       <section className="cartao-grafico">
         {fatias.length === 0 ? (
-          <p className="graficos-vazio">{algumFiltro ? 'Nada para mostrar com esses filtros.' : `Nada lançado em ${nome}.`}</p>
+          <p className="graficos-vazio">{algumFiltro ? 'Nada para mostrar com esses filtros.' : vazio}</p>
         ) : (
           <>
             <Anel fatias={fatias.map((x) => ({ cor: categoria(x.categoriaId)?.color ?? '#8790AD', valor: x.valor }))} rotulo={rotulo} />
@@ -186,7 +205,7 @@ export default function Graficos({ mes, users, versao }: Props) {
         )}
       </section>
 
-      {aba === 'despesas' && <PctRenda mes={dados} users={users} />}
+      {aba === 'despesas' && <PctRenda mes={dados} users={users} doPeriodo={periodo !== null} />}
       {aba === 'saques' && (
         <CadaSaque
           saques={saquesFiltrados(dados.saques, { pessoa, categoria: cat, estado: (f.estado || undefined) as EstadoSaque | undefined })}
@@ -195,7 +214,18 @@ export default function Graficos({ mes, users, versao }: Props) {
         />
       )}
 
-      {folha && (
+      {folha === 'periodo' && (
+        <FolhaPeriodo
+          mes={mes}
+          atual={periodo}
+          onEscolher={(p) => {
+            setPeriodo(p)
+            setFolha(null)
+          }}
+          onFechar={() => setFolha(null)}
+        />
+      )}
+      {folha && folha !== 'periodo' && (
         <FolhaFiltro
           titulo={TITULO[folha]}
           opcoes={opcoes(folha)}

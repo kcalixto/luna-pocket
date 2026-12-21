@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { json, mockApi } from '../../test-api'
@@ -31,6 +31,15 @@ async function filtrar(user: ReturnType<typeof userEvent.setup>, chip: RegExp, o
   await user.click(screen.getByRole('button', { name: chip }))
   const folha = screen.getByRole('dialog')
   await user.click(within(folha).getByRole('button', { name: opcao }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+}
+
+async function escolherPeriodo(user: ReturnType<typeof userEvent.setup>, de: string, ate: string) {
+  await user.click(screen.getByRole('button', { name: /^Período/ }))
+  const folha = screen.getByRole('dialog', { name: 'Período' })
+  fireEvent.change(within(folha).getByLabelText('De'), { target: { value: de } })
+  fireEvent.change(within(folha).getByLabelText('Até'), { target: { value: ate } })
+  await user.click(within(folha).getByRole('button', { name: 'Aplicar' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 }
 
@@ -188,5 +197,112 @@ describe('Gráficos (07-aceite)', () => {
     expect(await screen.findByTestId('total')).toHaveTextContent('R$ 5.129,90')
     rerender(1)
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/month?month=2026-12')).toHaveLength(3))
+  })
+})
+
+describe('Gráficos: período (feature 19)', () => {
+  it('o chip abre em Mês inteiro, apagado e primeiro, nas três abas; o período vale para as três', async () => {
+    const { user } = montar()
+    await screen.findByTestId('total')
+    for (const aba of ['Saques', 'Receitas', 'Despesas']) {
+      const chips = screen.getAllByRole('button', { name: /^(Período|Pessoa|Categoria|Status|Estado) / })
+      expect(chips[0]).toHaveAccessibleName('Período Mês inteiro')
+      expect(chips[0]).not.toHaveClass('ativo')
+      await user.click(screen.getByRole('button', { name: aba }))
+    }
+    await escolherPeriodo(user, '2026-12-01', '2026-12-15')
+    expect(screen.getByRole('button', { name: 'Período 1 a 15 de dez.' })).toHaveClass('ativo')
+    await user.click(screen.getByRole('button', { name: 'Saques' }))
+    expect(screen.getByRole('button', { name: 'Período 1 a 15 de dez.' })).toHaveClass('ativo')
+    await escolherPeriodo(user, '2026-12-06', '2026-12-06')
+    expect(screen.getByRole('button', { name: 'Período 6 de dez.' })).toBeInTheDocument()
+  })
+
+  it('despesas de 1 a 15 de dez.: o total, o rótulo e a legenda pela data do lançamento', async () => {
+    const { user } = montar()
+    await screen.findByTestId('total')
+    await escolherPeriodo(user, '2026-12-01', '2026-12-15')
+    expect(screen.getByTestId('total')).toHaveTextContent('R$ 3.870,00')
+    expect(screen.getByTestId('rotulo')).toHaveTextContent('despesas · 1 a 15 de dez.')
+    expect(linhas()).toEqual([
+      expect.stringMatching(/^Moradia\s*R\$\s3\.080,00/),
+      expect.stringMatching(/^Móveis\s*R\$\s450,00/),
+      expect.stringMatching(/^Contas da casa\s*R\$\s340,00/),
+    ])
+  })
+
+  it('o % da renda usa as despesas e receitas do período', async () => {
+    const { user } = montar()
+    await screen.findByTestId('total')
+    await escolherPeriodo(user, '2026-12-01', '2026-12-15')
+    const pct = screen.getByRole('region', { name: '% da renda' })
+    expect(pct).toHaveTextContent('Quanto as despesas de cada um (pela pessoa efetiva) consomem da receita do período.')
+    const [a, b] = within(pct).getAllByRole('listitem')
+    expect(a).toHaveTextContent(/UserA\s*R\$\s3\.190,00 de R\$\s6\.500,00\s*49,1%/)
+    expect(b).toHaveTextContent(/UserB\s*R\$\s680,00 de R\$\s6\.000,00\s*11,3%/)
+
+    await escolherPeriodo(user, '2026-12-10', '2026-12-15')
+    const [a2, b2] = within(screen.getByRole('region', { name: '% da renda' })).getAllByRole('listitem')
+    expect(a2).toHaveTextContent(/UserA\s*R\$\s790,00 de R\$\s0,00\s*—/)
+    expect(b2).toHaveTextContent(/UserB\s*R\$\s0,00 de R\$\s800,00\s*0,0%/)
+  })
+
+  it('de 10 a 15: a categoria só oferece as do período, e a escolhida fora dele vale como Todas', async () => {
+    const { user } = montar()
+    await screen.findByTestId('total')
+    await filtrar(user, /^Categoria Todas/, 'Moradia')
+    await escolherPeriodo(user, '2026-12-10', '2026-12-15')
+    expect(screen.getByRole('button', { name: /^Categoria Todas/ })).not.toHaveClass('ativo')
+    expect(screen.getByTestId('total')).toHaveTextContent('R$ 790,00')
+    await user.click(screen.getByRole('button', { name: /^Categoria Todas/ }))
+    const opcoes = within(screen.getByRole('dialog', { name: 'Categoria' }))
+      .getAllByRole('button')
+      .filter((x) => x.hasAttribute('aria-pressed'))
+      .map((x) => x.textContent)
+    expect(opcoes).toEqual(['Todas', 'Contas da casa', 'Móveis'])
+  })
+
+  it('saques pela data do saque, com o que voltou e o que falta de hoje', async () => {
+    const { user } = montar()
+    await screen.findByTestId('total')
+    await user.click(screen.getByRole('button', { name: 'Saques' }))
+    await escolherPeriodo(user, '2026-12-01', '2026-12-05')
+    expect(screen.getByTestId('total')).toHaveTextContent('R$ 200,00')
+    expect(screen.getByTestId('rotulo')).toHaveTextContent('saques · 1 a 5 de dez.')
+    const itens = within(screen.getByRole('region', { name: 'Cada saque, dividido' })).getAllByRole('listitem')
+    expect(itens).toHaveLength(1)
+    expect(itens[0]).toHaveTextContent(/Farmácia\s*R\$\s200,00.*Restituído R\$\s150,00.*Pendente R\$\s50,00/)
+    await filtrar(user, /^Estado Todos/, 'Pendente')
+    expect(screen.getByTestId('total')).toHaveTextContent('R$ 50,00')
+    expect(screen.getByTestId('rotulo')).toHaveTextContent('falta restituir')
+    await filtrar(user, /^Estado Pendente/, 'Restituído')
+    expect(screen.getByTestId('rotulo')).toHaveTextContent('restituído · 1 a 5 de dez.')
+
+    await filtrar(user, /^Estado Restituído/, 'Todos')
+    await escolherPeriodo(user, '2026-12-10', '2026-12-15')
+    expect(screen.getByText('Nada lançado de 10 a 15 de dez.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Cada saque, dividido' })).toHaveTextContent('Nenhum saque com esses filtros.')
+  })
+
+  it('vazio no período; Mês inteiro volta ao padrão', async () => {
+    const { user } = montar()
+    await screen.findByTestId('total')
+    await escolherPeriodo(user, '2026-12-16', '2026-12-17')
+    expect(screen.getByText('Nada lançado de 16 a 17 de dez.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Período/ }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Período' })).getByRole('button', { name: 'Mês inteiro' }))
+    expect(await screen.findByTestId('total')).toHaveTextContent('R$ 5.129,90')
+    expect(screen.getByRole('button', { name: 'Período Mês inteiro' })).not.toHaveClass('ativo')
+  })
+
+  it('trocar de mês volta para o mês inteiro, e voltar não traz o período de volta', async () => {
+    const { user, rerender } = montar({ 'GET /api/month?month=2027-01': () => json(200, { ...MES_API, month: '2027-01' }) })
+    await screen.findByTestId('total')
+    await escolherPeriodo(user, '2026-12-01', '2026-12-15')
+    rerender(0, '2027-01')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Período Mês inteiro' })).toBeInTheDocument())
+    rerender(0, '2026-12')
+    await waitFor(() => expect(screen.getByTestId('total')).toHaveTextContent('R$ 5.129,90'))
+    expect(screen.getByRole('button', { name: 'Período Mês inteiro' })).toBeInTheDocument()
   })
 })

@@ -1333,3 +1333,7 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .so-leitura-dados span { color: var(--luna-texto-2); }
 .so-leitura-dados strong { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .so-leitura-pessoa { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ── Feature 19: Período nos Gráficos (a folha De/Até) ── */
+.folha-periodo { display: flex; flex-direction: column; gap: 12px; }
+.folha-periodo .botao-primario { margin-top: 4px; }
