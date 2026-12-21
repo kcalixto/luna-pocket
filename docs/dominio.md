@@ -12,8 +12,8 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 | Modelo | [`model.go:37`](../backend/internal/domain/model.go) | `Entry` serve para despesa e receita; `Recurring` é o modelo fixo; `Withdrawal` é o saque |
 | Transações | [`transactions.go:18`](../backend/internal/domain/transactions.go) | `Delta` já tem sinal; o `Ledger` sabe o que está ativo ([`transactions.go:47`](../backend/internal/domain/transactions.go)) |
 | Lista limpa | [`expense.go:34`](../backend/internal/domain/expense.go) | `ViewExpense`: estado, atrasada, pessoa efetiva, valor efetivo |
-| Saque | [`withdrawal.go:12`](../backend/internal/domain/withdrawal.go) | restituído, falta, pendente |
-| Saldo | [`balance.go:6`](../backend/internal/domain/balance.go) | `Balance`, `BalanceAt` (D1), `Composition`, `ReservedByUser` |
+| Saque | [`withdrawal.go:37`](../backend/internal/domain/withdrawal.go) | restituído, falta, pendente; o sem devolução (`FromLeftovers`, feature 20) tem falta 0 e não é pendente; `PlanWithdrawal` e `PlanEditWithdrawal` recebem as sobras disponíveis (`ErrExceedsLeftovers`), `Repay` recusa o sem devolução (`ErrNotRepayable`) |
+| Saldo | [`balance.go:6`](../backend/internal/domain/balance.go) | `Balance`, `BalanceAt` (D1), `Composition`, `AvailableLeftovers` ([`balance.go:66`](../backend/internal/domain/balance.go)), `ReservedByUser` |
 | Recorrência | [`recurrence.go:34`](../backend/internal/domain/recurrence.go) | `OccurrencesBetween` junta fantasmas e registradas |
 | Contas a pagar | [`bills.go:20`](../backend/internal/domain/bills.go) | ordem e D3 |
 | Ações | [`actions.go:12`](../backend/internal/domain/actions.go) | `Reserve`, `Pay`, `Undo`, `DeleteExpense`, `Withdraw`, `Repay` devolvem transações novas; separar e pagar vão de 1 centavo até `MaxAmount` |
@@ -41,6 +41,7 @@ O pacote `backend/internal/domain` é puro: entra dado, sai dado. Não importa A
 - Despesas excluídas ficam fora das views. Os estornos delas já anulam o saldo.
 - **Escrita condicional contra corrida:** as ações validam sobre uma view lida antes. A `TransactWriteItems` precisa de condição para que duas separações ou dois "desfazer" simultâneos não gravem em dobro. Por exemplo: a chave do estorno determinística a partir do `reverses_id`, e uma versão ou condição de estado no item da despesa.
 - **Espaço de chaves:** `Recurring.ID` e `Entry.ID` podem coincidir (no seed, `internet`, `aluguel` e `condominio` são os dois). Use prefixos ou tabelas distintas.
+- **Sobras e saque sem devolução** (feature 20): `Composition` desconta das `PaidLeftovers` o valor ativo (`TxAmount`) de cada saque sem devolução e não o conta em `WithdrawalsToRepay`, então as três linhas continuam somando o `Balance`. `AvailableLeftovers` é essa linha, e é o limite. O limite ao editar é as sobras mais o valor atual, e só vale quando o valor muda. O domínio não protege a corrida: o ledger grava com a condição sobre o saldo ([ADR 0007](decisions/0007-condicao-no-saldo.md)).
 - **Dono do saque:** `Repay` não confere quem restitui. A API (features 02 e 11) recusa a restituição e a edição por quem não é o `ResponsibleUserID`.
 
 ## Armadilhas

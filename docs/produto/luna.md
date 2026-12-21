@@ -118,6 +118,11 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
   - **Só o responsável pode restituir.** Não há troca de responsável depois da criação.
   - O saque pendente aparece na home de quem é o responsável. A outra pessoa só o vê ao abrir essa home, em modo leitura.
 - **Restituição parcial** é permitida. O app registra cada valor restituído e o valor que ainda falta.
+- **Saque sem devolução** (feature 20): no formulário, o interruptor "Sacar das sobras · não precisa devolver" tira o valor das **sobras de contas pagas** em vez de pegar emprestado do separado.
+  - **Limite:** as sobras acumuladas dos dois no momento do saque. Ao editar o valor, o limite é as sobras mais o valor atual. Sem sobras, a opção fica desligada.
+  - **Não se restitui** e não aparece nas contas a pagar. Na Gestão fica numa linha recolhível própria ("N sem devolução este mês"), com o selo "Sem devolução".
+  - A linha "Sobras de contas pagas" da Gestão já vem descontada desses saques, e é exatamente o limite do próximo.
+  - Editar e excluir seguem o saque normal (só o responsável). Excluir estorna e devolve às sobras. A opção não muda depois de lançado.
 
 ### Categoria
 - **Campos:** nome, cor e ícone (Lucide).
@@ -130,9 +135,10 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
 - **Os filtros ficam no front-end**, a partir do status que a API devolve.
 - **Gráficos separados** de receitas, despesas e saques, cada um com seus filtros:
   - **Despesas:** pessoa efetiva, categoria e status (pendente, pagamento pendente ou paga).
-  - **Saques:** pessoa, categoria e estado (pendente ou restituído).
+  - **Saques:** pessoa, categoria e estado (pendente, restituído ou sem devolução).
     - "Pendente" soma o que ainda falta restituir.
     - "Restituído" soma as restituições.
+    - "Sem devolução" soma os saques das sobras (feature 20); sem filtro, eles entram pelo valor.
     - Sem filtro, mostra o valor sacado.
     - Exemplo: um saque de R$ 200 com R$ 150 devolvidos aparece com R$ 50 em pendente e R$ 150 em restituído.
   - **Receitas:** pessoa e categoria.

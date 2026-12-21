@@ -14,3 +14,4 @@ O que **não** vira ADR: regra de negócio (vive no [`CLAUDE.md`](../../CLAUDE.m
 | [0004](0004-regra-derivada-no-backend.md) | regra derivada no Go; o front só soma, agrupa e filtra |
 | [0005](0005-tabela-unica-por-tipo.md) | tabela única com partição por tipo |
 | [0006](0006-login-simples.md) | senha em texto no SSM, sem limite de tentativas |
+| [0007](0007-condicao-no-saldo.md) | limite do saque sem devolução: condição sobre o saldo materializado |
