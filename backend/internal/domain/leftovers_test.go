@@ -102,6 +102,11 @@ func TestEditLeftoverWithdrawal(t *testing.T) {
 	edit.Amount, edit.Name = 2000, "Pizza grande"
 	_, _, err = domain.PlanEditWithdrawal(v, edit, -9000, today, seqIDs())
 	assert.NoError(t, err)
+	// diminuir só devolve às sobras: vale mesmo com elas negativas
+	edit.Amount = 1000
+	_, txs, err = domain.PlanEditWithdrawal(v, edit, -5000, today, seqIDs())
+	require.NoError(t, err)
+	assert.Len(t, txs, 2)
 }
 
 func TestRepayLeftoverWithdrawal(t *testing.T) {

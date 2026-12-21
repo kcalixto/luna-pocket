@@ -84,7 +84,8 @@ func (s *Service) EditWithdrawal(ctx context.Context, userID, id string, in doma
 		}
 		// mudar o valor do sem devolução mexe nas sobras: grava só se o saldo
 		// ainda for o lido (ADR 0007)
-		guard := v.FromLeftovers && len(txs) > 0
+		// só aumentar tira das sobras; diminuir devolve e não precisa da condição
+		guard := v.FromLeftovers && w.Amount > v.Amount
 		return withdrawalPlan{w: w, txs: txs, cat: &store.CategoryWrite{Category: cat.Value, Version: cat.Version}, guard: guard}, nil
 	})
 }

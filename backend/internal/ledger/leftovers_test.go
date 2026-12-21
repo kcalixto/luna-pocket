@@ -143,3 +143,19 @@ func TestHistoryMarksLeftoverWithdrawal(t *testing.T) {
 	}
 	assert.True(t, p.Withdrawals[v.ID].FromLeftovers)
 }
+
+// O saldo da condição é lido antes das transações: se fosse depois, um
+// movimento entre as duas leituras passaria sem a condição pegar (ADR 0007).
+func TestLeftoverReadsBalanceBeforeTransactions(t *testing.T) {
+	svc, f := setup(t)
+	ctx := context.Background()
+	f.calls = nil
+	v, err := svc.CreateWithdrawal(ctx, pizza(2000))
+	require.NoError(t, err)
+	require.Equal(t, []string{"balance", "transactions"}, f.calls[:2], "criar")
+	f.calls = nil
+	_, err = svc.EditWithdrawal(ctx, "userA", v.ID, domain.WithdrawalEdit{Date: v.Date, Name: "Pizza", CategoryID: "saude", Amount: 1000})
+	require.NoError(t, err)
+	require.Equal(t, []string{"balance", "transactions"}, f.calls[:2], "editar")
+	assert.Nil(t, f.commits[len(f.commits)-1].ExpectBalance, "diminuir não leva condição")
+}

@@ -157,7 +157,7 @@ func UndoRepayment(w WithdrawalView, date Date) (Transaction, error) {
 // PlanEditWithdrawal aplica a edição. O valor nunca fica abaixo do já
 // devolvido. Mudou o valor: estorna a transação do saque e lança outra com o
 // valor novo, e o saldo anda só a diferença. Sem mudar o valor, nenhuma
-// transação. No sem devolução, mudar o valor respeita as sobras: o limite é
+// transação. No sem devolução, aumentar o valor respeita as sobras: o limite é
 // available (AvailableLeftovers) mais o valor atual do próprio saque. A
 // marca FromLeftovers não muda.
 func PlanEditWithdrawal(v WithdrawalView, in WithdrawalEdit, available int64, date Date, newID IDFunc) (Withdrawal, []Transaction, error) {
@@ -168,7 +168,7 @@ func PlanEditWithdrawal(v WithdrawalView, in WithdrawalEdit, available int64, da
 	if in.Amount < v.Repaid {
 		return Withdrawal{}, nil, ErrBelowRepaid
 	}
-	if v.FromLeftovers && in.Amount != v.Amount && in.Amount > available+v.TxAmount {
+	if v.FromLeftovers && in.Amount > v.Amount && in.Amount > available+v.TxAmount {
 		return Withdrawal{}, nil, ErrExceedsLeftovers
 	}
 	w := v.Withdrawal
