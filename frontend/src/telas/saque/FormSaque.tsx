@@ -1,9 +1,9 @@
-import { AlignLeft, Calculator, Calendar, ChevronRight, PenLine, Tag, Trash2, Undo2, UserRound, X } from 'lucide-react'
+import { AlignLeft, Calculator, Calendar, ChevronRight, PenLine, PiggyBank, Tag, Trash2, Undo2, UserRound, X } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
 import { saldo } from '../../api/despesas'
-import { type ErroSaque, type Saque, desfazerRestituicao, editarSaque, excluirSaque, lancarSaque } from '../../api/saques'
+import { type ErroSaque, type Saque, desfazerRestituicao, editarSaque, excluirSaque, lancarSaque, lerSobras } from '../../api/saques'
 import Folha from '../../componentes/Folha'
 import Ladrilho from '../../componentes/Ladrilho'
 import OpcoesPessoa from '../../componentes/OpcoesPessoa'
@@ -34,6 +34,8 @@ const SEM_CATEGORIA = 'Escolha a categoria.'
 const SEM_DATA = 'Escolha a data.'
 const CATEGORIA_EXCLUIDA = 'Essa categoria foi excluída. Escolha outra.'
 const RESPONSAVEL = 'Responsável · quem devolve'
+const SOBRAS = 'Sacar das sobras · não precisa devolver'
+const acimaDasSobras = (limite: number) => `Acima das sobras: até ${formatarReais(limite)}.`
 
 type Erros = { valor?: string; nome?: string; categoria?: string; data?: string; geral?: string }
 
@@ -51,6 +53,8 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
   const [categoria, setCategoria] = useState<Categoria | null>(null)
   const [responsavel, setResponsavel] = useState(saque?.responsible_user_id ?? eu.id)
   const categoriaInicial = useRef(saque?.category_id)
+  // as sobras só importam ao lançar ou ao editar um sem devolução (feature 20)
+  const precisaSobras = useRef(!saque || saque.from_leftovers === true)
   const [categorias, setCategorias] = useState<Categoria[] | null | undefined>(undefined)
   const [saldoAtual, setSaldoAtual] = useState<number | null>(null)
   const [calculando, setCalculando] = useState(false)
@@ -59,7 +63,21 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
   const [erros, setErros] = useState<Erros>({})
   const [salvando, setSalvando] = useState(false)
   const [desfazendo, setDesfazendo] = useState(false)
-  const ids = { data: useId(), nome: useId(), descricao: useId(), erroValor: useId(), erroNome: useId(), erroData: useId(), erroCategoria: useId() }
+  // sem devolução (feature 20): escolhido só ao lançar; as sobras disponíveis
+  // vêm da API (undefined = lendo, null = falhou)
+  const [dasSobras, setDasSobras] = useState(saque?.from_leftovers ?? false)
+  const [sobras, setSobras] = useState<number | null | undefined>(undefined)
+  const ids = {
+    data: useId(),
+    nome: useId(),
+    descricao: useId(),
+    erroValor: useId(),
+    erroNome: useId(),
+    erroData: useId(),
+    erroCategoria: useId(),
+    sobras: useId(),
+    ajudaSobras: useId(),
+  }
 
   const carregar = useCallback(async () => {
     setCategorias(undefined)
@@ -78,6 +96,11 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
     void saldo().then((s) => {
       if (ativo) setSaldoAtual(s)
     })
+    if (precisaSobras.current) {
+      void lerSobras().then((n) => {
+        if (ativo) setSobras(n)
+      })
+    }
     return () => {
       ativo = false
     }
@@ -87,6 +110,20 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
   // lançar tira o valor; editar tira (ou devolve) só a diferença
   const delta = -(valor - (atualSaque?.amount ?? 0))
   const ultima = atualSaque?.repayments.at(-1)
+  // o limite do sem devolução: as sobras, mais o valor atual ao editar
+  const limite = typeof sobras === 'number' ? sobras + (atualSaque?.from_leftovers ? atualSaque.amount : 0) : null
+  const semSobras = !editando && typeof sobras === 'number' && sobras <= 0
+  const ajudaSobras = editando
+    ? [atualSaque?.from_leftovers && limite !== null ? `Até ${formatarReais(limite)}, o que sobrou das contas pagas.` : '', 'Não muda depois de lançado.']
+        .filter(Boolean)
+        .join(' ')
+    : sobras === undefined
+      ? ''
+      : sobras === null
+        ? 'Não deu para ler as sobras.'
+        : semSobras
+          ? 'Não há sobras para sacar.'
+          : `Até ${formatarReais(sobras)}, o que sobrou das contas pagas.`
 
   async function salvar(e: FormEvent) {
     e.preventDefault()
@@ -96,11 +133,14 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
     if (nome.trim() === '') novos.nome = SEM_NOME
     if (!categoria) novos.categoria = SEM_CATEGORIA
     if (data === '') novos.data = SEM_DATA
+    if (!novos.valor && dasSobras && limite !== null && valor > limite && valor !== atualSaque?.amount) novos.valor = acimaDasSobras(limite)
     setErros(novos)
     if (Object.keys(novos).length > 0 || !categoria) return
     const dados = { date: data, name: nome.trim(), description: descricao.trim(), category_id: categoria.id, amount: valor }
     setSalvando(true)
-    const r = atualSaque ? await editarSaque(atualSaque.id, dados) : await lancarSaque({ ...dados, responsible_user_id: responsavel })
+    const r = atualSaque
+      ? await editarSaque(atualSaque.id, dados)
+      : await lancarSaque({ ...dados, responsible_user_id: responsavel, ...(dasSobras ? { from_leftovers: true } : {}) })
     setSalvando(false)
     if (r.ok) {
       onSalvo(r.saque)
@@ -116,6 +156,10 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
         break
       case 'below_repaid':
         setErros({ valor: mensagemSaque(erro, 'salvar', atualSaque!) })
+        break
+      case 'exceeds_leftovers':
+        setErros({ valor: limite !== null ? acimaDasSobras(limite) : 'Acima das sobras de contas pagas.' })
+        void lerSobras().then(setSobras)
         break
       case 'invalid_name':
         setErros({ nome: SEM_NOME })
@@ -311,6 +355,36 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
               </span>
               <OpcoesPessoa nome="responsavel" legenda={RESPONSAVEL} users={users} eu={eu} valor={responsavel} onMudar={setResponsavel} travado={editando} />
             </div>
+          </div>
+        </div>
+
+        <div className="cartao-campos">
+          <div className="linha-campo linha-interruptor">
+            <PiggyBank size={22} className="linha-campo-icone" aria-hidden="true" />
+            <div className="linha-campo-corpo">
+              <label className="linha-interruptor-rotulo" htmlFor={ids.sobras}>
+                {SOBRAS}
+              </label>
+              {ajudaSobras && (
+                <p id={ids.ajudaSobras} className="linha-interruptor-ajuda">
+                  {ajudaSobras}
+                </p>
+              )}
+            </div>
+            <input
+              id={ids.sobras}
+              type="checkbox"
+              role="switch"
+              className="interruptor"
+              checked={dasSobras}
+              aria-checked={dasSobras}
+              disabled={editando || sobras === undefined || sobras === null || semSobras}
+              aria-describedby={ajudaSobras ? ids.ajudaSobras : undefined}
+              onChange={(e) => {
+                setDasSobras(e.target.checked)
+                limpar('valor')
+              }}
+            />
           </div>
         </div>
 

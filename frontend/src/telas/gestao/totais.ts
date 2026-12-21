@@ -54,5 +54,10 @@ export function pagasDoMes(mes: MesSomado): DespesaConta[] {
 
 // "N restituídos este mês": os saques do mês que já voltaram por inteiro
 export function restituidosDoMes(mes: MesSomado): SaqueConta[] {
-  return mes.saques.filter((s) => s.remaining === 0).sort(porData)
+  return mes.saques.filter((s) => s.remaining === 0 && !s.from_leftovers).sort(porData)
+}
+
+// os saques sem devolução com data no mês (feature 20): nada a restituir
+export function semDevolucaoDoMes(mes: MesSomado): SaqueConta[] {
+  return mes.saques.filter((s) => s.from_leftovers).sort(porData)
 }

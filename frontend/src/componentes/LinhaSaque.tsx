@@ -1,4 +1,4 @@
-import { Check, Lock } from 'lucide-react'
+import { Check, Lock, PiggyBank } from 'lucide-react'
 import type { User } from '../api/auth'
 import type { Categoria } from '../api/categorias'
 import type { SaqueConta } from '../api/despesas'
@@ -22,6 +22,8 @@ type Props = {
 // Saque nunca atrasa. O corpo e a pílula são botões irmãos. Só leitura, o
 // corpo não é botão e a pílula vira "Só leitura" com o cadeado.
 export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRestituir, soLeitura = false }: Props) {
+  // sem devolução (feature 20): saiu das sobras, sem barra nem Restituir
+  const semDevolucao = s.from_leftovers === true
   const devolvidos = `${formatarReais(s.repaid)} de ${formatarReais(s.amount)} devolvidos`
   const conteudo = (
     <>
@@ -34,8 +36,8 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
           <span className="etiqueta-saque">SAQUE</span>
           <strong className="linha-saque-nome">{s.name}</strong>
         </span>
-        <progress className="barra-devolvido" aria-label="Devolvido" value={s.repaid} max={s.amount} />
-        <span className="linha-saque-meta">{devolvidos}</span>
+        {!semDevolucao && <progress className="barra-devolvido" aria-label="Devolvido" value={s.repaid} max={s.amount} />}
+        <span className="linha-saque-meta">{semDevolucao ? 'Das sobras de contas pagas' : devolvidos}</span>
       </span>
     </>
   )
@@ -47,7 +49,9 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
         <button
           type="button"
           className="linha-despesa-corpo"
-          aria-label={`${s.name}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`}
+          aria-label={
+            semDevolucao ? `${s.name}: saque sem devolução, ${formatarReais(s.amount)}` : `${s.name}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`
+          }
           onClick={onAbrir}
         >
           {conteudo}
@@ -55,13 +59,18 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
       )}
       <span className="linha-despesa-lado">
         <span className="linha-saque-falta">
-          <span className="linha-saque-falta-rotulo">Falta</span>
-          <span className="linha-saque-falta-valor">{formatarReais(s.remaining)}</span>
+          <span className="linha-saque-falta-rotulo">{semDevolucao ? 'Valor' : 'Falta'}</span>
+          <span className="linha-saque-falta-valor">{formatarReais(semDevolucao ? s.amount : s.remaining)}</span>
         </span>
         {soLeitura ? (
           <span className="so-leitura-selo">
             <Lock size={18} aria-hidden="true" />
             Só leitura
+          </span>
+        ) : semDevolucao ? (
+          <span className="saque-sem-devolucao">
+            <PiggyBank size={18} aria-hidden="true" />
+            Sem devolução
           </span>
         ) : s.remaining === 0 ? (
           // quitado (os restituídos da Gestão, 13): nada a restituir; o corpo abre o Editar saque

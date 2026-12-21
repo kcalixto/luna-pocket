@@ -55,6 +55,8 @@ export type SaqueConta = {
   remaining: number
   // as restituições ativas, da mais antiga para a mais recente (feature 11)
   repayments: { amount: number; date: string }[]
+  // sem devolução (feature 20): saiu das sobras, não volta (remaining 0)
+  from_leftovers?: boolean
 }
 
 export type Conta = { kind: 'expense'; expense: DespesaConta } | { kind: 'withdrawal'; withdrawal: SaqueConta }

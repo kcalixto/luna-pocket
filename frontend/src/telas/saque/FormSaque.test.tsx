@@ -12,6 +12,7 @@ function montar(rotas: Rotas = {}, saque?: Saque) {
   const fetchMock = mockApi({
     'GET /api/balance': () => json(200, { balance: 83740 }),
     'GET /api/categories': () => json(200, [SAUDE]),
+    'GET /api/leftovers': () => json(200, { available: 3740 }),
     ...rotas,
   })
   const onSalvo = vi.fn<(s: Saque) => void>()
@@ -225,5 +226,96 @@ describe('Editar saque', () => {
     await user.click(within(dialogo).getByRole('button', { name: 'Excluir' }))
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Só quem fez o saque pode mexer nele.')
     expect(onExcluido).not.toHaveBeenCalled()
+  })
+})
+
+describe('Saque sem devolução (feature 20)', () => {
+  const PIZZA: Saque = { ...FARMACIA, id: 'pizza', name: 'Pizza', description: '', amount: 2000, repaid: 0, remaining: 0, repayments: [], from_leftovers: true }
+  const interruptor = (f: HTMLElement) => within(f).getByRole('switch', { name: 'Sacar das sobras · não precisa devolver' })
+
+  it('o interruptor com o limite; ligado, salvar manda from_leftovers', async () => {
+    const { user, fetchMock, onSalvo } = montar({ 'POST /api/withdrawals': () => json(201, { withdrawal: PIZZA }) })
+    const f = form('Novo saque')
+    const chave = interruptor(f)
+    expect(chave).not.toBeChecked()
+    await waitFor(() => expect(chave).toBeEnabled())
+    expect(chave).toHaveAccessibleDescription(/Até R\$\s37,40, o que sobrou das contas pagas\./)
+    await user.click(chave)
+    expect(chave).toBeChecked()
+    await valor(user, f, '20')
+    await user.type(within(f).getByLabelText('Nome'), 'Pizza')
+    await escolherSaude(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalledWith(PIZZA))
+    expect(corpoDe(fetchMock, 'POST', '/api/withdrawals')).toMatchObject({ amount: 2000, from_leftovers: true })
+  })
+
+  it('acima das sobras: o aviso no valor e nada é enviado', async () => {
+    const { user, fetchMock } = montar()
+    const f = form('Novo saque')
+    await waitFor(() => expect(interruptor(f)).toBeEnabled())
+    await user.click(interruptor(f))
+    await valor(user, f, '40')
+    await user.type(within(f).getByLabelText('Nome'), 'Pizza')
+    await escolherSaude(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    expect(within(f).getByRole('alert')).toHaveTextContent(/Acima das sobras: até R\$\s37,40\./)
+    expect(corpoDe(fetchMock, 'POST', '/api/withdrawals')).toBeUndefined()
+  })
+
+  it('a API recusa (as sobras mudaram): o mesmo aviso no valor', async () => {
+    const { user } = montar({ 'POST /api/withdrawals': () => json(400, { error: 'exceeds_leftovers' }) })
+    const f = form('Novo saque')
+    await waitFor(() => expect(interruptor(f)).toBeEnabled())
+    await user.click(interruptor(f))
+    await valor(user, f, '30')
+    await user.type(within(f).getByLabelText('Nome'), 'Pizza')
+    await escolherSaude(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    expect(await within(f).findByRole('alert')).toHaveTextContent(/Acima das sobras: até R\$\s37,40\./)
+  })
+
+  it.each([
+    [{ available: 0 }, 'Não há sobras para sacar.'],
+    [{ available: -500 }, 'Não há sobras para sacar.'],
+  ])('sem sobras (%o): desligado com o aviso', async (corpo, texto) => {
+    montar({ 'GET /api/leftovers': () => json(200, corpo) })
+    const f = form('Novo saque')
+    expect(await within(f).findByText(texto)).toBeInTheDocument()
+    expect(interruptor(f)).toBeDisabled()
+  })
+
+  it('normal desligado: o corpo não leva a marca', async () => {
+    const { user, fetchMock } = montar({ 'POST /api/withdrawals': () => json(201, { withdrawal: FARMACIA }) })
+    const f = form('Novo saque')
+    await valor(user, f, '20')
+    await user.type(within(f).getByLabelText('Nome'), 'x')
+    await escolherSaude(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    await waitFor(() => expect(corpoDe(fetchMock, 'POST', '/api/withdrawals')).toBeDefined())
+    expect(corpoDe(fetchMock, 'POST', '/api/withdrawals')).not.toHaveProperty('from_leftovers')
+  })
+
+  it('editar o sem devolução: interruptor travado e marcado; o limite é as sobras + o valor atual', async () => {
+    const { user, fetchMock } = montar({ 'GET /api/leftovers': () => json(200, { available: 1740 }) }, PIZZA)
+    const f = form('Editar saque')
+    const chave = interruptor(f)
+    expect(chave).toBeChecked()
+    expect(chave).toBeDisabled()
+    expect(await within(f).findByText(/Não muda depois de lançado\./)).toBeInTheDocument()
+    expect(chave).toHaveAccessibleDescription(/Até R\$\s37,40/)
+    await valor(user, f, '37,41')
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    expect(within(f).getByRole('alert')).toHaveTextContent(/Acima das sobras: até R\$\s37,40\./)
+    expect(corpoDe(fetchMock, 'PUT', '/api/withdrawals')).toBeUndefined()
+  })
+
+  it('editar o normal: interruptor travado desmarcado e nenhuma leitura das sobras', async () => {
+    const { fetchMock } = montar({}, FARMACIA)
+    const f = form('Editar saque')
+    expect(interruptor(f)).not.toBeChecked()
+    expect(interruptor(f)).toBeDisabled()
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/categories')).toBe(true))
+    expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/leftovers')).toBe(false)
   })
 })

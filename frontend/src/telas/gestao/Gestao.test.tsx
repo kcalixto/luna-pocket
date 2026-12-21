@@ -141,6 +141,45 @@ describe('Gestão (07-aceite)', () => {
     expect(screen.getByRole('dialog', { name: 'Editar saque' })).toBeInTheDocument()
   })
 
+  it('sem devolução (feature 20): linha recolhível própria com o selo, fora dos restituídos; as sobras vêm líquidas da API', async () => {
+    const pizza = { ...saque('pizza', 'Pizza', '2026-12-16', 'lazer', 2000, 'userA', 0), remaining: 0, from_leftovers: true }
+    const { user } = montar({
+      'GET /api/month?month=2026-12': () =>
+        json(200, { ...MES_API, balance: 81740, composition: { ...MES_API.composition, paid_leftovers: 1740 }, withdrawals: [FARMACIA, PRESENTE, pizza] }),
+    })
+    const card = await screen.findByRole('region', { name: 'Saldo reservado · conta conjunta' })
+    expect(within(within(card).getByRole('list', { name: 'De onde vem o saldo' })).getAllByRole('listitem')[2]).toHaveTextContent(
+      /Sobras de contas pagas\s*\+R\$\s17,40/,
+    )
+    const secao = screen.getByRole('region', { name: /Saques a restituir/ })
+    expect(within(secao).getByRole('heading')).toHaveTextContent('Saques a restituir · 2')
+    expect(within(secao).queryByRole('button', { name: /restituídos? este mês/ })).not.toBeInTheDocument()
+    const linha = within(secao).getByRole('button', { name: /1 sem devolução este mês/ })
+    expect(linha).toHaveTextContent(/1 sem devolução este mês\s*R\$\s20,00/)
+    await user.click(linha)
+    const lista = within(secao).getByRole('list', { name: 'Sem devolução este mês' })
+    expect(within(lista).getByText('Sem devolução', { selector: '.saque-sem-devolucao' })).toBeInTheDocument()
+    expect(within(lista).queryByRole('button', { name: /^Restituir/ })).not.toBeInTheDocument()
+    expect(within(lista).queryByRole('progressbar')).not.toBeInTheDocument()
+    await user.click(within(lista).getByRole('button', { name: 'Pizza: saque sem devolução, R$\u00a020,00' }))
+    expect(screen.getByRole('dialog', { name: 'Editar saque' })).toBeInTheDocument()
+  })
+
+  it('só um sem devolução no mês: a seção não diz "Nenhum saque a restituir."', async () => {
+    const pizza = { ...saque('pizza', 'Pizza', '2026-12-16', 'lazer', 2000, 'userA', 0), remaining: 0, from_leftovers: true }
+    montar({
+      'GET /api/month?month=2026-12': () => json(200, { ...MES_API, withdrawals: [pizza] }),
+      'GET /api/bills?month=2026-12&user=all': () =>
+        json(
+          200,
+          CONTAS_TODOS.filter((c) => c.kind === 'expense'),
+        ),
+    })
+    const secao = await screen.findByRole('region', { name: /Saques a restituir/ })
+    expect(within(secao).queryByText('Nenhum saque a restituir.')).not.toBeInTheDocument()
+    expect(within(secao).getByRole('button', { name: /1 sem devolução este mês/ })).toBeInTheDocument()
+  })
+
   it('separar pela Gestão recarrega tudo e avisa a Casca', async () => {
     const luz = MES_API.expenses.find((d) => d.id === 'luz')!
     const separada = { ...luz, status: 'reserved' as const, reservation: { user_id: 'userA', amount: 21000, date: '2026-12-16' } }
