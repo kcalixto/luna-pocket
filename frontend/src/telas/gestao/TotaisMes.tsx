@@ -26,7 +26,8 @@ export default function TotaisMes({ totais: t, users }: Props) {
     },
     {
       titulo: 'Saques',
-      detalhe: `restituído ${formatarReais(t.restituido)} · falta ${formatarReais(t.falta)}`,
+      // o sem devolução (feature 20) entra no total; aparece só quando há
+      detalhe: `restituído ${formatarReais(t.restituido)} · falta ${formatarReais(t.falta)}${t.semDevolucao > 0 ? ` · sem devolução ${formatarReais(t.semDevolucao)}` : ''}`,
       valor: t.saques,
       Icone: HandCoins,
       classe: 'total-saques',

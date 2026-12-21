@@ -1353,6 +1353,8 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
   content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
   background: var(--luna-texto-2); transition: transform 0.15s;
 }
+/* o toque vale 44 px de altura: o ::before invisível estende a área do input */
+.interruptor::before { content: ''; position: absolute; inset: -7px -4px; }
 .interruptor:checked { background: var(--luna-luar); border-color: var(--luna-luar); }
 .interruptor:checked::after { transform: translateX(20px); background: var(--luna-noite); }
 .interruptor:disabled { opacity: 0.5; cursor: default; }

@@ -17,6 +17,7 @@ describe('totaisGestao (07-aceite, Gestão)', () => {
       saques: 50000,
       restituido: 15000,
       falta: 35000,
+      semDevolucao: 0,
     })
   })
 
@@ -38,6 +39,7 @@ describe('totaisGestao (07-aceite, Gestão)', () => {
       saques: 0,
       restituido: 0,
       falta: 0,
+      semDevolucao: 0,
     })
   })
 })

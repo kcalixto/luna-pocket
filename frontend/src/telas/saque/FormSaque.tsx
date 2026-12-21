@@ -133,7 +133,8 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
     if (nome.trim() === '') novos.nome = SEM_NOME
     if (!categoria) novos.categoria = SEM_CATEGORIA
     if (data === '') novos.data = SEM_DATA
-    if (!novos.valor && dasSobras && limite !== null && valor > limite && valor !== atualSaque?.amount) novos.valor = acimaDasSobras(limite)
+    // só aumentar tira das sobras (diminuir devolve, mesmo com elas negativas)
+    if (!novos.valor && dasSobras && limite !== null && valor > limite && valor > (atualSaque?.amount ?? 0)) novos.valor = acimaDasSobras(limite)
     setErros(novos)
     if (Object.keys(novos).length > 0 || !categoria) return
     const dados = { date: data, name: nome.trim(), description: descricao.trim(), category_id: categoria.id, amount: valor }
@@ -158,8 +159,12 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
         setErros({ valor: mensagemSaque(erro, 'salvar', atualSaque!) })
         break
       case 'exceeds_leftovers':
-        setErros({ valor: limite !== null ? acimaDasSobras(limite) : 'Acima das sobras de contas pagas.' })
-        void lerSobras().then(setSobras)
+        // as sobras mudaram: relê e o aviso já traz o limite novo
+        void lerSobras().then((n) => {
+          setSobras(n)
+          const novo = typeof n === 'number' ? n + (atualSaque?.from_leftovers ? atualSaque.amount : 0) : null
+          setErros({ valor: novo !== null ? acimaDasSobras(novo) : 'Acima das sobras de contas pagas.' })
+        })
         break
       case 'invalid_name':
         setErros({ nome: SEM_NOME })
@@ -378,7 +383,8 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
               className="interruptor"
               checked={dasSobras}
               aria-checked={dasSobras}
-              disabled={editando || sobras === undefined || sobras === null || semSobras}
+              // ligado, sempre dá para desligar (as sobras podem ter acabado depois)
+              disabled={editando || (!dasSobras && (sobras === undefined || sobras === null || semSobras))}
               aria-describedby={ajudaSobras ? ids.ajudaSobras : undefined}
               onChange={(e) => {
                 setDasSobras(e.target.checked)

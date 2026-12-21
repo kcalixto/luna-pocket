@@ -171,3 +171,14 @@ Nenhuma: o escopo é o das respostas 15 a 20. Decisões que o handoff não cobre
 - **Gestão**: os sem devolução ficam numa linha recolhível própria, depois dos restituídos.
 - **Corrida**: a condição no saldo dá `409` a um saque sem devolução se qualquer movimento de dinheiro acontecer no meio, mesmo um que não mexa nas sobras. É raro, e basta tentar de novo.
 - **Sobras negativas** depois do saque (por pagar acima do separado, desfazer pagamento ou excluir despesa paga) continuam permitidas, como o saldo negativo.
+
+## Decisões na implementação (para o dono conferir no fechamento)
+- **Diminuir um sem devolução sempre passa**, mesmo com as sobras negativas. O limite "sobras + valor atual" só vale para aumentar, porque diminuir só devolve às sobras. Diminuir também não leva a condição sobre o saldo. Sem isso, com as sobras negativas a única saída seria excluir o saque.
+- **Interruptor ligado sempre desliga**: se as sobras acabam depois de ligar (o outro sacou antes), dá para desligar e lançar como saque normal sem perder o formulário. Uma recusa `exceeds_leftovers` relê as sobras, e o aviso já traz o limite novo.
+- **Totais do mês da Gestão**: a linha Saques soma o sem devolução no total, e o detalhe ganha "· sem devolução R$ X" quando há algum, para fechar a conta (R$ 520,00 = restituído R$ 150,00 + falta R$ 350,00 + sem devolução R$ 20,00).
+- **Textos que não estavam na lista**:
+  - na linha do saque, "Das sobras de contas pagas" no lugar dos devolvidos e "Valor" no lugar de "Falta";
+  - no saque só leitura, a linha "Devolução · Sem devolução";
+  - no formulário, "Não deu para ler as sobras." quando a leitura falha (o interruptor fica desligado);
+  - "· sem devolução R$ X" nos totais.
+- **Risco residual da corrida** (registrado no [ADR 0007](../decisions/0007-condicao-no-saldo.md)): dois movimentos que se anulam no saldo, dentro dos mesmos milissegundos, podem deixar as sobras um pouco negativas.

@@ -151,6 +151,9 @@ describe('Gestão (07-aceite)', () => {
     expect(within(within(card).getByRole('list', { name: 'De onde vem o saldo' })).getAllByRole('listitem')[2]).toHaveTextContent(
       /Sobras de contas pagas\s*\+R\$\s17,40/,
     )
+    // o total de saques fecha: restituído + falta + sem devolução
+    const totais = within(screen.getByRole('list', { name: 'Totais do mês' })).getAllByRole('listitem')[2]!
+    expect(totais).toHaveTextContent(/restituído R\$\s150,00 · falta R\$\s350,00 · sem devolução R\$\s20,00.*R\$\s520,00/)
     const secao = screen.getByRole('region', { name: /Saques a restituir/ })
     expect(within(secao).getByRole('heading')).toHaveTextContent('Saques a restituir · 2')
     expect(within(secao).queryByRole('button', { name: /restituídos? este mês/ })).not.toBeInTheDocument()
