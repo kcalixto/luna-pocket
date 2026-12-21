@@ -1337,3 +1337,6 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* ── Feature 19: Período nos Gráficos (a folha De/Até) ── */
 .folha-periodo { display: flex; flex-direction: column; gap: 12px; }
 .folha-periodo .botao-primario { margin-top: 4px; }
+/* o rótulo com o período ("restituído · 10 a 15 de dez.") quebra dentro do furo do anel (r 70) em vez de encostar no traço */
+.anel-centro { padding: 0 36px; }
+.anel-rotulo { line-height: 1.3; }

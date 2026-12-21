@@ -136,21 +136,23 @@ export default function Graficos({ mes, users, versao }: Props) {
   const pessoa = f.pessoa || undefined
   const cat = f.categoria || undefined
   const nome = periodo ? rotuloPeriodo(periodo) : nomeMes(mes)
+  // no centro do anel o período não quebra ao meio ("1 a 15 de dez." numa linha só)
+  const noAnel = nome.replaceAll(' ', '\u00a0')
   // "dez." já fecha a frase: sem ponto a mais
   const vazio = periodo ? `Nada lançado ${periodo.de === periodo.ate ? 'em' : 'de'} ${nome}`.replace(/\.?$/, '.') : `Nada lançado em ${nome}.`
   if (aba === 'despesas') {
     const filtro: FiltroDespesas = { pessoa, categoria: cat, status: (f.status || undefined) as StatusDespesa | undefined }
     fatias = porCategoriaDespesas(dados.despesas, filtro)
-    rotulo = `despesas · ${nome}`
+    rotulo = `despesas · ${noAnel}`
     campos = ['pessoa', 'categoria', 'status']
   } else if (aba === 'saques') {
     const filtro: FiltroSaques = { pessoa, categoria: cat, estado: (f.estado || undefined) as EstadoSaque | undefined }
     fatias = porCategoriaSaques(dados.saques, filtro)
-    rotulo = filtro.estado === 'pendente' ? 'falta restituir' : filtro.estado === 'restituido' ? `restituído · ${nome}` : `saques · ${nome}`
+    rotulo = filtro.estado === 'pendente' ? 'falta restituir' : filtro.estado === 'restituido' ? `restituído · ${noAnel}` : `saques · ${noAnel}`
     campos = ['pessoa', 'categoria', 'estado']
   } else {
     fatias = porCategoriaReceitas(dados.receitas, { pessoa, categoria: cat })
-    rotulo = `receitas · ${nome}`
+    rotulo = `receitas · ${noAnel}`
     campos = ['pessoa', 'categoria']
   }
 
