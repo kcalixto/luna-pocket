@@ -125,7 +125,7 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
 - **Mover para outra categoria:** transfere todos os lançamentos de uma categoria para outra. É o passo anterior ao delete.
 
 ### Gráficos
-- **Período:** sempre um mês. O que conta é o mês da data do lançamento.
+- **Período:** sempre um mês. O que conta é o mês da data do lançamento. Dentro do mês, um recorte de dias (De/Até) pela data do lançamento; trocar de mês volta ao mês inteiro (feature 19).
 - **O que mostram:** receitas, despesas e saques, agrupados por categoria.
 - **Os filtros ficam no front-end**, a partir do status que a API devolve.
 - **Gráficos separados** de receitas, despesas e saques, cada um com seus filtros:

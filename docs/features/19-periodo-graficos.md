@@ -1,6 +1,6 @@
 # 19 · Período nos Gráficos
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 11 a 14)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 11 a 14)
 
 ## Objetivo
 Nos Gráficos, recortar o mês do seletor em um período de dias (de X a Y) e ver todos os cartões só com o que tem data nesse período.
@@ -47,25 +47,25 @@ Sem mudança.
 ## Critérios de aceite
 Números das fixtures de dezembro do seed (`telas/gestao/fixtures-teste.ts`, hoje 16/12/2026). Mês inteiro, para comparar: despesas R$ 5.129,90; % da renda UserA 51,8% e UserB 29,4%.
 
-- [ ] **Chip**: abre em "Período Mês inteiro", apagado, nas três abas. Depois de aplicar de 1 a 15 fica "Período 1 a 15 de dez.", aceso, e continua assim ao trocar de aba. De 6 a 6 mostra "6 de dez.".
-- [ ] **Folha**: abre com De 2026-12-01 e Até 2026-12-31, com `min` e `max` iguais a esses. De 15 e Até 10 desligam o "Aplicar" e mostram "A data inicial vem depois da final.". "Mês inteiro" volta ao padrão. Esc fecha sem mudar.
-- [ ] **Despesas de 1 a 15 de dez.**:
+- [x] **Chip**: abre em "Período Mês inteiro", apagado, nas três abas. Depois de aplicar de 1 a 15 fica "Período 1 a 15 de dez.", aceso, e continua assim ao trocar de aba. De 6 a 6 mostra "6 de dez.".
+- [x] **Folha**: abre com De 2026-12-01 e Até 2026-12-31, com `min` e `max` iguais a esses. De 15 e Até 10 desligam o "Aplicar" e mostram "A data inicial vem depois da final.". "Mês inteiro" volta ao padrão. Esc fecha sem mudar.
+- [x] **Despesas de 1 a 15 de dez.**:
   - total no centro **R$ 3.870,00**, com o rótulo "despesas · 1 a 15 de dez.";
   - legenda: Moradia R$ 3.080,00 · Móveis R$ 450,00 · Contas da casa R$ 340,00;
   - Streaming (18), Internet (20), Água (22), Plano pet (25) e Mercado (28) ficam fora. Gás (data 14, separado no dia 13) entra pela data dele.
-- [ ] **% da renda de 1 a 15 de dez.**: UserA **49,1%** (R$ 3.190,00 de R$ 6.500,00) e UserB **11,3%** (R$ 680,00 de R$ 6.000,00), com "da receita do período" no texto.
-- [ ] **De 10 a 15 de dez.**:
+- [x] **% da renda de 1 a 15 de dez.**: UserA **49,1%** (R$ 3.190,00 de R$ 6.500,00) e UserB **11,3%** (R$ 680,00 de R$ 6.000,00), com "da receita do período" no texto.
+- [x] **De 10 a 15 de dez.**:
   - despesas R$ 790,00 (Móveis R$ 450,00 · Contas da casa R$ 340,00);
   - o chip Categoria oferece só Todas, Contas da casa e Móveis;
   - com Moradia escolhida antes, a categoria vale como Todas;
   - receitas: só a de R$ 800,00 de UserB (dia 12). % da renda: UserA "—" (R$ 790,00 de R$ 0,00), UserB 0,0%.
-- [ ] **Saques**:
+- [x] **Saques**:
   - de 1 a 5 de dez., só Farmácia: total R$ 200,00; "Cada saque, dividido" mostra Restituído R$ 150,00 e Pendente R$ 50,00 (os de hoje);
   - Estado Pendente: "falta restituir" R$ 50,00;
   - de 10 a 15 de dez.: "Nada lançado de 10 a 15 de dez." e "Nenhum saque com esses filtros.".
-- [ ] **Vazio**: despesas de 16 a 17 de dez. dão "Nada lançado de 16 a 17 de dez.". Com outro filtro, "Nada para mostrar com esses filtros." como hoje.
-- [ ] **Trocar de mês** (dezembro com período → janeiro) volta para "Mês inteiro", e voltar a dezembro não traz o período de volta.
-- [ ] Toques ≥ 44 px, rótulos nos campos De e Até, e o erro ligado ao campo (`aria-describedby`).
+- [x] **Vazio**: despesas de 16 a 17 de dez. dão "Nada lançado de 16 a 17 de dez.". Com outro filtro, "Nada para mostrar com esses filtros." como hoje.
+- [x] **Trocar de mês** (dezembro com período → janeiro) volta para "Mês inteiro", e voltar a dezembro não traz o período de volta.
+- [x] Toques ≥ 44 px, rótulos nos campos De e Até, e o erro ligado ao campo (`aria-describedby`).
 
 ## Plano de testes (TDD)
 1. Front `src/telas/graficos/periodo.test.ts`, table-driven:
@@ -83,6 +83,6 @@ Números das fixtures de dezembro do seed (`telas/gestao/fixtures-teste.ts`, hoj
 
 ## Perguntas em aberto
 Nenhuma: o escopo é o das respostas 11 a 14. Decisões de tela que o handoff não cobre, para o dono aprovar junto com esta spec:
-- **Textos**: "Período", "Mês inteiro", "De", "Até", "Aplicar", "A data inicial vem depois da final.", "Nada lançado de X a Y." e "da receita do período".
+- **Textos**: "Período", "Mês inteiro", "De", "Até", "Aplicar", "A data inicial vem depois da final.", "Nada lançado de X a Y." (num dia só, "Nada lançado em 6 de dez.") e "da receita do período".
 - **Um período para as três abas** (os outros filtros são por aba). Recomendação: um só, porque é o recorte de tempo da tela inteira.
 - **Campos de data nativos** (`type="date"`, como nos formulários), sem calendário próprio.

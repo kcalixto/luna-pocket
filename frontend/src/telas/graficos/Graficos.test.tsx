@@ -284,6 +284,18 @@ describe('Gráficos: período (feature 19)', () => {
     expect(screen.getByRole('region', { name: 'Cada saque, dividido' })).toHaveTextContent('Nenhum saque com esses filtros.')
   })
 
+  it('receitas de 10 a 15: só a de UserB do dia 12; um dia só sem nada diz "em"', async () => {
+    const { user } = montar()
+    await screen.findByTestId('total')
+    await user.click(screen.getByRole('button', { name: 'Receitas' }))
+    await escolherPeriodo(user, '2026-12-10', '2026-12-15')
+    expect(screen.getByTestId('total')).toHaveTextContent('R$ 800,00')
+    expect(screen.getByTestId('rotulo')).toHaveTextContent('receitas · 10 a 15 de dez.')
+    expect(linhas()).toEqual([expect.stringMatching(/^Salário\s*R\$\s800,00\s*100,0%$/)])
+    await escolherPeriodo(user, '2026-12-06', '2026-12-06')
+    expect(screen.getByText('Nada lançado em 6 de dez.')).toBeInTheDocument()
+  })
+
   it('vazio no período; Mês inteiro volta ao padrão', async () => {
     const { user } = montar()
     await screen.findByTestId('total')
