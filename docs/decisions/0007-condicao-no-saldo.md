@@ -10,7 +10,7 @@ As escritas de dinheiro só travam o objeto que mudam (a versão da despesa ou d
 ## Decisão
 - **Condição sobre o saldo**: `store.Change.ExpectBalance *int64`. Quando ele é dado, o `Update` do item de saldo da mesma `TransactWriteItems` leva `amount = :b`. Quando o valor lido é 0, leva `attribute_not_exists(amount) OR amount = :b`, porque o item pode ainda não existir. Se falhar, a transação inteira cai e vira `ErrConflict` → `409` (`backend/internal/store/store.go`).
 - **Ler o saldo antes de carregar**: `ledger.balanceThenLoad` (`backend/internal/ledger/withdrawal.go`). Toda escrita de dinheiro passa pelo item de saldo. Se nada mudar o saldo entre a leitura e a gravação, o que foi carregado depois da leitura está completo. Se algo mudar, a condição derruba a gravação.
-- **Só onde há limite**: ao criar um saque sem devolução e ao editar o valor de um. As outras escritas continuam sem condição, para não gerar conflito à toa entre os dois usuários.
+- **Só onde há limite**: ao criar um saque sem devolução e ao aumentar o valor de um (diminuir só devolve às sobras). As outras escritas continuam sem condição, para não gerar conflito à toa entre os dois usuários.
 - O front já trata o `409` com a mensagem de conflito, e o usuário tenta de novo com as sobras relidas.
 
 ## Consequências
