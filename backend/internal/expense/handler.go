@@ -39,6 +39,7 @@ type Service interface {
 	EditWithdrawal(ctx context.Context, userID, withdrawalID string, in domain.WithdrawalEdit) (domain.WithdrawalView, error)
 	DeleteWithdrawal(ctx context.Context, userID, withdrawalID string) error
 	History(ctx context.Context, f ledger.HistoryFilter, cursor string, limit int) (ledger.HistoryPage, error)
+	Leftovers(ctx context.Context) (int64, error)
 }
 
 // Handler expõe as rotas de despesa (atrás da sessão).
@@ -150,6 +151,7 @@ type withdrawalJSON struct {
 	Repaid            int64           `json:"repaid"`
 	Remaining         int64           `json:"remaining"`
 	Repayments        []repaymentJSON `json:"repayments"`
+	FromLeftovers     bool            `json:"from_leftovers"` // sem devolução (feature 20)
 }
 
 // repaymentJSON é uma restituição ativa (da mais antiga para a mais recente).
@@ -187,7 +189,7 @@ func toWithdrawalJSON(v domain.WithdrawalView) *withdrawalJSON {
 	return &withdrawalJSON{
 		ID: v.ID, Date: v.Date.String(), Name: v.Name, Description: v.Description, CategoryID: v.CategoryID,
 		Amount: v.Amount, ResponsibleUserID: v.ResponsibleUserID, Repaid: v.Repaid, Remaining: v.Remaining,
-		Repayments: repaymentsJSON(v.Repayments),
+		Repayments: repaymentsJSON(v.Repayments), FromLeftovers: v.FromLeftovers,
 	}
 }
 
@@ -386,6 +388,8 @@ var badRequests = []struct {
 	{domain.ErrInvalidDescription, "invalid_description"},
 	{domain.ErrExceedsRemaining, "exceeds_remaining"},
 	{domain.ErrBelowRepaid, "below_repaid"},
+	{domain.ErrExceedsLeftovers, "exceeds_leftovers"},
+	{domain.ErrNotRepayable, "not_repayable"},
 	{domain.ErrInvalidInstallments, "invalid_installments"},
 	{domain.ErrInvalidScope, "invalid_scope"},
 	{domain.ErrDateOutsideMonth, "date_outside_month"},

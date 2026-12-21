@@ -92,6 +92,9 @@ type Withdrawal struct {
 	CategoryID        string
 	Amount            int64
 	ResponsibleUserID string // só ele restitui, edita e exclui
+	// FromLeftovers marca o saque sem devolução (feature 20): sai das sobras
+	// de contas pagas e não volta. Escolhido ao lançar, nunca muda.
+	FromLeftovers bool
 	// Deleted marca o saque excluído (feature 11): nada é apagado.
 	Deleted bool
 }

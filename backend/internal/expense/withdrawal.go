@@ -15,6 +15,7 @@ type newWithdrawalJSON struct {
 	CategoryID        string `json:"category_id"`
 	Amount            int64  `json:"amount"`
 	ResponsibleUserID string `json:"responsible_user_id"`
+	FromLeftovers     bool   `json:"from_leftovers"` // sem devolução (feature 20)
 }
 
 // editWithdrawalJSON não tem responsável: ele não muda depois de lançado
@@ -46,7 +47,7 @@ func (h *Handler) CreateWithdrawal(c *gin.Context) {
 	}
 	v, err := h.svc.CreateWithdrawal(c.Request.Context(), domain.NewWithdrawal{
 		Date: date, Name: in.Name, Description: in.Description, CategoryID: in.CategoryID,
-		Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID,
+		Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID, FromLeftovers: in.FromLeftovers,
 	})
 	if err != nil {
 		fail(c, err)
@@ -110,4 +111,15 @@ func respondWithdrawal(c *gin.Context, v domain.WithdrawalView, err error) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"withdrawal": toWithdrawalJSON(v)})
+}
+
+// Leftovers atende GET /api/leftovers: as sobras disponíveis para um saque
+// sem devolução, {available} em centavos (pode ser ≤ 0; feature 20).
+func (h *Handler) Leftovers(c *gin.Context) {
+	n, err := h.svc.Leftovers(c.Request.Context())
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"available": n})
 }

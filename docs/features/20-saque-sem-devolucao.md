@@ -1,6 +1,6 @@
 # 20 · Saque sem devolução
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 15 a 20; a 16 respondida na rodada 2)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 15 a 20; a 16 respondida na rodada 2)
 
 ## Objetivo
 Sacar o que sobrou das contas pagas ("Sobras de contas pagas") sem precisar devolver: um saque que não entra em "Contas a pagar", não pede restituição e baixa as sobras.

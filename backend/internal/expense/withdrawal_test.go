@@ -31,7 +31,7 @@ func (s *stubService) CreateWithdrawal(_ context.Context, in domain.NewWithdrawa
 	if s.createErr != nil {
 		return domain.WithdrawalView{}, s.createErr
 	}
-	w := domain.Withdrawal{ID: "novo", Date: in.Date, Name: in.Name, Description: in.Description, CategoryID: in.CategoryID, Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID}
+	w := domain.Withdrawal{ID: "novo", Date: in.Date, Name: in.Name, Description: in.Description, CategoryID: in.CategoryID, Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID, FromLeftovers: in.FromLeftovers}
 	return domain.ViewWithdrawal(w, domain.NewLedger(nil)), nil
 }
 

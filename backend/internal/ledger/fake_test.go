@@ -177,6 +177,10 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 			return fmt.Errorf("%w: %s", store.ErrConflict, t.ID)
 		}
 	}
+	// a condição do saldo (feature 20): só passa se ainda for o lido
+	if c.ExpectBalance != nil && len(c.Transactions) > 0 && *c.ExpectBalance != f.balance {
+		return fmt.Errorf("%w: saldo %d, esperado %d", store.ErrConflict, f.balance, *c.ExpectBalance)
+	}
 	for _, w := range c.Entries {
 		f.entries[string(w.Kind)+"|"+w.Entry.ID] = store.Versioned[domain.Entry]{Value: w.Entry, Version: w.Version + 1}
 	}

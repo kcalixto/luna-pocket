@@ -26,8 +26,10 @@ func BalanceAt(l Ledger, cutoff Date) int64 {
 // BalanceComposition são as três parcelas mostradas sob o saldo na Gestão.
 type BalanceComposition struct {
 	ReservedAwaiting   int64 // separado aguardando pagamento
-	WithdrawalsToRepay int64 // saques a restituir
-	PaidLeftovers      int64 // sobras de contas pagas: Σ (separado − pago)
+	WithdrawalsToRepay int64 // saques a restituir (o sem devolução não tem)
+	// PaidLeftovers são as sobras de contas pagas, Σ (separado − pago), menos
+	// os saques sem devolução ativos (feature 20): é o limite do próximo.
+	PaidLeftovers int64
 }
 
 // Total soma as parcelas: é igual ao Balance.
@@ -50,9 +52,19 @@ func Composition(expenses []ExpenseView, withdrawals []WithdrawalView) BalanceCo
 		}
 	}
 	for _, w := range withdrawals {
+		if w.FromLeftovers {
+			c.PaidLeftovers -= w.TxAmount // a transação ativa: 0 se excluído
+			continue
+		}
 		c.WithdrawalsToRepay += w.Remaining
 	}
 	return c
+}
+
+// AvailableLeftovers são as sobras que um saque sem devolução pode levar:
+// a linha "Sobras de contas pagas". Pode ser ≤ 0.
+func AvailableLeftovers(expenses []ExpenseView, withdrawals []WithdrawalView) int64 {
+	return Composition(expenses, withdrawals).PaidLeftovers
 }
 
 // ReservedByUser é o separado aguardando pagamento por pessoa efetiva.
