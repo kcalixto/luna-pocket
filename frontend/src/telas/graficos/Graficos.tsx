@@ -59,6 +59,7 @@ const ESTADO: Opcao[] = [
   { valor: '', nome: 'Todos' },
   { valor: 'pendente', nome: 'Pendente' },
   { valor: 'restituido', nome: 'Restituído' },
+  { valor: 'sem-devolucao', nome: 'Sem devolução' },
 ]
 const TITULO: Record<Campo, string> = { pessoa: 'Pessoa', categoria: 'Categoria', status: 'Status', estado: 'Estado' }
 
@@ -148,7 +149,14 @@ export default function Graficos({ mes, users, versao }: Props) {
   } else if (aba === 'saques') {
     const filtro: FiltroSaques = { pessoa, categoria: cat, estado: (f.estado || undefined) as EstadoSaque | undefined }
     fatias = porCategoriaSaques(dados.saques, filtro)
-    rotulo = filtro.estado === 'pendente' ? 'falta restituir' : filtro.estado === 'restituido' ? `restituído · ${noAnel}` : `saques · ${noAnel}`
+    rotulo =
+      filtro.estado === 'pendente'
+        ? 'falta restituir'
+        : filtro.estado === 'restituido'
+          ? `restituído · ${noAnel}`
+          : filtro.estado === 'sem-devolucao'
+            ? `sem devolução · ${noAnel}`
+            : `saques · ${noAnel}`
     campos = ['pessoa', 'categoria', 'estado']
   } else {
     fatias = porCategoriaReceitas(dados.receitas, { pessoa, categoria: cat })

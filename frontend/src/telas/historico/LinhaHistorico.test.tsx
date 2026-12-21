@@ -65,3 +65,14 @@ describe('LinhaHistorico (feature 18)', () => {
     expect(screen.getByRole('button', { name: /^Sofá · 4\/10: Separação/ })).toBeInTheDocument()
   })
 })
+
+describe('LinhaHistorico: saque sem devolução (feature 20)', () => {
+  it('o tipo do saque e o do estorno dele', () => {
+    const saque = { ...item('tx-presente-withdrawal'), from_leftovers: true }
+    montar(saque)
+    expect(screen.getByRole('button', { name: /^Presente da mãe: Saque sem devolução, / })).toBeInTheDocument()
+    const estorno: ItemHistorico = { ...saque, id: 'rev#x', kind: 'reversal', amount: 30000, reverses_id: saque.id, reverses_kind: 'withdrawal', deleted: true }
+    montar(estorno, null)
+    expect(screen.getByText(/^Estorno de saque sem devolução · excluído$/)).toBeInTheDocument()
+  })
+})

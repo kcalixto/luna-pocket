@@ -20,14 +20,24 @@ export default function SaqueSoLeitura({ saque: s, categoria, responsavel, onFec
           {formatarReais(s.amount)}
         </strong>
         <ul className="so-leitura-dados" aria-label="Dados do saque">
-          <li>
-            <span>Restituído</span>
-            <strong>{formatarReais(s.repaid)}</strong>
-          </li>
-          <li>
-            <span>Falta</span>
-            <strong>{formatarReais(s.remaining)}</strong>
-          </li>
+          {s.from_leftovers ? (
+            // sem devolução (feature 20): saiu das sobras, nada a restituir
+            <li>
+              <span>Devolução</span>
+              <strong>Sem devolução</strong>
+            </li>
+          ) : (
+            <>
+              <li>
+                <span>Restituído</span>
+                <strong>{formatarReais(s.repaid)}</strong>
+              </li>
+              <li>
+                <span>Falta</span>
+                <strong>{formatarReais(s.remaining)}</strong>
+              </li>
+            </>
+          )}
           <li>
             <span>Data</span>
             <strong>{dataCurta(s.date)}</strong>

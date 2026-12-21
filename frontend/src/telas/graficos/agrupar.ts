@@ -8,7 +8,8 @@ import type { Receita } from '../../api/receitas'
 export type Fatia = { categoriaId: string; valor: number }
 
 export type StatusDespesa = DespesaConta['status']
-export type EstadoSaque = 'pendente' | 'restituido'
+// sem-devolucao: os saques das sobras (feature 20), fora de Pendente e de Restituído
+export type EstadoSaque = 'pendente' | 'restituido' | 'sem-devolucao'
 export type FiltroDespesas = { pessoa?: string; categoria?: string; status?: StatusDespesa }
 export type FiltroSaques = { pessoa?: string; categoria?: string; estado?: EstadoSaque }
 export type FiltroReceitas = { pessoa?: string; categoria?: string }
@@ -37,7 +38,7 @@ export function porCategoriaDespesas(despesas: DespesaConta[], f: FiltroDespesas
 export function porCategoriaSaques(saques: SaqueConta[], f: FiltroSaques): Fatia[] {
   const valor = (s: SaqueConta) => (f.estado === 'pendente' ? s.remaining : f.estado === 'restituido' ? s.repaid : s.amount)
   return agrupar(
-    saques.filter((s) => (!f.pessoa || s.responsible_user_id === f.pessoa) && daCategoria(f)(s)),
+    saques.filter((s) => (!f.pessoa || s.responsible_user_id === f.pessoa) && daCategoria(f)(s) && (f.estado !== 'sem-devolucao' || s.from_leftovers)),
     valor,
   )
 }
@@ -50,7 +51,8 @@ export function saquesFiltrados(saques: SaqueConta[], f: FiltroSaques): SaqueCon
         (!f.pessoa || s.responsible_user_id === f.pessoa) &&
         daCategoria(f)(s) &&
         (f.estado !== 'pendente' || s.remaining > 0) &&
-        (f.estado !== 'restituido' || s.repaid > 0),
+        (f.estado !== 'restituido' || s.repaid > 0) &&
+        (f.estado !== 'sem-devolucao' || s.from_leftovers === true),
     )
     .sort((a, b) => a.date.localeCompare(b.date))
 }

@@ -62,3 +62,29 @@ describe('categoriasDoMes', () => {
     expect(categoriasDoMes(DESPESAS).sort()).toEqual(['contas', 'lazer', 'mercado', 'moradia', 'moveis', 'pets'])
   })
 })
+
+describe('saque sem devolução (feature 20)', () => {
+  const pizza = { ...saque('pizza', 'Pizza', '2026-12-16', 'lazer', 2000, 'userA', 0), remaining: 0, from_leftovers: true }
+  const todos = [FARMACIA, PRESENTE, pizza]
+
+  it('entra no total pelo valor, fica fora de Pendente e de Restituído, e tem o seu Estado', () => {
+    expect(pares(porCategoriaSaques(todos, {}))).toEqual([
+      ['presentes', 30000],
+      ['saude', 20000],
+      ['lazer', 2000],
+    ])
+    expect(pares(porCategoriaSaques(todos, { estado: 'pendente' }))).toEqual([
+      ['presentes', 30000],
+      ['saude', 5000],
+    ])
+    expect(pares(porCategoriaSaques(todos, { estado: 'restituido' }))).toEqual([['saude', 15000]])
+    expect(pares(porCategoriaSaques(todos, { estado: 'sem-devolucao' }))).toEqual([['lazer', 2000]])
+  })
+
+  it('cada saque: Sem devolução só ele; Pendente e Restituído sem ele', () => {
+    expect(saquesFiltrados(todos, { estado: 'sem-devolucao' }).map((s) => s.id)).toEqual(['pizza'])
+    expect(saquesFiltrados(todos, { estado: 'pendente' }).map((s) => s.id)).toEqual(['farmacia', 'presente'])
+    expect(saquesFiltrados(todos, { estado: 'restituido' }).map((s) => s.id)).toEqual(['farmacia'])
+    expect(saquesFiltrados(todos, {}).map((s) => s.id)).toEqual(['farmacia', 'presente', 'pizza'])
+  })
+})

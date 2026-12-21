@@ -22,7 +22,9 @@ const TIPO: Record<TipoTransacao, string> = {
 
 // "Separação", ..., ou "Estorno de pagamento" no estorno
 export function tipoDe(i: ItemHistorico): string {
-  return i.kind === 'reversal' && i.reverses_kind ? `Estorno de ${TIPO[i.reverses_kind].toLowerCase()}` : TIPO[i.kind]
+  // o saque sem devolução (feature 20) diz o tipo, também no estorno dele
+  const nome = (k: TipoTransacao) => (k === 'withdrawal' && i.from_leftovers ? 'Saque sem devolução' : TIPO[k])
+  return i.kind === 'reversal' && i.reverses_kind ? `Estorno de ${nome(i.reverses_kind).toLowerCase()}` : nome(i.kind)
 }
 
 // Linha do histórico (feature 18), no visual das linhas de conta: ladrilho da

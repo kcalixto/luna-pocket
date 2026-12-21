@@ -22,6 +22,7 @@ export type ItemHistorico = {
   installment?: { n: number; of: number }
   category_id: string
   deleted: boolean
+  from_leftovers?: boolean // de um saque sem devolução (feature 20), mesmo excluído
 }
 
 // a página, com a vista atual dos lançamentos não excluídos (para abrir o

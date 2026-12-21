@@ -155,6 +155,24 @@ describe('Gráficos (07-aceite)', () => {
     expect(screen.getByRole('region', { name: 'Cada saque, dividido' })).toHaveTextContent('Nenhum saque com esses filtros.')
   })
 
+  it('saque sem devolução (feature 20): entra no total; o Estado "Sem devolução" e a barra cheia em cada saque', async () => {
+    const pizza = { ...saque('pizza', 'Pizza', '2026-12-16', 'lazer', 2000, 'userA', 0), remaining: 0, from_leftovers: true }
+    const { user } = montar({ 'GET /api/month?month=2026-12': () => json(200, { ...MES_API, withdrawals: [...MES_API.withdrawals, pizza] }) })
+    await screen.findByTestId('total')
+    await user.click(screen.getByRole('button', { name: 'Saques' }))
+    expect(screen.getByTestId('total')).toHaveTextContent('R$ 520,00')
+    await filtrar(user, /^Estado Todos/, 'Pendente')
+    expect(screen.getByTestId('total')).toHaveTextContent('R$ 350,00')
+    await filtrar(user, /^Estado Pendente/, 'Sem devolução')
+    expect(screen.getByTestId('total')).toHaveTextContent('R$ 20,00')
+    expect(screen.getByTestId('rotulo')).toHaveTextContent('sem devolução · dezembro')
+    const itens = within(screen.getByRole('region', { name: 'Cada saque, dividido' })).getAllByRole('listitem')
+    expect(itens).toHaveLength(1)
+    expect(itens[0]).toHaveTextContent(/Pizza\s*R\$\s20,00.*Sem devolução/)
+    expect(itens[0]).not.toHaveTextContent('Pendente')
+    expect(itens[0]!.querySelector('.cada-saque-barra span')).toHaveStyle({ width: '100%' })
+  })
+
   it('receitas: o anel por categoria e o filtro Pessoa', async () => {
     const { user } = montar()
     await screen.findByTestId('total')
