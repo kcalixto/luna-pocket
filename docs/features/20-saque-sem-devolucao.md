@@ -1,6 +1,6 @@
 # 20 · Saque sem devolução
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 15 a 20; a 16 respondida na rodada 2)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 2, respostas 15 a 20; a 16 respondida na rodada 2)
 
 ## Objetivo
 Sacar o que sobrou das contas pagas ("Sobras de contas pagas") sem precisar devolver: um saque que não entra em "Contas a pagar", não pede restituição e baixa as sobras.
@@ -97,38 +97,38 @@ Sacar o que sobrou das contas pagas ("Sobras de contas pagas") sem precisar devo
 ## Critérios de aceite
 Seed de dezembro (hoje 16/12/2026): saldo R$ 837,40 = separado R$ 1.150,00 − saques a restituir R$ 350,00 + sobras R$ 37,40.
 
-- [ ] `GET /api/leftovers` dá `{available: 3740}`.
-- [ ] Saque sem devolução de R$ 20,00 (UserA):
+- [x] `GET /api/leftovers` dá `{available: 3740}`.
+- [x] Saque sem devolução de R$ 20,00 (UserA):
   - `201` com `from_leftovers: true`, `remaining: 0`;
   - saldo R$ 817,40;
   - composição: separado R$ 1.150,00, saques a restituir R$ 350,00 (não muda), sobras R$ 17,40. As três somam R$ 817,40;
   - `GET /api/leftovers` passa a dar `1740`.
-- [ ] De R$ 37,41 dá `400 exceeds_leftovers`, e nada é gravado. De R$ 37,40 passa, e as sobras vão a R$ 0,00. Com as sobras em 0, qualquer valor dá `400 exceeds_leftovers`.
-- [ ] Editar o de R$ 20,00:
+- [x] De R$ 37,41 dá `400 exceeds_leftovers`, e nada é gravado. De R$ 37,40 passa, e as sobras vão a R$ 0,00. Com as sobras em 0, qualquer valor dá `400 exceeds_leftovers`.
+- [x] Editar o de R$ 20,00:
   - para R$ 37,40 passa (limite R$ 17,40 + R$ 20,00), e para R$ 37,41 dá `400`;
   - o saldo anda só a diferença;
   - o `PUT` com `from_leftovers: false` não muda a marca.
-- [ ] Excluir o de R$ 20,00 volta as sobras a R$ 37,40 e o saldo a R$ 837,40.
-- [ ] Restituir o sem devolução dá `400 not_repayable`. O da outra pessoa dá `403`, como hoje.
-- [ ] **Corrida**: o mock do DynamoDB afirma a condição `amount = :b` (com o saldo lido) no `Update` do saldo da `TransactWriteItemsInput`. `ConditionalCheckFailed` dá `409`. O saque normal e as outras ações continuam sem condição.
-- [ ] O sem devolução não aparece em `GET /api/bills` (Home "Contas a pagar") e aparece em `/api/month` e no histórico com `from_leftovers`.
-- [ ] Novo saque:
+- [x] Excluir o de R$ 20,00 volta as sobras a R$ 37,40 e o saldo a R$ 837,40.
+- [x] Restituir o sem devolução dá `400 not_repayable`. O da outra pessoa dá `403`, como hoje.
+- [x] **Corrida**: o mock do DynamoDB afirma a condição `amount = :b` (com o saldo lido) no `Update` do saldo da `TransactWriteItemsInput`. `ConditionalCheckFailed` dá `409`. O saque normal e as outras ações continuam sem condição.
+- [x] O sem devolução não aparece em `GET /api/bills` (Home "Contas a pagar") e aparece em `/api/month` e no histórico com `from_leftovers`.
+- [x] Novo saque:
   - o interruptor com "Até R$ 37,40, o que sobrou das contas pagas.";
   - ligado e com R$ 40,00 no valor: "Acima das sobras: até R$ 37,40." e nada é enviado;
   - com as sobras ≤ 0, o interruptor fica desligado e aparece "Não há sobras para sacar.";
   - o `POST` leva `from_leftovers: true`.
-- [ ] Editar saque: o interruptor travado e o limite R$ 17,40 + o valor atual.
-- [ ] Gestão:
+- [x] Editar saque: o interruptor travado e o limite R$ 17,40 + o valor atual.
+- [x] Gestão:
   - "1 sem devolução este mês" com R$ 20,00, e a linha com o selo "Sem devolução" e sem Restituir;
   - "Restituídos este mês" e "Saques a restituir · 2" não mudam;
   - a linha das sobras mostra +R$ 17,40.
-- [ ] Gráficos › Saques:
+- [x] Gráficos › Saques:
   - sem filtro, o total R$ 520,00 (Farmácia R$ 200,00 + Presente R$ 300,00 + R$ 20,00);
   - Estado "Sem devolução": R$ 20,00, com o rótulo "sem devolução · dezembro";
   - Pendente continua R$ 350,00 e Restituído R$ 150,00;
   - "Cada saque, dividido" mostra "Sem devolução" na linha dele.
-- [ ] Histórico: "Saque sem devolução" na linha, e "Estorno de saque sem devolução" depois de excluir.
-- [ ] Saque só leitura: "Sem devolução" e nenhuma linha Restituído ou Falta.
+- [x] Histórico: "Saque sem devolução" na linha, e "Estorno de saque sem devolução" depois de excluir.
+- [x] Saque só leitura: "Sem devolução" e nenhuma linha Restituído ou Falta.
 
 ## Plano de testes (TDD)
 1. Go `internal/domain`, table-driven:
