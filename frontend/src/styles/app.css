@@ -1205,7 +1205,7 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 }
 .recolhivel-botao:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: -2px; }
 .recolhivel-marcador { flex: none; display: grid; place-items: center; }
-.recolhivel-texto { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recolhivel-texto { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
 .recolhivel-valor { flex: none; color: var(--luna-texto); font-weight: 800; white-space: nowrap; }
 .recolhivel-chevron { flex: none; transition: transform 0.2s; }
 .recolhivel-chevron.aberta { transform: rotate(180deg); }
