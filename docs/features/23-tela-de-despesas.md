@@ -1,6 +1,6 @@
 # 23 · Tela de Despesas
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 4, respostas de 2026-12-22)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 4, respostas de 2026-12-22)
 
 ## Objetivo
 Uma tela para ver as despesas do mês em qualquer estado (pendente, separada ou paga) e os saques que vão ou foram restituídos (a restituir ou restituído). Ela tem filtros, um total e o selecionar e somar da Home (feature 22). Pela Gestão mostra os dois; pela Home, a pessoa da home que está aberta.
@@ -132,43 +132,43 @@ Nenhuma mudança.
 Dezembro do seed, hoje 16/12/2026, com a UserA logada. "Cinema" é um saque da UserB restituído por inteiro (R$ 40,00 de R$ 40,00), e "Pizza" um sem devolução, acrescentados ao mês nos testes que precisam deles.
 
 **Pela Gestão**
-- [ ] Abrir pela linha "Despesas", com Tipo Tudo e sem filtros: "12 lançamentos · R$ 5.629,90". São as 10 despesas (R$ 5.129,90) e os 2 saques (R$ 500,00).
-- [ ] Ordem: Farmácia (02), Aluguel (05), Presente da mãe (06), Condomínio (08), Luz (10), Gás (14), Sofá (15), Streaming (18), Internet (20), Água (22), Plano pet (25), Mercado (28).
-- [ ] Abrir pela linha "Saques" abre com o chip Tipo em "Saques" e o chip Estado no lugar do Status: "2 lançamentos · R$ 500,00".
-- [ ] Status com Tipo Tudo:
-  - [ ] Pendente: "7 lançamentos · R$ 1.399,90". São Luz, Sofá, Streaming, Água e Plano pet (R$ 899,90), mais Farmácia e Presente da mãe (R$ 500,00).
-  - [ ] Separada: "3 lançamentos · R$ 1.150,00" (Gás, Internet e Mercado).
-  - [ ] Paga: "2 lançamentos · R$ 3.080,00" (Condomínio e Aluguel). Com o Cinema no mês, ele entra aqui também.
-- [ ] Estado com Tipo Saques: Pendente traz Farmácia e Presente da mãe. Restituído fica vazio, com "Nada com esses filtros." (com o Cinema no mês, traz só ele). Não há opção Sem devolução.
-- [ ] Com a Pizza no mês, ela não aparece em nenhum filtro e não entra no total.
-- [ ] Pessoa UserB: "5 lançamentos · R$ 2.064,00" (Água, Plano pet, Mercado, Condomínio e Presente da mãe).
-- [ ] Categoria Contas: "4 lançamentos · R$ 555,00" (Luz, Gás, Internet e Água).
-- [ ] Período de 1 a 15: "7 lançamentos · R$ 4.370,00". Trocar de mês volta para "Mês inteiro".
-- [ ] O saque Presente da mãe (da UserB) aparece só leitura: tem o selo, não tem Restituir e abre o `SaqueSoLeitura`. A Farmácia (da UserA) tem Restituir e abre o Editar saque.
-- [ ] Tocar no Luz abre o Detalhe. Pagar o Gás pela pílula recarrega a lista e a pílula do saldo.
+- [x] Abrir pela linha "Despesas", com Tipo Tudo e sem filtros: "12 lançamentos · R$ 5.629,90". São as 10 despesas (R$ 5.129,90) e os 2 saques (R$ 500,00).
+- [x] Ordem: Farmácia (02), Aluguel (05), Presente da mãe (06), Condomínio (08), Luz (10), Gás (14), Sofá (15), Streaming (18), Internet (20), Água (22), Plano pet (25), Mercado (28).
+- [x] Abrir pela linha "Saques" abre com o chip Tipo em "Saques" e o chip Estado no lugar do Status: "2 lançamentos · R$ 500,00".
+- [x] Status com Tipo Tudo:
+  - [x] Pendente: "7 lançamentos · R$ 1.399,90". São Luz, Sofá, Streaming, Água e Plano pet (R$ 899,90), mais Farmácia e Presente da mãe (R$ 500,00).
+  - [x] Separada: "3 lançamentos · R$ 1.150,00" (Gás, Internet e Mercado).
+  - [x] Paga: "2 lançamentos · R$ 3.080,00" (Condomínio e Aluguel). Com o Cinema no mês, ele entra aqui também.
+- [x] Estado com Tipo Saques: Pendente traz Farmácia e Presente da mãe. Restituído fica vazio, com "Nada com esses filtros." (com o Cinema no mês, traz só ele). Não há opção Sem devolução.
+- [x] Com a Pizza no mês, ela não aparece em nenhum filtro e não entra no total.
+- [x] Pessoa UserB: "5 lançamentos · R$ 2.064,00" (Água, Plano pet, Mercado, Condomínio e Presente da mãe).
+- [x] Categoria Contas: "4 lançamentos · R$ 555,00" (Luz, Gás, Internet e Água).
+- [x] Período de 1 a 15: "7 lançamentos · R$ 4.370,00". Trocar de mês volta para "Mês inteiro".
+- [x] O saque Presente da mãe (da UserB) aparece só leitura: tem o selo, não tem Restituir e abre o `SaqueSoLeitura`. A Farmácia (da UserA) tem Restituir e abre o Editar saque.
+- [x] Tocar no Luz abre o Detalhe. Pagar o Gás pela pílula recarrega a lista e a pílula do saldo.
 
 **Selecionar e somar**
-- [ ] Pela Gestão, com Tipo Tudo:
-  - [ ] Segurar o Aluguel (pago) dá "1 selecionada R$ 2.400,00".
-  - [ ] Tocar na Farmácia dá "2 selecionadas R$ 2.450,00": ela soma o que falta, R$ 50,00.
-  - [ ] Tocar no Presente da mãe (só leitura, da UserB) dá "3 selecionadas R$ 2.750,00".
-  - [ ] O "+" fica escondido.
-- [ ] Com o Cinema no mês: segurar nele não entra no modo. No modo, ele não tem marcador e tocar nele não muda a soma nem abre a folha.
-- [ ] O x, o Esc, o voltar do Android e desmarcar a última saem do modo. Mudar um filtro ou trocar de mês também sai. Ir para outra aba com o modo aberto fica na aba nova.
-- [ ] Pela Home da UserA, segurar o Luz e tocar na Farmácia dá "2 selecionadas R$ 260,00".
-- [ ] A seleção da Home (feature 22) continua igual: os testes do `ContasAPagar` ficam verdes.
+- [x] Pela Gestão, com Tipo Tudo:
+  - [x] Segurar o Aluguel (pago) dá "1 selecionada R$ 2.400,00".
+  - [x] Tocar na Farmácia dá "2 selecionadas R$ 2.450,00": ela soma o que falta, R$ 50,00.
+  - [x] Tocar no Presente da mãe (só leitura, da UserB) dá "3 selecionadas R$ 2.750,00".
+  - [x] O "+" fica escondido.
+- [x] Com o Cinema no mês: segurar nele não entra no modo. No modo, ele não tem marcador e tocar nele não muda a soma nem abre a folha.
+- [x] O x, o Esc, o voltar do Android e desmarcar a última saem do modo. Mudar um filtro ou trocar de mês também sai. Ir para outra aba com o modo aberto fica na aba nova.
+- [x] Pela Home da UserA, segurar o Luz e tocar na Farmácia dá "2 selecionadas R$ 260,00".
+- [x] A seleção da Home (feature 22) continua igual: os testes do `ContasAPagar` ficam verdes.
 
 **Pela Home**
-- [ ] O "A pagar" da UserA (R$ 3.365,90) é tocável e abre "7 lançamentos · R$ 3.565,90". São as 6 despesas da pessoa efetiva UserA, com o Gás (separado por ela) e sem a Água, mais a Farmácia.
-  - [ ] Não há chip Pessoa.
-  - [ ] Com Tipo Despesas: "6 lançamentos · R$ 3.365,90", igual ao "A pagar".
-- [ ] Na home da UserB, "A pagar" abre "5 lançamentos · R$ 2.064,00", com o Presente da mãe só leitura. Voltar cai na home da UserB, não na própria.
+- [x] O "A pagar" da UserA (R$ 3.365,90) é tocável e abre "7 lançamentos · R$ 3.565,90". São as 6 despesas da pessoa efetiva UserA, com o Gás (separado por ela) e sem a Água, mais a Farmácia.
+  - [x] Não há chip Pessoa.
+  - [x] Com Tipo Despesas: "6 lançamentos · R$ 3.365,90", igual ao "A pagar".
+- [x] Na home da UserB, "A pagar" abre "5 lançamentos · R$ 2.064,00", com o Presente da mãe só leitura. Voltar cai na home da UserB, não na própria.
 
 **Em toda parte**
-- [ ] Na Gestão, em "N restituídos este mês", o Cinema mostra "Valor R$ 40,00" e "Restituído", não mais "Falta R$ 0,00". O nome lido é "Cinema: saque restituído, R$ 40,00".
-- [ ] Vazio sem filtros num mês sem nada: "Nada lançado em {mês}.". Erro de carga: "Não deu para carregar as despesas." e "Tentar de novo"; numa recarga que falha, a lista continua lá, com o aviso.
-- [ ] O voltar da barra e o do Android voltam para a tela de antes.
-- [ ] Toques ≥ 44 px, os chips com nome acessível e o total num `<output>` que anuncia a mudança dos filtros.
+- [x] Na Gestão, em "N restituídos este mês", o Cinema mostra "Valor R$ 40,00" e "Restituído", não mais "Falta R$ 0,00". O nome lido é "Cinema: saque restituído, R$ 40,00".
+- [x] Vazio sem filtros num mês sem nada: "Nada lançado em {mês}.". Erro de carga: "Não deu para carregar as despesas." e "Tentar de novo"; numa recarga que falha, a lista continua lá, com o aviso.
+- [x] O voltar da barra e o do Android voltam para a tela de antes.
+- [x] Toques ≥ 44 px, os chips com nome acessível e o total num `<output>` que anuncia a mudança dos filtros.
 
 ## Plano de testes (TDD)
 Front, `TZ=America/Sao_Paulo`, base `telas/gestao/fixtures-teste.ts` (o dezembro do seed). O backend não muda.
@@ -196,6 +196,16 @@ Front, `TZ=America/Sao_Paulo`, base `telas/gestao/fixtures-teste.ts` (o dezembro
   - tocar "Saques" e ver o Estado;
   - pela Home, tocar "A pagar", conferir que Tipo Despesas dá o mesmo valor do card, e voltar;
   - na home da outra pessoa, ver o saque dela só leitura e voltar para a home dela.
+
+## Decisões na implementação (para o dono conferir no fechamento)
+- **A home escolhida mora na `Casca`, só enquanto a rota é `/` ou `/despesas`.** A spec 12 manda trocar de aba e voltar abrir a minha home, e esta spec manda voltar da tela de Despesas para a home da UserB. As duas valem: em qualquer outra rota a home escolhida volta a ser a de quem está logado.
+- **A aba Home fica acesa na tela de Despesas aberta por ela**, e a Gestão fica acesa em `/gestao/despesas`.
+- **O voltar da barra é um link para a tela de origem**, como no Histórico. O histórico do navegador ganha uma entrada: na Home, um voltar do Android depois disso reabre a tela de Despesas. O voltar do Android dentro da tela volta para a tela de antes.
+- **A tecla de menu (Shift+F10) entra no modo toda vez** (achado no teste da tela, bug latente da 22): a trava contra o disparo duplo do toque longo no Android só vale com o dedo apertado.
+- **Recarga que falha** (achado da revisão): a lista continua na tela com o aviso, e segurar uma linha volta a entrar no modo. A falha que chega com o modo aberto o fecha.
+- **O total é sempre a mesma região viva**: o vazio ("Nada com esses filtros.") é escrito no lugar do total, para o leitor de tela anunciar o vazio e a volta da lista.
+- **A seta das linhas Despesas e Saques da Gestão fica ao lado do título**: no fim da linha, ela quebrava o detalhe de Despesas em mais uma linha em 390 px.
+- **A Categoria escolhida fica guardada ao trocar de Tipo**, como nos Gráficos ao trocar de mês. Se o Tipo novo não tem nada dessa categoria, o chip mostra "Todas"; ao voltar, o filtro volta.
 
 ## Perguntas em aberto
 Nenhuma. As recomendações marcadas acima entram como estão, salvo se você pedir outra coisa ao aprovar.

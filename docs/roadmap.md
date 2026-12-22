@@ -99,7 +99,7 @@ Levantada com a skill `nova-feature`. É só front: o `/api/month` já traz as d
 
 | # | Feature | Entrega | Por que nessa posição | Status |
 |---|---|---|---|---|
-| 23 | Tela de Despesas | Uma tela com as despesas (pagas, separadas e pendentes) e os saques a restituir ou restituídos do mês, com filtros, um total e o selecionar e somar da Home. Pela Gestão mostra os dois; pela Home, a pessoa da home aberta | Junta as linhas, as folhas, os chips e a seleção que já existem; a peça nova é a tela e o filtro de Tipo e Status | em andamento |
+| 23 | Tela de Despesas | Uma tela com as despesas (pagas, separadas e pendentes) e os saques a restituir ou restituídos do mês, com filtros, um total e o selecionar e somar da Home. Pela Gestão mostra os dois; pela Home, a pessoa da home aberta | Junta as linhas, as folhas, os chips e a seleção que já existem; a peça nova é a tela e o filtro de Tipo e Status | feita |
 
 ### Respostas da rodada 4 (2026-12-22)
 
@@ -125,4 +125,5 @@ Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no códig
 - **Formulários de receita e saque** (10 e 11): reaproveitar `Calculadora` e `EscolherCategoria` de `frontend/src/telas/despesa/`.
 - ~~**Desfazer a restituição final** (11)~~: resolvido na 13 (a linha "N restituídos este mês" da Gestão abre o Editar saque).
 - **Trocar senha pela interface** (Ajustes): hoje só pelo `aws ssm put-parameter` (vale em até 5 min; não derruba sessões abertas).
+- **Leitura do mês repetida** (revisão da 23): o `buscar` e o par `pedido`/`lido` da tela de Despesas são os mesmos dos Gráficos, e o filtro da despesa repete o `passaDespesa` de `graficos/agrupar.ts`. Dá para extrair um hook (`useMesLido`) e exportar o predicado.
 - **Rótulo do responsável no saque sem devolução** (20): com o interruptor ligado, o campo continua "Responsável · quem devolve", mas não há devolução. Trocar o rótulo nesse caso (ex.: "Responsável") é um texto novo para o dono aprovar.
