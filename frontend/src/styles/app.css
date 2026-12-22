@@ -1372,6 +1372,9 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .historico-dia-titulo { margin: 0; font-size: 13px; font-weight: 700; color: var(--luna-texto-2); }
 .linha-historico .linha-despesa-valor s { color: var(--luna-texto-3); }
 .historico-mais { align-self: center; margin-top: 0; }
+/* a tela de Despesas (feature 23): o voltar em cima do seletor de mês; a lista é a das contas a pagar */
+.despesas-topo { display: flex; padding: 0 16px; }
+.despesas-total { font-size: 15px; font-weight: 700; color: var(--luna-texto-2); }
 /* a vista só leitura (feature 18); era .so-leitura, que também pegava a LinhaSaque só leitura e a virava em coluna */
 .saque-so-leitura { display: flex; flex-direction: column; gap: 16px; }
 .so-leitura-dados { margin: 0; padding: 0; list-style: none; border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); }

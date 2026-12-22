@@ -75,7 +75,9 @@ export function useSegurar(onSegurar: () => void) {
     onPointerCancel: soltar,
     onContextMenu(e: MouseEvent) {
       e.preventDefault()
-      if (!disparou.current) disparar()
+      // com o dedo ainda apertado, o menu do toque longo não dispara de novo;
+      // sem ponteiro (a tecla de menu), dispara toda vez (feature 23)
+      if (!(disparou.current && apertado.current)) disparar()
     },
     onClickCapture(e: MouseEvent) {
       if (!engolir.current) return
