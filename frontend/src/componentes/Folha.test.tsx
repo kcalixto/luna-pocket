@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import Folha, { haFolhaAberta } from './Folha'
+import Folha, { haFolhaAberta, useVoltar } from './Folha'
 
 function Teste() {
   const [aberta, setAberta] = useState(false)
@@ -286,5 +286,90 @@ describe('Folha: voltar do navegador', () => {
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+// o modo de seleção da Home (feature 22): entra na pilha das folhas sem ser folha
+function Selecao() {
+  const [ativo, setAtivo] = useState(false)
+  const [folha, setFolha] = useState(false)
+  useVoltar(ativo, () => setAtivo(false))
+  return (
+    <>
+      <button type="button" onClick={() => setAtivo(true)}>
+        Selecionar
+      </button>
+      <button type="button" onClick={() => setAtivo(false)}>
+        Sair
+      </button>
+      <p data-testid="modo">{ativo ? 'selecionando' : 'normal'}</p>
+      <button type="button" onClick={() => setFolha(true)}>
+        Abrir
+      </button>
+      {folha && (
+        <Folha titulo="A receber" onFechar={() => setFolha(false)}>
+          <button type="button">Dentro</button>
+        </Folha>
+      )}
+    </>
+  )
+}
+
+describe('useVoltar (feature 22)', () => {
+  async function selecionar() {
+    const go = vi.mocked(history.go)
+    await new Promise((r) => setTimeout(r, 10))
+    go.mockClear()
+    const push = vi.spyOn(history, 'pushState')
+    const user = userEvent.setup()
+    render(<Selecao />)
+    await user.click(screen.getByRole('button', { name: 'Selecionar' }))
+    return { user, go, push }
+  }
+  const modo = () => screen.getByTestId('modo')
+
+  it('ativo: põe uma entrada no histórico, conta como folha aberta, e o voltar sai sem chamar outro voltar', async () => {
+    const { go, push } = await selecionar()
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(haFolhaAberta()).toBe(true)
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(modo()).toHaveTextContent('normal')
+    expect(haFolhaAberta()).toBe(false)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(go).not.toHaveBeenCalled()
+  })
+
+  it('Esc sai', async () => {
+    const { user } = await selecionar()
+    await user.keyboard('{Escape}')
+    expect(modo()).toHaveTextContent('normal')
+  })
+
+  it('sair pelo código (o x) devolve a entrada do histórico', async () => {
+    const { user, go } = await selecionar()
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-1))
+    expect(go).toHaveBeenCalledTimes(1)
+  })
+
+  it('uma folha aberta por cima fecha primeiro, pelo voltar e pelo Esc', async () => {
+    const { user } = await selecionar()
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(modo()).toHaveTextContent('selecionando')
+    // a folha fechada não deixa o fundo inerte: o botão volta a responder
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(modo()).toHaveTextContent('selecionando')
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(modo()).toHaveTextContent('normal')
   })
 })
