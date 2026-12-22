@@ -29,13 +29,15 @@ export function useSegurar(onSegurar: () => void) {
     clearTimeout(timer.current)
     timer.current = undefined
   }
-  useEffect(
-    () => () => {
-      desarmar()
-      clearTimeout(limpar.current)
-    },
-    [],
-  )
+  // os refs dos timers não mudam: a limpeza ao desmontar lê o valor da hora
+  useEffect(() => {
+    const t = timer
+    const l = limpar
+    return () => {
+      clearTimeout(t.current)
+      clearTimeout(l.current)
+    }
+  }, [])
   // o gesto acabou: a tecla de menu volta a disparar, e o clique a engolir
   // tem pouco tempo para chegar (no Android ele pode nem vir)
   const soltar = () => {
