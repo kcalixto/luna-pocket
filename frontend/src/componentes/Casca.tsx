@@ -32,6 +32,8 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   const [versao, setVersao] = useState(0)
   // sobe a cada ação nas listas da Home e da Gestão (separar, pagar, restituir...): a pílula relê o saldo
   const [mudancas, setMudancas] = useState(0)
+  // o modo seleção da Home (feature 22) está aberto: o "+" sai da barra de abas
+  const [selecionando, setSelecionando] = useState(false)
   const propsMes = { mes, mesAtual, onMudarMes: setMes }
 
   // a conexão voltou: as telas abertas recarregam, como depois de um lançamento
@@ -54,6 +56,7 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
                   versao={versao}
                   onNovo={() => setNovo(true)}
                   onMudou={() => setMudancas((n) => n + 1)}
+                  onSelecionando={setSelecionando}
                 />
               </Mensal>
             }
@@ -92,7 +95,7 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <BarraAbas onNovo={() => setNovo(true)} />
+      <BarraAbas onNovo={() => setNovo(true)} semMais={selecionando} />
       {novo && (
         <NovoLancamento
           onEscolher={(tipo) => {

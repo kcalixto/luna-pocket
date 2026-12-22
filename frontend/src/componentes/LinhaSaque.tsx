@@ -4,6 +4,7 @@ import type { Categoria } from '../api/categorias'
 import type { SaqueConta } from '../api/despesas'
 import { formatarReais } from '../dinheiro'
 import Avatar from './Avatar'
+import { MarcadorSelecao } from './LinhaDespesa'
 import Ladrilho from './Ladrilho'
 
 type Props = {
@@ -18,6 +19,11 @@ type Props = {
   // só leitura que abre a vista só leitura (a folha da categoria dos
   // Gráficos, feature 21); na Home o só leitura não abre nada
   onVer?: () => void
+  // modo seleção da Home (feature 22): definida = selecionando. O toque marca
+  // ou desmarca (onMarcar), também no só leitura; o marcador toma o lugar
+  // da pílula e do selo
+  marcada?: boolean
+  onMarcar?: () => void
 }
 
 // Linha de saque das contas a pagar (Main.png): ladrilho tracejado com o
@@ -25,7 +31,7 @@ type Props = {
 // "R$ x de R$ y devolvidos", o que falta em verde-água e a pílula Restituir.
 // Saque nunca atrasa. O corpo e a pílula são botões irmãos. Só leitura, a
 // pílula vira "Só leitura" com o cadeado e o corpo só é botão com onVer.
-export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRestituir, soLeitura = false, onVer }: Props) {
+export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRestituir, soLeitura = false, onVer, marcada, onMarcar }: Props) {
   // sem devolução (feature 20): saiu das sobras, sem barra nem Restituir
   const semDevolucao = s.from_leftovers === true
   const devolvidos = `${formatarReais(s.repaid)} de ${formatarReais(s.amount)} devolvidos`
@@ -45,39 +51,32 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
       </span>
     </>
   )
+  const selecionando = marcada !== undefined
+  const rotulo = soLeitura
+    ? `${s.name}: saque${pessoa ? ` de ${pessoa.name}` : ''}, só leitura, ${semDevolucao ? `sem devolução, ${formatarReais(s.amount)}` : `falta ${formatarReais(s.remaining)}`}`
+    : semDevolucao
+      ? `${s.name}: saque sem devolução, ${formatarReais(s.amount)}`
+      : `${s.name}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`
+  // o só leitura da Home não abre nada: o corpo só é botão para selecionar ou com onVer
+  const clique = selecionando ? onMarcar : soLeitura ? onVer : onAbrir
+  const classes = ['linha-despesa', 'linha-saque', soLeitura && 'so-leitura', selecionando && 'selecionando', marcada && 'marcada'].filter(Boolean).join(' ')
   return (
-    <div className={soLeitura ? 'linha-despesa linha-saque so-leitura' : 'linha-despesa linha-saque'}>
-      {soLeitura && onVer ? (
-        <button
-          type="button"
-          className="linha-despesa-corpo"
-          aria-label={`${s.name}: saque${pessoa ? ` de ${pessoa.name}` : ''}, só leitura, ${
-            semDevolucao ? `sem devolução, ${formatarReais(s.amount)}` : `falta ${formatarReais(s.remaining)}`
-          }`}
-          onClick={onVer}
-        >
+    <div className={classes}>
+      {clique ? (
+        <button type="button" className="linha-despesa-corpo" aria-label={rotulo} aria-pressed={selecionando ? marcada : undefined} onClick={clique}>
           {conteudo}
         </button>
-      ) : soLeitura ? (
-        <div className="linha-despesa-corpo">{conteudo}</div>
       ) : (
-        <button
-          type="button"
-          className="linha-despesa-corpo"
-          aria-label={
-            semDevolucao ? `${s.name}: saque sem devolução, ${formatarReais(s.amount)}` : `${s.name}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`
-          }
-          onClick={onAbrir}
-        >
-          {conteudo}
-        </button>
+        <div className="linha-despesa-corpo">{conteudo}</div>
       )}
       <span className="linha-despesa-lado">
         <span className="linha-saque-falta">
           <span className="linha-saque-falta-rotulo">{semDevolucao ? 'Valor' : 'Falta'}</span>
           <span className="linha-saque-falta-valor">{formatarReais(semDevolucao ? s.amount : s.remaining)}</span>
         </span>
-        {soLeitura ? (
+        {selecionando ? (
+          <MarcadorSelecao marcada={marcada} />
+        ) : soLeitura ? (
           <span className="so-leitura-selo">
             <Lock size={18} aria-hidden="true" />
             Só leitura
