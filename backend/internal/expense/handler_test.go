@@ -47,6 +47,9 @@ type stubService struct {
 	historyCalls []historyCall
 	historyPage  ledger.HistoryPage
 	historyErr   error
+	// sobras (feature 20)
+	leftovers    int64
+	leftoversErr error
 }
 
 type editCall struct {
@@ -186,6 +189,7 @@ func setup(t *testing.T) (*gin.Engine, *stubService) {
 	r.POST("/api/withdrawals/repay", h.Repay)
 	r.POST("/api/withdrawals/undo", h.UndoRepayment)
 	r.GET("/api/history", h.History)
+	r.GET("/api/leftovers", h.Leftovers)
 	return r, svc
 }
 

@@ -99,6 +99,7 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
   - A despesa atrasada continua aparecendo nos meses seguintes. Se não for paga, alguém precisa deletá-la manualmente.
 - **Visão única de contas a pagar:** uma só lista com as despesas atrasadas, as pendentes, as com pagamento pendente e os **saques pendentes de restituição**. Cada situação tem sua cor de aviso.
   - **As despesas pagas somem da lista.** Continuam nos gráficos, no filtro de pagas.
+  - **Selecionar e somar** (feature 22): segurar uma conta da lista entra no modo de seleção; tocar marca ou desmarca, e uma barra mostra quantas estão marcadas e a soma (a despesa pelo valor da linha, o saque pelo que falta). Só soma: não muda nada.
 - **O mês é sempre o da data da despesa**, não o da separação ou do pagamento. Uma conta de novembro separada em dezembro fica em novembro, e uma conta de dezembro separada em novembro fica em dezembro.
 - **Desfazer** é permitido: paga → pagamento pendente e pagamento pendente → pendente. O app lança uma transação de estorno.
 - **Editar** uma ocorrência recorrente pergunta o alcance, como no Mobills: "só esta" ou "esta e as próximas".
@@ -118,6 +119,11 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
   - **Só o responsável pode restituir.** Não há troca de responsável depois da criação.
   - O saque pendente aparece na home de quem é o responsável. A outra pessoa só o vê ao abrir essa home, em modo leitura.
 - **Restituição parcial** é permitida. O app registra cada valor restituído e o valor que ainda falta.
+- **Saque sem devolução** (feature 20): no formulário, o interruptor "Sacar das sobras · não precisa devolver" tira o valor das **sobras de contas pagas** em vez de pegar emprestado do separado.
+  - **Limite:** as sobras acumuladas dos dois no momento do saque. Ao aumentar o valor, o limite é as sobras mais o valor atual; diminuir sempre pode. Sem sobras, a opção fica desligada.
+  - **Não se restitui** e não aparece nas contas a pagar. Na Gestão fica numa linha recolhível própria ("N sem devolução este mês"), com o selo "Sem devolução".
+  - A linha "Sobras de contas pagas" da Gestão já vem descontada desses saques, e é exatamente o limite do próximo.
+  - Editar e excluir seguem o saque normal (só o responsável). Excluir estorna e devolve às sobras. A opção não muda depois de lançado.
 
 ### Categoria
 - **Campos:** nome, cor e ícone (Lucide).
@@ -130,12 +136,14 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
 - **Os filtros ficam no front-end**, a partir do status que a API devolve.
 - **Gráficos separados** de receitas, despesas e saques, cada um com seus filtros:
   - **Despesas:** pessoa efetiva, categoria e status (pendente, pagamento pendente ou paga).
-  - **Saques:** pessoa, categoria e estado (pendente ou restituído).
+  - **Saques:** pessoa, categoria e estado (pendente, restituído ou sem devolução).
     - "Pendente" soma o que ainda falta restituir.
     - "Restituído" soma as restituições.
+    - "Sem devolução" soma os saques das sobras (feature 20); sem filtro, eles entram pelo valor.
     - Sem filtro, mostra o valor sacado.
     - Exemplo: um saque de R$ 200 com R$ 150 devolvidos aparece com R$ 50 em pendente e R$ 150 em restituído.
   - **Receitas:** pessoa e categoria.
+- **Lançamentos da categoria** (feature 21): tocar numa categoria da legenda mostra os lançamentos que formam aquele valor, com os mesmos filtros; tocar num lançamento o abre como na Home.
 - **% da renda:** quanto as despesas de cada pessoa consomem da receita dela no mês.
   - Uma despesa conta para a **pessoa efetiva**: quem separou ou, se ninguém separou, o responsável.
   - O responsável é a intenção de quem vai pagar. Quem separou é quem pagou de fato.

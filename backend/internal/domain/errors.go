@@ -18,6 +18,8 @@ var (
 	ErrInvalidScope        = errors.New("escolha onde aplicar: só esta ou esta e as próximas")
 	ErrDateOutsideMonth    = errors.New("em esta e as próximas, a data muda o dia, não o mês")
 	ErrBelowRepaid         = errors.New("o valor não pode ficar abaixo do já devolvido")
+	ErrExceedsLeftovers    = errors.New("valor acima das sobras de contas pagas")
+	ErrNotRepayable        = errors.New("saque sem devolução não tem restituição")
 	// ErrGhostNotMaterialized: a ocorrência fantasma precisa ser gravada
 	// (Materialize) antes de receber uma transação.
 	ErrGhostNotMaterialized = errors.New("ocorrência ainda não registrada")

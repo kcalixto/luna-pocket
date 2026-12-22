@@ -21,8 +21,10 @@ type Props = {
 const FOCAVEIS = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
 
 // Folhas abertas, de baixo para cima. Só a de cima responde a Esc, Tab e ao
-// voltar do navegador; as de baixo ficam inertes.
-type Aberta = { camada: HTMLElement; fechar: () => void; naHistoria: boolean }
+// voltar do navegador; as de baixo ficam inertes. Uma entrada sem camada é
+// uma camada que não é folha (o modo de seleção da Home, feature 22, pelo
+// useVoltar): ela só ouve o voltar e o Esc, e nada fica inerte por ela.
+type Aberta = { camada?: HTMLElement; fechar: () => void; naHistoria: boolean }
 const pilha: Aberta[] = []
 // voltas que a própria Folha pediu (fechou pelo x/Esc/véu): o popstate delas
 // não fecha nada
@@ -43,9 +45,47 @@ export function haFolhaAberta(): boolean {
 function devolver() {
   devolucao = undefined
   if (orfas === 0) return
-  voltasIgnoradas++
-  history.go(-orfas)
+  const n = orfas
   orfas = 0
+  // a entrada de cima não é mais nossa: houve navegação por cima (com o modo
+  // seleção aberto, tocar noutra aba). Voltar levaria o roteador de volta à
+  // tela de antes; as entradas ficam para trás, "mortas" (feature 22)
+  if ((history.state as { lunaFolha?: number } | null)?.lunaFolha === undefined) return
+  voltasIgnoradas++
+  history.go(-n)
+}
+
+// a folha mais de cima (a entrada sem camada não conta)
+function camadaDeCima(): HTMLElement | undefined {
+  for (let i = pilha.length - 1; i >= 0; i--) {
+    const c = pilha[i]!.camada
+    if (c) return c
+  }
+  return undefined
+}
+
+// entra na pilha e no histórico (herdando a entrada de quem acabou de fechar)
+function empilhar(eu: Aberta) {
+  if (orfas > 0) orfas--
+  // mantém o state do roteador (idx) para ele não ver navegação
+  else history.pushState({ ...(history.state as object | null), lunaFolha: pilha.length + 1 }, '')
+  pilha.push(eu)
+  if (!ouvindo) {
+    // fica ligado para sempre: o popstate de um history.back() chega depois
+    // de a última folha sumir e ainda precisa descontar voltasIgnoradas
+    window.addEventListener('popstate', aoVoltar)
+    ouvindo = true
+  }
+}
+
+function desempilhar(eu: Aberta) {
+  pilha.splice(pilha.indexOf(eu), 1)
+  if (eu.naHistoria) {
+    // fechou pelo x/Esc/véu/código: consome a entrada, senão o próximo
+    // voltar fica "morto"
+    orfas++
+    devolucao ??= setTimeout(devolver, 0)
+  }
 }
 
 function aoVoltar() {
@@ -80,19 +120,9 @@ export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone
     // folha está aberta; ela mora num portal fora do #root
     const raiz = document.getElementById('root')
     raiz?.setAttribute('inert', '')
-    const abaixo = pilha[pilha.length - 1]
-    abaixo?.camada.setAttribute('inert', '')
-    if (orfas > 0) orfas-- // herda a entrada da folha que acabou de fechar
-    // mantém o state do roteador (idx) para ele não ver navegação
-    else history.pushState({ ...(history.state as object | null), lunaFolha: pilha.length + 1 }, '')
+    camadaDeCima()?.setAttribute('inert', '')
     const eu: Aberta = { camada, fechar: () => fechar.current(), naHistoria: true }
-    pilha.push(eu)
-    if (!ouvindo) {
-      // fica ligado para sempre: o popstate de um history.back() chega depois
-      // de a última folha sumir e ainda precisa descontar voltasIgnoradas
-      window.addEventListener('popstate', aoVoltar)
-      ouvindo = true
-    }
+    empilhar(eu)
     folha?.querySelector<HTMLElement>(FOCAVEIS)?.focus()
 
     function onKey(e: KeyboardEvent) {
@@ -121,15 +151,9 @@ export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
-      pilha.splice(pilha.indexOf(eu), 1)
-      if (eu.naHistoria) {
-        // fechou pelo x/Esc/véu/código: consome a entrada, senão o próximo
-        // voltar fica "morto"
-        orfas++
-        devolucao ??= setTimeout(devolver, 0)
-      }
-      const topo = pilha[pilha.length - 1]
-      if (topo) topo.camada.removeAttribute('inert')
+      desempilhar(eu)
+      const topo = camadaDeCima()
+      if (topo) topo.removeAttribute('inert')
       else raiz?.removeAttribute('inert')
       anterior?.focus()
     }
@@ -165,4 +189,31 @@ export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone
     </div>,
     document.body,
   )
+}
+
+// Uma camada que não é folha (o modo de seleção da Home, feature 22): enquanto
+// ativa, entra na mesma pilha e no histórico das folhas. O voltar do
+// navegador e o Esc chamam onFechar, mas só quando ela está por cima (uma
+// folha aberta depois fecha primeiro). Sair pelo código devolve a entrada.
+export function useVoltar(ativo: boolean, onFechar: () => void) {
+  const fechar = useRef(onFechar)
+  useEffect(() => {
+    fechar.current = onFechar
+  }, [onFechar])
+
+  useEffect(() => {
+    if (!ativo) return
+    const eu: Aberta = { fechar: () => fechar.current(), naHistoria: true }
+    empilhar(eu)
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || pilha[pilha.length - 1] !== eu) return
+      e.preventDefault()
+      fechar.current()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      desempilhar(eu)
+    }
+  }, [ativo])
 }

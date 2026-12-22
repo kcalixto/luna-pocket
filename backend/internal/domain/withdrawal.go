@@ -60,6 +60,9 @@ func ViewWithdrawal(w Withdrawal, l Ledger) WithdrawalView {
 		return cmp.Compare(repaymentSeq(a.TxID), repaymentSeq(b.TxID))
 	})
 	v.Remaining = w.Amount - v.Repaid
+	if w.FromLeftovers {
+		v.Remaining = 0 // sem devolução: nada a restituir, nunca pendente
+	}
 	v.Pending = v.Remaining > 0
 	return v
 }
@@ -91,6 +94,7 @@ type NewWithdrawal struct {
 	CategoryID        string
 	Amount            int64
 	ResponsibleUserID string
+	FromLeftovers     bool // sem devolução (feature 20)
 }
 
 // WithdrawalEdit é o que o "Editar saque" manda. O responsável não muda.
@@ -103,16 +107,21 @@ type WithdrawalEdit struct {
 }
 
 // PlanWithdrawal valida o saque novo e devolve o saque e a transação dele
-// (−valor). Categoria e responsável são conferidos no ledger.
-func PlanWithdrawal(in NewWithdrawal, newID IDFunc) (Withdrawal, Transaction, error) {
+// (−valor). Categoria e responsável são conferidos no ledger. available são
+// as sobras disponíveis (AvailableLeftovers): o saque sem devolução vai até
+// elas; o normal não olha.
+func PlanWithdrawal(in NewWithdrawal, available int64, newID IDFunc) (Withdrawal, Transaction, error) {
 	// as mesmas regras de nome e descrição da despesa
 	name, desc, err := validateFields(in.Amount, in.Date, in.Name, in.Description)
 	if err != nil {
 		return Withdrawal{}, Transaction{}, err
 	}
+	if in.FromLeftovers && in.Amount > available {
+		return Withdrawal{}, Transaction{}, ErrExceedsLeftovers
+	}
 	w := Withdrawal{
 		ID: newID(), Date: in.Date, Name: name, Description: desc, CategoryID: in.CategoryID,
-		Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID,
+		Amount: in.Amount, ResponsibleUserID: in.ResponsibleUserID, FromLeftovers: in.FromLeftovers,
 	}
 	tx := Transaction{ID: newID(), Kind: KindWithdrawal, Delta: -w.Amount, Date: w.Date, UserID: w.ResponsibleUserID, WithdrawalID: w.ID}
 	return w, tx, nil
@@ -121,6 +130,9 @@ func PlanWithdrawal(in NewWithdrawal, newID IDFunc) (Withdrawal, Transaction, er
 // Repay restitui parte ou todo o saque. Nunca acima do que falta. Quem pode
 // restituir (só o responsável) é conferido no ledger, que conhece a sessão.
 func Repay(w WithdrawalView, amount int64, date Date) (Transaction, error) {
+	if w.FromLeftovers {
+		return Transaction{}, ErrNotRepayable
+	}
 	if amount <= 0 {
 		return Transaction{}, ErrInvalidAmount
 	}
@@ -145,14 +157,19 @@ func UndoRepayment(w WithdrawalView, date Date) (Transaction, error) {
 // PlanEditWithdrawal aplica a edição. O valor nunca fica abaixo do já
 // devolvido. Mudou o valor: estorna a transação do saque e lança outra com o
 // valor novo, e o saldo anda só a diferença. Sem mudar o valor, nenhuma
-// transação.
-func PlanEditWithdrawal(v WithdrawalView, in WithdrawalEdit, date Date, newID IDFunc) (Withdrawal, []Transaction, error) {
+// transação. No sem devolução, aumentar o valor respeita as sobras: o limite é
+// available (AvailableLeftovers) mais o valor atual do próprio saque. A
+// marca FromLeftovers não muda.
+func PlanEditWithdrawal(v WithdrawalView, in WithdrawalEdit, available int64, date Date, newID IDFunc) (Withdrawal, []Transaction, error) {
 	name, desc, err := validateFields(in.Amount, in.Date, in.Name, in.Description)
 	if err != nil {
 		return Withdrawal{}, nil, err
 	}
 	if in.Amount < v.Repaid {
 		return Withdrawal{}, nil, ErrBelowRepaid
+	}
+	if v.FromLeftovers && in.Amount > v.Amount && in.Amount > available+v.TxAmount {
+		return Withdrawal{}, nil, ErrExceedsLeftovers
 	}
 	w := v.Withdrawal
 	w.Date, w.Name, w.Description, w.CategoryID, w.Amount = in.Date, name, desc, in.CategoryID, in.Amount

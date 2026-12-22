@@ -521,6 +521,11 @@ func (st *state) withdrawalViews() []domain.WithdrawalView {
 	return out
 }
 
+// leftovers são as sobras disponíveis para um saque sem devolução (feature 20).
+func (st *state) leftovers() int64 {
+	return domain.AvailableLeftovers(st.registeredViews(), st.withdrawalViews())
+}
+
 // registeredViews: todas as despesas registradas não excluídas (as fantasmas
 // não têm transação, então não mudam composição nem separado por pessoa).
 func (st *state) registeredViews() []domain.ExpenseView {

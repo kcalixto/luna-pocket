@@ -115,6 +115,7 @@ type withdrawalItem struct {
 	CategoryID        string `dynamodbav:"category_id"`
 	Amount            int64  `dynamodbav:"amount"`
 	ResponsibleUserID string `dynamodbav:"responsible_user_id"`
+	FromLeftovers     bool   `dynamodbav:"from_leftovers,omitempty"` // sem devolução (feature 20)
 	Deleted           bool   `dynamodbav:"deleted,omitempty"`
 	Version           int    `dynamodbav:"version"`
 }
@@ -122,7 +123,8 @@ type withdrawalItem struct {
 func withdrawalFrom(w domain.Withdrawal, version int) withdrawalItem {
 	return withdrawalItem{
 		PK: pkWithdrawal, SK: w.ID, Date: w.Date.String(), Name: w.Name, Description: w.Description,
-		CategoryID: w.CategoryID, Amount: w.Amount, ResponsibleUserID: w.ResponsibleUserID, Deleted: w.Deleted, Version: version,
+		CategoryID: w.CategoryID, Amount: w.Amount, ResponsibleUserID: w.ResponsibleUserID, FromLeftovers: w.FromLeftovers,
+		Deleted: w.Deleted, Version: version,
 	}
 }
 
@@ -138,7 +140,7 @@ func (it withdrawalItem) toDomain() (domain.Withdrawal, error) {
 	}
 	return domain.Withdrawal{
 		ID: it.SK, Date: date, Name: name, Description: desc, CategoryID: it.CategoryID,
-		Amount: it.Amount, ResponsibleUserID: it.ResponsibleUserID, Deleted: it.Deleted,
+		Amount: it.Amount, ResponsibleUserID: it.ResponsibleUserID, FromLeftovers: it.FromLeftovers, Deleted: it.Deleted,
 	}, nil
 }
 

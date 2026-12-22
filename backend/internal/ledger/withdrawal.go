@@ -17,7 +17,19 @@ var ErrNotResponsible = errors.New("só o responsável mexe no saque")
 // CreateWithdrawal lança um saque: o saque, a transação dele (−valor) e o
 // saldo num Commit só, com a categoria travada como nos outros lançamentos.
 func (s *Service) CreateWithdrawal(ctx context.Context, in domain.NewWithdrawal) (domain.WithdrawalView, error) {
-	w, tx, err := domain.PlanWithdrawal(in, s.opt.NewID)
+	// o sem devolução (feature 20) vai até as sobras: lê o saldo ANTES de
+	// carregar, calcula o limite e só grava se o saldo ainda for o lido
+	// (ADR 0007). O normal não lê nada a mais.
+	var available int64
+	var expect *int64
+	if in.FromLeftovers {
+		b, st, err := s.balanceThenLoad(ctx)
+		if err != nil {
+			return domain.WithdrawalView{}, fmt.Errorf("novo saque: %w", err)
+		}
+		available, expect = st.leftovers(), &b
+	}
+	w, tx, err := domain.PlanWithdrawal(in, available, s.opt.NewID)
 	if err != nil {
 		return domain.WithdrawalView{}, fmt.Errorf("novo saque: %w", err)
 	}
@@ -29,9 +41,10 @@ func (s *Service) CreateWithdrawal(ctx context.Context, in domain.NewWithdrawal)
 		return domain.WithdrawalView{}, fmt.Errorf("novo saque: %w", err)
 	}
 	c := store.Change{
-		Categories:   []store.CategoryWrite{{Category: cat.Value, Version: cat.Version}},
-		Withdrawals:  []store.WithdrawalWrite{{Withdrawal: w}},
-		Transactions: []domain.Transaction{tx},
+		Categories:    []store.CategoryWrite{{Category: cat.Value, Version: cat.Version}},
+		Withdrawals:   []store.WithdrawalWrite{{Withdrawal: w}},
+		Transactions:  []domain.Transaction{tx},
+		ExpectBalance: expect,
 	}
 	if err := s.commit(ctx, c); err != nil {
 		return domain.WithdrawalView{}, fmt.Errorf("novo saque: %w", err)
@@ -42,7 +55,7 @@ func (s *Service) CreateWithdrawal(ctx context.Context, in domain.NewWithdrawal)
 // Repay restitui parte ou todo o saque. O ID da restituição é determinístico
 // (rep#<saque>#<n>): duas restituições simultâneas conflitam.
 func (s *Service) Repay(ctx context.Context, userID, id string, amount int64) (domain.WithdrawalView, error) {
-	return s.withdrawalAct(ctx, userID, id, func(v domain.WithdrawalView, today domain.Date) (withdrawalPlan, error) {
+	return s.withdrawalAct(ctx, userID, id, func(v domain.WithdrawalView, today domain.Date, _ int64) (withdrawalPlan, error) {
 		tx, err := domain.Repay(v, amount, today)
 		return withdrawalPlan{w: v.Withdrawal, txs: []domain.Transaction{tx}}, err
 	})
@@ -50,7 +63,7 @@ func (s *Service) Repay(ctx context.Context, userID, id string, amount int64) (d
 
 // UndoRepayment estorna a restituição ativa mais recente.
 func (s *Service) UndoRepayment(ctx context.Context, userID, id string) (domain.WithdrawalView, error) {
-	return s.withdrawalAct(ctx, userID, id, func(v domain.WithdrawalView, today domain.Date) (withdrawalPlan, error) {
+	return s.withdrawalAct(ctx, userID, id, func(v domain.WithdrawalView, today domain.Date, _ int64) (withdrawalPlan, error) {
 		tx, err := domain.UndoRepayment(v, today)
 		return withdrawalPlan{w: v.Withdrawal, txs: []domain.Transaction{tx}}, err
 	})
@@ -60,8 +73,8 @@ func (s *Service) UndoRepayment(ctx context.Context, userID, id string) (domain.
 // estorna a transação do saque e lança outra: o saldo anda a diferença. A
 // categoria vai travada, como ao lançar.
 func (s *Service) EditWithdrawal(ctx context.Context, userID, id string, in domain.WithdrawalEdit) (domain.WithdrawalView, error) {
-	return s.withdrawalAct(ctx, userID, id, func(v domain.WithdrawalView, today domain.Date) (withdrawalPlan, error) {
-		w, txs, err := domain.PlanEditWithdrawal(v, in, today, s.opt.NewID)
+	return s.withdrawalAct(ctx, userID, id, func(v domain.WithdrawalView, today domain.Date, available int64) (withdrawalPlan, error) {
+		w, txs, err := domain.PlanEditWithdrawal(v, in, available, today, s.opt.NewID)
 		if err != nil {
 			return withdrawalPlan{}, err
 		}
@@ -69,14 +82,18 @@ func (s *Service) EditWithdrawal(ctx context.Context, userID, id string, in doma
 		if err != nil {
 			return withdrawalPlan{}, err
 		}
-		return withdrawalPlan{w: w, txs: txs, cat: &store.CategoryWrite{Category: cat.Value, Version: cat.Version}}, nil
+		// mudar o valor do sem devolução mexe nas sobras: grava só se o saldo
+		// ainda for o lido (ADR 0007)
+		// só aumentar tira das sobras; diminuir devolve e não precisa da condição
+		guard := v.FromLeftovers && w.Amount > v.Amount
+		return withdrawalPlan{w: w, txs: txs, cat: &store.CategoryWrite{Category: cat.Value, Version: cat.Version}, guard: guard}, nil
 	})
 }
 
 // DeleteWithdrawal marca o saque excluído e estorna a transação dele e as
 // restituições ativas: o saldo sobe o que faltava.
 func (s *Service) DeleteWithdrawal(ctx context.Context, userID, id string) error {
-	_, err := s.withdrawalAct(ctx, userID, id, func(v domain.WithdrawalView, today domain.Date) (withdrawalPlan, error) {
+	_, err := s.withdrawalAct(ctx, userID, id, func(v domain.WithdrawalView, today domain.Date, _ int64) (withdrawalPlan, error) {
 		w, txs := domain.PlanDeleteWithdrawal(v, today)
 		return withdrawalPlan{w: w, txs: txs}, nil
 	})
@@ -84,17 +101,20 @@ func (s *Service) DeleteWithdrawal(ctx context.Context, userID, id string) error
 }
 
 // withdrawalPlan é o que uma ação grava: o saque, as transações e, ao editar,
-// a categoria travada.
+// a categoria travada. guard põe o saldo lido na condição (feature 20).
 type withdrawalPlan struct {
-	w   domain.Withdrawal
-	txs []domain.Transaction
-	cat *store.CategoryWrite
+	w     domain.Withdrawal
+	txs   []domain.Transaction
+	cat   *store.CategoryWrite
+	guard bool
 }
 
 // withdrawalAct acha o saque (não excluído), confere o responsável, aplica a
 // ação e grava o saque com a versão lida junto com as transações e o saldo.
-func (s *Service) withdrawalAct(ctx context.Context, userID, id string, do func(domain.WithdrawalView, domain.Date) (withdrawalPlan, error)) (domain.WithdrawalView, error) {
-	st, err := s.load(ctx)
+// A ação recebe as sobras disponíveis (o limite de editar um sem devolução);
+// o saldo é lido antes de carregar, para a condição.
+func (s *Service) withdrawalAct(ctx context.Context, userID, id string, do func(domain.WithdrawalView, domain.Date, int64) (withdrawalPlan, error)) (domain.WithdrawalView, error) {
+	balance, st, err := s.balanceThenLoad(ctx)
 	if err != nil {
 		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, err)
 	}
@@ -106,7 +126,7 @@ func (s *Service) withdrawalAct(ctx context.Context, userID, id string, do func(
 	if v.ResponsibleUserID != userID {
 		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, ErrNotResponsible)
 	}
-	p, err := do(v, st.today)
+	p, err := do(v, st.today, st.leftovers())
 	if err != nil {
 		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, err)
 	}
@@ -117,8 +137,37 @@ func (s *Service) withdrawalAct(ctx context.Context, userID, id string, do func(
 	if p.cat != nil {
 		c.Categories = []store.CategoryWrite{*p.cat}
 	}
+	if p.guard {
+		c.ExpectBalance = &balance
+	}
 	if err := s.commit(ctx, c); err != nil {
 		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, err)
 	}
 	return domain.ViewWithdrawal(p.w, domain.NewLedger(append(st.txs, p.txs...))), nil
+}
+
+// balanceThenLoad lê o saldo materializado e depois carrega tudo. Nessa
+// ordem: se nenhum movimento de dinheiro acontecer até a gravação, o saldo
+// continua o lido e o que foi carregado está completo; se acontecer, a
+// condição do saldo (ExpectBalance) derruba a gravação (ADR 0007).
+func (s *Service) balanceThenLoad(ctx context.Context) (int64, *state, error) {
+	b, err := s.store.Balance(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	st, err := s.load(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	return b, st, nil
+}
+
+// Leftovers são as sobras disponíveis para um saque sem devolução: a linha
+// "Sobras de contas pagas" da Gestão (feature 20). Pode ser ≤ 0.
+func (s *Service) Leftovers(ctx context.Context) (int64, error) {
+	st, err := s.load(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("sobras: %w", err)
+	}
+	return st.leftovers(), nil
 }

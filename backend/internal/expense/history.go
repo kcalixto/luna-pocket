@@ -39,6 +39,8 @@ type historyItemJSON struct {
 	Installment  *installmentJSON `json:"installment,omitempty"`
 	CategoryID   string           `json:"category_id"`
 	Deleted      bool             `json:"deleted"`
+	// saque sem devolução (feature 20); omitido no resto
+	FromLeftovers bool `json:"from_leftovers,omitempty"`
 }
 
 type historyJSON struct {
@@ -89,7 +91,7 @@ func (h *Handler) History(c *gin.Context) {
 			ID: it.ID, Kind: string(it.Kind), Amount: it.Delta, Date: it.Date.String(), UserID: it.PersonID,
 			ExpenseID: it.ExpenseID, WithdrawalID: it.WithdrawalID, ReversesID: it.ReversesID,
 			ReversesKind: string(it.ReversesKind), Reversed: it.Reversed, Name: it.Name, CategoryID: it.CategoryID,
-			Deleted: it.Deleted,
+			Deleted: it.Deleted, FromLeftovers: it.FromLeftovers,
 		}
 		if !it.CreatedAt.IsZero() {
 			j.CreatedAt = it.CreatedAt.UTC().Format(time.RFC3339Nano)

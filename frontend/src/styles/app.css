@@ -328,6 +328,27 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 }
 .botao-mais-menor { width: 48px; height: 48px; margin-top: 8px; box-shadow: none; }
 
+/* ── Barra da seleção (feature 22): fixa logo acima das abas, na mesma largura ── */
+.barra-selecao {
+  position: fixed;
+  left: 50%;
+  bottom: calc(62px + max(22px, env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 8px 8px 8px 20px;
+  background: var(--luna-barra-abas);
+  border-top: 1px solid var(--luna-linha);
+  z-index: 10;
+}
+.barra-selecao-texto { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.barra-selecao-contagem { font-size: 15px; font-weight: 700; }
+.barra-selecao-total { font-size: 17px; font-weight: 800; white-space: nowrap; }
+
 /* ── Folha (bottom sheet) ── */
 .folha-camada { position: fixed; inset: 0; z-index: 20; }
 .folha-veu { position: absolute; inset: 0; background: var(--luna-veu); animation: aparece 0.2s ease-out; }
@@ -826,6 +847,16 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 }
 .linha-despesa-corpo:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 4px; border-radius: 12px; }
 .linha-despesa-lado { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
+/* modo seleção da Home (feature 22): segurar não seleciona texto nem abre o
+   menu do navegador; o corpo cobre a linha inteira (o marcador também marca);
+   a folga embaixo deixa a última conta acima da barra da seleção */
+.contas-a-pagar .lista-contas > li { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.contas-a-pagar.selecionando { padding-bottom: 76px; }
+.linha-despesa.selecionando { position: relative; }
+.linha-despesa.selecionando .linha-despesa-corpo::after { content: ''; position: absolute; inset: 0; }
+.linha-despesa.marcada { background: color-mix(in srgb, var(--luna-luar) 14%, transparent); }
+.marcador-selecao { display: grid; place-items: center; width: 44px; height: 44px; color: var(--luna-texto-3); pointer-events: none; }
+.linha-despesa.marcada .marcador-selecao { color: var(--luna-luar); }
 .ladrilho-com-selo { position: relative; flex: none; }
 .selo-avatar { position: absolute; right: -6px; bottom: -6px; box-shadow: 0 0 0 2.5px var(--luna-superficie); }
 .linha-despesa-texto { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
@@ -1146,7 +1177,8 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 /* saque da outra pessoa: sem ação */
 .so-leitura-selo { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--luna-texto-2); white-space: nowrap; }
-.so-leitura .linha-despesa-corpo { cursor: default; }
+/* o corpo só leitura que abre (onVer, feature 21) é botão e mantém o cursor de toque */
+.so-leitura div.linha-despesa-corpo { cursor: default; }
 
 /* ── Feature 13: Gestão ── */
 .gestao { display: flex; flex-direction: column; gap: 16px; padding: 8px 16px; }
@@ -1205,7 +1237,7 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 }
 .recolhivel-botao:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: -2px; }
 .recolhivel-marcador { flex: none; display: grid; place-items: center; }
-.recolhivel-texto { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recolhivel-texto { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
 .recolhivel-valor { flex: none; color: var(--luna-texto); font-weight: 800; white-space: nowrap; }
 .recolhivel-chevron { flex: none; transition: transform 0.2s; }
 .recolhivel-chevron.aberta { transform: rotate(180deg); }
@@ -1261,8 +1293,15 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 /* legenda */
 .legenda { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.legenda-linha { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
-.legenda-linha + .legenda-linha { border-top: 1px solid var(--luna-linha); }
+.legenda-item + .legenda-item { border-top: 1px solid var(--luna-linha); }
+/* a linha é um botão (feature 21): abre os lançamentos da categoria */
+.legenda-linha {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 12px 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.legenda-linha:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; border-radius: 8px; }
+/* folha da categoria (feature 21) */
+.folha-categoria-total { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--luna-texto-2); }
 .legenda-corpo { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .legenda-topo, .legenda-baixo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .legenda-nome { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1326,7 +1365,8 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .historico-dia-titulo { margin: 0; font-size: 13px; font-weight: 700; color: var(--luna-texto-2); }
 .linha-historico .linha-despesa-valor s { color: var(--luna-texto-3); }
 .historico-mais { align-self: center; margin-top: 0; }
-.so-leitura { display: flex; flex-direction: column; gap: 16px; }
+/* a vista só leitura (feature 18); era .so-leitura, que também pegava a LinhaSaque só leitura e a virava em coluna */
+.saque-so-leitura { display: flex; flex-direction: column; gap: 16px; }
 .so-leitura-dados { margin: 0; padding: 0; list-style: none; border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); }
 .so-leitura-dados li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 16px; font-size: 15px; }
 .so-leitura-dados li + li { border-top: 1px solid var(--luna-linha); }
@@ -1340,3 +1380,24 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* o rótulo com o período ("restituído · 10 a 15 de dez.") quebra dentro do furo do anel (r 70) em vez de encostar no traço */
 .anel-centro { padding: 0 36px; }
 .anel-rotulo { line-height: 1.3; }
+
+/* ── Feature 20: Saque sem devolução (interruptor no formulário, selo na linha) ── */
+.linha-interruptor { align-items: center; }
+.linha-interruptor-rotulo { display: block; font-size: 15px; font-weight: 700; color: var(--luna-texto); }
+.linha-interruptor-ajuda { margin: 2px 0 0; font-size: 13px; color: var(--luna-texto-2); }
+.interruptor {
+  appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 6px 0; border-radius: 16px;
+  border: 1px solid var(--luna-linha); background: var(--luna-superficie-2); cursor: pointer; transition: background-color 0.15s;
+}
+.interruptor::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--luna-texto-2); transition: transform 0.15s;
+}
+/* o toque vale 44 px de altura: o ::before invisível estende a área do input */
+.interruptor::before { content: ''; position: absolute; inset: -7px -4px; }
+.interruptor:checked { background: var(--luna-luar); border-color: var(--luna-luar); }
+.interruptor:checked::after { transform: translateX(20px); background: var(--luna-noite); }
+.interruptor:disabled { opacity: 0.5; cursor: default; }
+.interruptor:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .interruptor, .interruptor::after { transition: none; } }
+.saque-sem-devolucao { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 700; color: var(--luna-saque); white-space: nowrap; }

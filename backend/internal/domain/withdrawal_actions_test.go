@@ -29,7 +29,7 @@ func TestWithdrawalViewMovements(t *testing.T) {
 
 func TestPlanWithdrawal(t *testing.T) {
 	in := domain.NewWithdrawal{Date: today, Name: "  Farmácia  ", Description: "  remédios do mês  ", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userA"}
-	w, tx, err := domain.PlanWithdrawal(in, seqIDs())
+	w, tx, err := domain.PlanWithdrawal(in, 0, seqIDs())
 	require.NoError(t, err)
 	assert.Equal(t, domain.Withdrawal{ID: "novo-1", Date: today, Name: "Farmácia", Description: "remédios do mês", CategoryID: "saude", Amount: 20000, ResponsibleUserID: "userA"}, w)
 	assert.Equal(t, domain.Transaction{ID: "novo-2", Kind: domain.KindWithdrawal, Delta: -20000, Date: today, UserID: "userA", WithdrawalID: "novo-1"}, tx)
@@ -49,7 +49,7 @@ func TestPlanWithdrawal(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			bad := in
 			c.mut(&bad)
-			_, _, err := domain.PlanWithdrawal(bad, seqIDs())
+			_, _, err := domain.PlanWithdrawal(bad, 0, seqIDs())
 			assert.ErrorIs(t, err, c.want)
 		})
 	}
@@ -132,7 +132,7 @@ func TestPlanEditWithdrawal(t *testing.T) {
 	v := farmacia(t, nil)
 	edit := domain.WithdrawalEdit{Date: v.Date, Name: "Remédio", Description: "", CategoryID: "saude", Amount: 20000}
 
-	w, txs, err := domain.PlanEditWithdrawal(v, edit, today, seqIDs())
+	w, txs, err := domain.PlanEditWithdrawal(v, edit, 0, today, seqIDs())
 	require.NoError(t, err)
 	assert.Empty(t, txs, "sem mudar o valor, nada no saldo")
 	assert.Equal(t, "Remédio", w.Name)
@@ -140,7 +140,7 @@ func TestPlanEditWithdrawal(t *testing.T) {
 	assert.Equal(t, "userA", w.ResponsibleUserID)
 
 	edit.Amount = 30000
-	w, txs, err = domain.PlanEditWithdrawal(v, edit, today, seqIDs())
+	w, txs, err = domain.PlanEditWithdrawal(v, edit, 0, today, seqIDs())
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Transaction{
 		{ID: "rev#tx-farmacia-withdrawal", Kind: domain.KindReversal, Delta: 20000, Date: today, WithdrawalID: "farmacia", ReversesID: "tx-farmacia-withdrawal"},
@@ -153,13 +153,13 @@ func TestPlanEditWithdrawal(t *testing.T) {
 	assert.Equal(t, "novo-1", after.TxID, "a transação nova é a ativa")
 
 	edit.Amount = 10000
-	_, _, err = domain.PlanEditWithdrawal(v, edit, today, seqIDs())
+	_, _, err = domain.PlanEditWithdrawal(v, edit, 0, today, seqIDs())
 	assert.ErrorIs(t, err, domain.ErrBelowRepaid)
 	edit.Amount, edit.Name = 20000, ""
-	_, _, err = domain.PlanEditWithdrawal(v, edit, today, seqIDs())
+	_, _, err = domain.PlanEditWithdrawal(v, edit, 0, today, seqIDs())
 	assert.ErrorIs(t, err, domain.ErrInvalidName)
 	edit.Name, edit.Description = "Remédio", strings.Repeat("a", 201)
-	_, _, err = domain.PlanEditWithdrawal(v, edit, today, seqIDs())
+	_, _, err = domain.PlanEditWithdrawal(v, edit, 0, today, seqIDs())
 	assert.ErrorIs(t, err, domain.ErrInvalidDescription)
 }
 

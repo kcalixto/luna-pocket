@@ -26,6 +26,9 @@ type HistoryLine struct {
 	Installment *domain.Installment
 	CategoryID  string
 	Deleted     bool // o lançamento foi excluído
+	// FromLeftovers: a transação é de um saque sem devolução (feature 20),
+	// mesmo excluído
+	FromLeftovers bool
 }
 
 // HistoryPage é uma página do histórico (feature 18), com a vista atual dos
@@ -86,7 +89,7 @@ func (s *Service) History(ctx context.Context, f HistoryFilter, cursor string, l
 			}
 		case it.WithdrawalID != "":
 			w, ok := withdrawals[it.WithdrawalID]
-			line.Name, line.CategoryID, line.Deleted = w.Name, w.CategoryID, !ok || w.Deleted
+			line.Name, line.CategoryID, line.Deleted, line.FromLeftovers = w.Name, w.CategoryID, !ok || w.Deleted, w.FromLeftovers
 			if !line.Deleted {
 				page.Withdrawals[w.ID] = domain.ViewWithdrawal(w, st.ledger)
 			}

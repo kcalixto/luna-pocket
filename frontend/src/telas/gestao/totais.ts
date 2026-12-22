@@ -17,6 +17,7 @@ export type TotaisGestao = {
   saques: number
   restituido: number
   falta: number
+  semDevolucao: number // os saques sem devolução do mês (feature 20)
 }
 
 const soma = <T>(xs: T[], valor: (x: T) => number) => xs.reduce((s, x) => s + valor(x), 0)
@@ -42,6 +43,10 @@ export function totaisGestao(mes: MesSomado): TotaisGestao {
     saques: soma(mes.saques, (s) => s.amount),
     restituido: soma(mes.saques, (s) => s.repaid),
     falta: soma(mes.saques, (s) => s.remaining),
+    semDevolucao: soma(
+      mes.saques.filter((s) => s.from_leftovers),
+      (s) => s.amount,
+    ),
   }
 }
 
@@ -54,5 +59,10 @@ export function pagasDoMes(mes: MesSomado): DespesaConta[] {
 
 // "N restituídos este mês": os saques do mês que já voltaram por inteiro
 export function restituidosDoMes(mes: MesSomado): SaqueConta[] {
-  return mes.saques.filter((s) => s.remaining === 0).sort(porData)
+  return mes.saques.filter((s) => s.remaining === 0 && !s.from_leftovers).sort(porData)
+}
+
+// os saques sem devolução com data no mês (feature 20): nada a restituir
+export function semDevolucaoDoMes(mes: MesSomado): SaqueConta[] {
+  return mes.saques.filter((s) => s.from_leftovers).sort(porData)
 }

@@ -1,4 +1,4 @@
-import { apiPost, apiSend } from './client'
+import { apiGet, apiPost, apiSend } from './client'
 import type { SaqueConta } from './despesas'
 
 // Saque (feature 11): retirada temporária do separado. Só o responsável
@@ -12,10 +12,11 @@ export type NovoSaque = {
   category_id: string
   amount: number
   responsible_user_id: string
+  from_leftovers?: boolean // sem devolução (feature 20): escolhido só ao lançar
 }
 
-// O responsável não muda depois de lançado.
-export type EdicaoSaque = Omit<NovoSaque, 'responsible_user_id'>
+// O responsável e a marca sem devolução não mudam depois de lançado.
+export type EdicaoSaque = Omit<NovoSaque, 'responsible_user_id' | 'from_leftovers'>
 
 export type ErroSaque =
   | 'invalid_amount'
@@ -28,6 +29,8 @@ export type ErroSaque =
   | 'exceeds_remaining'
   | 'nothing_to_undo'
   | 'not_responsible'
+  | 'exceeds_leftovers'
+  | 'not_repayable'
   | 'not_found'
   | 'conflito'
   | 'falha'
@@ -45,6 +48,8 @@ const CONHECIDOS: readonly string[] = [
   'exceeds_remaining',
   'nothing_to_undo',
   'not_responsible',
+  'exceeds_leftovers',
+  'not_repayable',
 ]
 
 function erroDe(res: Response, body: { error?: string }): ErroSaque {
@@ -94,5 +99,18 @@ export async function excluirSaque(id: string): Promise<ResultadoExclusaoSaque> 
     return { ok: false, erro: 'falha' }
   } catch {
     return { ok: false, erro: 'falha' }
+  }
+}
+
+// As sobras disponíveis para um saque sem devolução (feature 20): a linha
+// "Sobras de contas pagas". Pode ser ≤ 0. null na falha.
+export async function lerSobras(): Promise<number | null> {
+  try {
+    const res = await apiGet('/leftovers')
+    if (!res.ok) return null
+    const body = (await res.json()) as { available?: unknown }
+    return typeof body.available === 'number' ? body.available : null
+  } catch {
+    return null
   }
 }

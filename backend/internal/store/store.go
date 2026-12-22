@@ -103,6 +103,10 @@ type Change struct {
 	Recurring    []RecurringWrite
 	Withdrawals  []WithdrawalWrite
 	Transactions []domain.Transaction
+	// ExpectBalance, quando dado, só deixa o saldo mudar se ele ainda for
+	// esse valor (lido antes do cálculo): o limite do saque sem devolução não
+	// passa numa corrida (feature 20, ADR 0007). Senão a Change conflita.
+	ExpectBalance *int64
 }
 
 // Store é o acesso à tabela.
@@ -276,12 +280,21 @@ func (s *Store) Commit(ctx context.Context, c Change) error {
 		delta += t.Delta
 	}
 	if len(c.Transactions) > 0 {
-		items = append(items, types.TransactWriteItem{Update: &types.Update{
+		up := &types.Update{
 			TableName:                 aws.String(s.table),
 			Key:                       key(pkBalance, skBalance),
 			UpdateExpression:          aws.String("ADD amount :d"),
 			ExpressionAttributeValues: map[string]types.AttributeValue{":d": number(delta)},
-		}})
+		}
+		if c.ExpectBalance != nil {
+			cond := "amount = :b"
+			if *c.ExpectBalance == 0 {
+				cond = "attribute_not_exists(amount) OR amount = :b" // o item ainda pode não existir
+			}
+			up.ConditionExpression = aws.String(cond)
+			up.ExpressionAttributeValues[":b"] = number(*c.ExpectBalance)
+		}
+		items = append(items, types.TransactWriteItem{Update: up})
 	}
 	if len(items) == 0 {
 		return nil

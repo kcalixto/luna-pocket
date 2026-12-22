@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Conta, DespesaConta } from '../../api/despesas'
@@ -402,5 +402,171 @@ describe('ContasAPagar na home de UserB (vista por UserA)', () => {
     expect(within(linhas()[0]!).getByRole('button', { name: 'Separar Água' })).toBeInTheDocument()
     await user.click(presente)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('selecionar e somar (feature 22)', () => {
+  const corpo = (nome: string) => screen.getByRole('button', { name: new RegExp(`^${nome}:`) })
+  // o carregando também é um <output>: a barra é o da seleção
+  // a barra aberta (o <output> dela fica montado, vazio, com a barra fechada)
+  const barra = () => screen.queryAllByRole('status').find((e) => e.parentElement?.classList.contains('barra-selecao')) ?? null
+  const segurar = (nome: string) => fireEvent.contextMenu(corpo(nome))
+  async function pronto(rotas: Parameters<typeof mockApi>[0] = {}, props: Partial<Parameters<typeof ContasAPagar>[0]> = {}) {
+    const m = montar({ 'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO), ...rotas }, props)
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    return m
+  }
+
+  it('segurar a Luz por 500 ms entra no modo com ela marcada; o toque ao soltar não abre o Detalhe', async () => {
+    const onSelecionando = vi.fn<(ativo: boolean) => void>()
+    await pronto({}, { onSelecionando })
+    const luz = corpo('Luz')
+    fireEvent.pointerDown(luz, { button: 0, clientX: 5, clientY: 5, pointerId: 1 })
+    await act(() => new Promise((r) => setTimeout(r, 550)))
+    fireEvent.pointerUp(luz, { pointerId: 1 })
+    fireEvent.click(luz)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(barra()).toHaveTextContent(/^1 selecionada\s*R\$\s210,00$/)
+    expect(luz).toHaveAttribute('aria-pressed', 'true')
+    expect(corpo('Gás')).toHaveAttribute('aria-pressed', 'false')
+    expect(corpo('Farmácia')).toHaveAttribute('aria-pressed', 'false')
+    // as pílulas dão lugar ao marcador
+    expect(screen.queryByRole('button', { name: /^(Separar|Pagar|Restituir) / })).not.toBeInTheDocument()
+    expect(onSelecionando).toHaveBeenLastCalledWith(true)
+  })
+
+  it('soltar antes dos 500 ms é um toque normal: abre o Detalhe', async () => {
+    await pronto()
+    const luz = corpo('Luz')
+    fireEvent.pointerDown(luz, { button: 0, clientX: 5, clientY: 5, pointerId: 1 })
+    fireEvent.pointerUp(luz, { pointerId: 1 })
+    fireEvent.click(luz)
+    expect(screen.getByRole('dialog', { name: 'Luz' })).toBeInTheDocument()
+    expect(barra()).not.toBeInTheDocument()
+  })
+
+  it('tocar marca e desmarca, com a soma; desmarcar a última sai do modo', async () => {
+    const onSelecionando = vi.fn<(ativo: boolean) => void>()
+    const { user } = await pronto({}, { onSelecionando })
+    segurar('Luz')
+    await user.click(corpo('Gás'))
+    expect(barra()).toHaveTextContent(/^2 selecionadas\s*R\$\s340,00$/)
+    await user.click(corpo('Farmácia'))
+    expect(barra()).toHaveTextContent(/^3 selecionadas\s*R\$\s390,00$/)
+    await user.click(corpo('Gás'))
+    expect(barra()).toHaveTextContent(/^2 selecionadas\s*R\$\s260,00$/)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(corpo('Luz'))
+    await user.click(corpo('Farmácia'))
+    expect(barra()).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Separar Luz' })).toBeInTheDocument()
+    expect(corpo('Luz')).not.toHaveAttribute('aria-pressed')
+    expect(onSelecionando).toHaveBeenLastCalledWith(false)
+  })
+
+  it('sai pelo x, pelo Esc e pelo voltar', async () => {
+    const { user } = await pronto()
+    segurar('Luz')
+    await user.click(screen.getByRole('button', { name: 'Sair da seleção' }))
+    expect(barra()).not.toBeInTheDocument()
+    segurar('Gás')
+    expect(barra()).toHaveTextContent(/^1 selecionada/)
+    await user.keyboard('{Escape}')
+    expect(barra()).not.toBeInTheDocument()
+    segurar('Luz')
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(barra()).not.toBeInTheDocument()
+  })
+
+  it('trocar de mês sai do modo, e voltar ao mês não traz a seleção de volta', async () => {
+    const { rerender } = await pronto({ 'GET /api/bills?month=2027-01': () => json(200, []) })
+    segurar('Luz')
+    rerender(<ContasAPagar mes="2027-01" eu={userA} users={[userA, userB]} versao={0} onNovo={() => {}} />)
+    expect(barra()).not.toBeInTheDocument()
+    rerender(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={0} onNovo={() => {}} />)
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    expect(barra()).not.toBeInTheDocument()
+  })
+
+  it('uma recarga que tira a Luz deixa só as outras marcadas', async () => {
+    const semLuz = DEZEMBRO.slice(1)
+    const { user, rerender } = await pronto({ 'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, semLuz)] })
+    segurar('Luz')
+    await user.click(corpo('Gás'))
+    rerender(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={1} onNovo={() => {}} />)
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    expect(barra()).toHaveTextContent(/^1 selecionada\s*R\$\s130,00$/)
+  })
+
+  it('na home da outra pessoa, o saque só leitura também entra e soma o que falta', async () => {
+    const presente = {
+      kind: 'withdrawal' as const,
+      withdrawal: {
+        ...FARMACIA_CONTA.withdrawal,
+        id: 'presente',
+        name: 'Presente da mãe',
+        responsible_user_id: 'userB',
+        repaid: 0,
+        remaining: 30000,
+        amount: 30000,
+      },
+    }
+    const { user } = montar({ 'GET /api/bills?month=2026-12&user=userB': () => json(200, [presente]) }, { pessoa: userB })
+    await waitFor(() => expect(linhas()).toHaveLength(1))
+    fireEvent.contextMenu(within(linhas()[0]!).getByText('Presente da mãe'))
+    expect(barra()).toHaveTextContent(/^1 selecionada\s*R\$\s300,00$/)
+    expect(screen.queryByText('Só leitura')).not.toBeInTheDocument()
+    await user.click(corpo('Presente da mãe'))
+    expect(barra()).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a seleção é podada: uma conta que some e volta não volta marcada', async () => {
+    const semLuz = DEZEMBRO.slice(1)
+    const { user, rerender } = await pronto({
+      'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, semLuz), () => json(200, DEZEMBRO)],
+    })
+    segurar('Luz')
+    await user.click(corpo('Gás'))
+    rerender(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={1} onNovo={() => {}} />)
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    rerender(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={2} onNovo={() => {}} />)
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    expect(barra()).toHaveTextContent(/^1 selecionada R\$\s130,00$/)
+    expect(corpo('Luz')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('uma recarga que falha zera a seleção; o "Tentar de novo" não a traz de volta', async () => {
+    const { user, rerender } = await pronto({
+      'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(500, {}), () => json(200, DEZEMBRO)],
+    })
+    segurar('Luz')
+    rerender(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={1} onNovo={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    expect(barra()).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Separar Luz' })).toBeInTheDocument()
+  })
+
+  it('trocar de home sai do modo', async () => {
+    const { rerender } = await pronto({ 'GET /api/bills?month=2026-12&user=userB': () => json(200, []) })
+    segurar('Luz')
+    rerender(<ContasAPagar mes="2026-12" eu={userA} pessoa={userB} users={[userA, userB]} versao={0} onNovo={() => {}} />)
+    expect(barra()).not.toBeInTheDocument()
+  })
+
+  it('pelo teclado: entrar pela pílula (menu de contexto) leva o foco ao corpo da linha; sair pelo x também', async () => {
+    const { user } = await pronto()
+    const pilula = screen.getByRole('button', { name: 'Separar Luz' })
+    pilula.focus()
+    fireEvent.contextMenu(pilula)
+    await waitFor(() => expect(corpo('Luz')).toHaveFocus())
+    await user.click(corpo('Gás'))
+    screen.getByRole('button', { name: 'Sair da seleção' }).focus()
+    await user.keyboard('{Enter}')
+    expect(barra()).not.toBeInTheDocument()
+    await waitFor(() => expect(corpo('Luz')).toHaveFocus())
   })
 })

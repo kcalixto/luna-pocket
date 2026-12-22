@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
@@ -343,4 +344,56 @@ func TestWithdrawalWithoutNameReadsDescriptionAsName(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Farmácia", got[0].Value.Name)
 	assert.Empty(t, got[0].Value.Description)
+}
+
+// Feature 20: o saque sem devolução grava from_leftovers (só quando verdadeiro)
+// e lê de volta.
+func TestWithdrawalFromLeftovers(t *testing.T) {
+	w := domain.Withdrawal{ID: "pizza", Date: domain.MustDate("2026-12-16"), Name: "Pizza", CategoryID: "lazer", Amount: 2000, ResponsibleUserID: "userA", FromLeftovers: true}
+	normal := w
+	normal.ID, normal.FromLeftovers = "farmacia", false
+	in := captureCommit(t, store.Change{Withdrawals: []store.WithdrawalWrite{{Withdrawal: w}, {Withdrawal: normal}}})
+	assert.Equal(t, &types.AttributeValueMemberBOOL{Value: true}, in.TransactItems[0].Put.Item["from_leftovers"])
+	assert.NotContains(t, in.TransactItems[1].Put.Item, "from_leftovers", "o normal não ganha o atributo (o golden não muda)")
+
+	db := &mockDB{}
+	queryReturns(db, "WITHDRAWAL", []map[string]types.AttributeValue{in.TransactItems[0].Put.Item, in.TransactItems[1].Put.Item})
+	got, err := store.New(db, table).Withdrawals(context.Background())
+	require.NoError(t, err)
+	assert.True(t, got[0].Value.FromLeftovers)
+	assert.False(t, got[1].Value.FromLeftovers)
+}
+
+// Feature 20: com ExpectBalance, o saldo só muda se ainda for o lido (a
+// corrida entre dois saques sem devolução vira conflito). Sem ele, nada muda.
+func TestCommitExpectBalance(t *testing.T) {
+	tx := []domain.Transaction{{ID: "t", Kind: domain.KindWithdrawal, Delta: -2000, Date: domain.MustDate("2026-12-16"), WithdrawalID: "pizza"}}
+	cases := map[string]struct {
+		expect int64
+		cond   string
+	}{
+		"saldo lido":   {83740, "amount = :b"},
+		"saldo lido 0": {0, "attribute_not_exists(amount) OR amount = :b"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := c.expect
+			in := captureCommit(t, store.Change{Transactions: tx, ExpectBalance: &b})
+			up := in.TransactItems[len(in.TransactItems)-1].Update
+			require.NotNil(t, up)
+			assert.Equal(t, "ADD amount :d", aws.ToString(up.UpdateExpression))
+			assert.Equal(t, c.cond, aws.ToString(up.ConditionExpression))
+			assert.Equal(t, strconv.FormatInt(c.expect, 10), up.ExpressionAttributeValues[":b"].(*types.AttributeValueMemberN).Value)
+		})
+	}
+	in := captureCommit(t, store.Change{Transactions: tx})
+	assert.Nil(t, in.TransactItems[len(in.TransactItems)-1].Update.ConditionExpression, "sem ExpectBalance, sem condição")
+
+	db := &mockDB{}
+	db.On("TransactWriteItems", mock.Anything).Return(nil, &types.TransactionCanceledException{
+		CancellationReasons: []types.CancellationReason{{Code: aws.String("None")}, {Code: aws.String("ConditionalCheckFailed")}},
+	})
+	b := int64(83740)
+	err := store.New(db, table).Commit(context.Background(), store.Change{Transactions: tx, ExpectBalance: &b})
+	assert.ErrorIs(t, err, store.ErrConflict)
 }

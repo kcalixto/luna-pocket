@@ -136,6 +136,9 @@ func (stubExpenses) UndoRepayment(c *gin.Context) {
 }
 
 func (stubExpenses) History(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"route": "history"}) }
+func (stubExpenses) Leftovers(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"route": "leftovers"})
+}
 
 func TestRouterWithAuth(t *testing.T) {
 	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, Categories: stubCategories{}, Expenses: stubExpenses{}})
@@ -194,6 +197,8 @@ func TestRouterWithAuth(t *testing.T) {
 		{"desfazer restituição com sessão", http.MethodPost, "/api/withdrawals/undo", true, http.StatusOK},
 		{"histórico exige sessão", http.MethodGet, "/api/history", false, http.StatusUnauthorized},
 		{"histórico com sessão", http.MethodGet, "/api/history", true, http.StatusOK},
+		{"sobras exigem sessão", http.MethodGet, "/api/leftovers", false, http.StatusUnauthorized},
+		{"sobras com sessão", http.MethodGet, "/api/leftovers", true, http.StatusOK},
 		{"rota desconhecida sem sessão é 401", http.MethodGet, "/api/nao-existe", false, http.StatusUnauthorized},
 		{"rota desconhecida com sessão é 404", http.MethodGet, "/api/nao-existe", true, http.StatusNotFound},
 	}

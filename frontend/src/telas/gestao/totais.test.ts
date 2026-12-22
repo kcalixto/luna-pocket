@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DESPESAS, FARMACIA, PRESENTE, RECEITAS, saque } from './fixtures-teste'
-import { pagasDoMes, restituidosDoMes, totaisGestao } from './totais'
+import { pagasDoMes, restituidosDoMes, semDevolucaoDoMes, totaisGestao } from './totais'
 
 const MES = { despesas: DESPESAS, receitas: RECEITAS, saques: [FARMACIA, PRESENTE] }
 
@@ -17,6 +17,7 @@ describe('totaisGestao (07-aceite, Gestão)', () => {
       saques: 50000,
       restituido: 15000,
       falta: 35000,
+      semDevolucao: 0,
     })
   })
 
@@ -38,6 +39,7 @@ describe('totaisGestao (07-aceite, Gestão)', () => {
       saques: 0,
       restituido: 0,
       falta: 0,
+      semDevolucao: 0,
     })
   })
 })
@@ -51,5 +53,15 @@ describe('as linhas recolhíveis', () => {
     const quitado = saque('cinema', 'Cinema', '2026-12-04', 'lazer', 4000, 'userB', 4000)
     expect(restituidosDoMes({ ...MES, saques: [FARMACIA, quitado, PRESENTE] }).map((s) => s.name)).toEqual(['Cinema'])
     expect(restituidosDoMes(MES)).toEqual([])
+  })
+
+  it('os sem devolução do mês (feature 20) ficam fora dos restituídos e numa lista própria, por data', () => {
+    const pizza = { ...saque('pizza', 'Pizza', '2026-12-16', 'lazer', 2000, 'userA', 0), remaining: 0, from_leftovers: true }
+    const lanche = { ...saque('lanche', 'Lanche', '2026-12-03', 'lazer', 1000, 'userB', 0), remaining: 0, from_leftovers: true }
+    const quitado = saque('cinema', 'Cinema', '2026-12-04', 'lazer', 4000, 'userB', 4000)
+    const mes = { ...MES, saques: [FARMACIA, pizza, quitado, lanche, PRESENTE] }
+    expect(restituidosDoMes(mes).map((s) => s.name)).toEqual(['Cinema'])
+    expect(semDevolucaoDoMes(mes).map((s) => s.name)).toEqual(['Lanche', 'Pizza'])
+    expect(semDevolucaoDoMes(MES)).toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -221,6 +221,32 @@ describe('App: casca', () => {
     await user.click(await screen.findByRole('button', { name: 'Restituir Farmácia' }))
     await user.click(within(screen.getByRole('dialog', { name: 'Restituir saque' })).getByRole('button', { name: /^Restituir R\$/ }))
     expect(await screen.findByRole('link', { name: 'Saldo R$\u00a0887,40' })).toBeInTheDocument()
+  })
+
+  it('o modo seleção da Home (feature 22) esconde o "+"; sair, ou ir para outra aba, o traz de volta', async () => {
+    const farmacia = {
+      id: 'farmacia',
+      date: '2026-12-02',
+      name: 'Farmácia',
+      description: '',
+      category_id: 'saude',
+      amount: 20000,
+      responsible_user_id: 'userA',
+      repaid: 15000,
+      remaining: 5000,
+      repayments: [{ amount: 15000, date: '2026-12-09' }],
+    }
+    mockApi({ ...HOME, 'GET /api/me': () => json(200, meA), 'GET /api/bills?month=2026-12': () => json(200, [{ kind: 'withdrawal', withdrawal: farmacia }]) })
+    abrir()
+    const user = userEvent.setup()
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /^Farmácia:/ }))
+    expect(within(abas()).queryByRole('button', { name: 'Novo lançamento' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sair da seleção' }))
+    expect(within(abas()).getByRole('button', { name: 'Novo lançamento' })).toBeInTheDocument()
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^Farmácia:/ }))
+    await user.click(within(abas()).getByRole('link', { name: 'Gestão' }))
+    await waitFor(() => expect(caminho).toBe('/gestao'))
+    expect(within(abas()).getByRole('button', { name: 'Novo lançamento' })).toBeInTheDocument()
   })
 
   it('sem conexão: a faixa avisa que é o último estado salvo; quando a conexão volta, a tela relê e a faixa some', async () => {

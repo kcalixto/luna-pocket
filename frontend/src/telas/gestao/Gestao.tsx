@@ -1,4 +1,4 @@
-import { History } from 'lucide-react'
+import { History, PiggyBank } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { User } from '../../api/auth'
@@ -15,7 +15,7 @@ import CardSaldo from './CardSaldo'
 import RodapeContas from '../home/RodapeContas'
 import Recolhivel from './Recolhivel'
 import TotaisMes from './TotaisMes'
-import { pagasDoMes, restituidosDoMes, totaisGestao } from './totais'
+import { pagasDoMes, restituidosDoMes, semDevolucaoDoMes, totaisGestao } from './totais'
 
 type Props = {
   mes: string
@@ -106,6 +106,7 @@ export default function Gestao({ mes, eu, users, today, versao, onMudou }: Props
     const pagas = pagasDoMes(dados)
     const totais = totaisGestao(dados)
     const restituidos = restituidosDoMes(dados)
+    const semDevolucao = semDevolucaoDoMes(dados)
 
     const linhaDespesa = (d: DespesaConta) => (
       <li key={d.id}>
@@ -196,7 +197,7 @@ export default function Gestao({ mes, eu, users, today, versao, onMudou }: Props
               Saques a restituir <span className="secao-contagem">· {saques.length}</span>
             </h2>
           </header>
-          {saques.length === 0 && restituidos.length === 0 ? (
+          {saques.length === 0 && restituidos.length === 0 && semDevolucao.length === 0 ? (
             <p className="lista-vazia">Nenhum saque a restituir.</p>
           ) : (
             <div className="cartao-contas">
@@ -222,6 +223,23 @@ export default function Gestao({ mes, eu, users, today, versao, onMudou }: Props
                   }
                 >
                   {restituidos.map(linhaSaque)}
+                </Recolhivel>
+              )}
+              {semDevolucao.length > 0 && (
+                <Recolhivel
+                  rotuloLista="Sem devolução este mês"
+                  resumo={
+                    <>
+                      <span className="recolhivel-marcador" aria-hidden="true">
+                        <PiggyBank size={20} />
+                      </span>
+                      <span className="recolhivel-texto">{`${semDevolucao.length} sem devolução este mês`}</span>
+                      {avatares(semDevolucao.map((s) => s.responsible_user_id))}
+                      <strong className="recolhivel-valor">{formatarReais(semDevolucao.reduce((s, x) => s + x.amount, 0))}</strong>
+                    </>
+                  }
+                >
+                  {semDevolucao.map(linhaSaque)}
                 </Recolhivel>
               )}
             </div>

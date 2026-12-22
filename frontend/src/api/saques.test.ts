@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, mockApi } from '../test-api'
 import { lerMes } from './mes'
-import { type Saque, desfazerRestituicao, editarSaque, excluirSaque, lancarSaque, restituir } from './saques'
+import { type Saque, desfazerRestituicao, editarSaque, excluirSaque, lancarSaque, lerSobras, restituir } from './saques'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -98,5 +98,32 @@ describe('lerMes com saques', () => {
   it('traz os saques do mês', async () => {
     mockApi({ 'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [], incomes: [], withdrawals: [FARMACIA] }) })
     expect(await lerMes('2026-12')).toMatchObject({ despesas: [], receitas: [], saques: [FARMACIA] })
+  })
+})
+
+describe('saque sem devolução (feature 20)', () => {
+  it('lancarSaque manda from_leftovers; os erros novos são traduzidos', async () => {
+    const pizza = { ...FARMACIA, id: 'pizza', amount: 2000, repaid: 0, remaining: 0, repayments: [], from_leftovers: true }
+    const fetchMock = mockApi({
+      'POST /api/withdrawals': [
+        () => json(201, { withdrawal: pizza }),
+        () => json(400, { error: 'exceeds_leftovers' }),
+        () => json(409, { error: 'conflict' }),
+      ],
+      'POST /api/withdrawals/repay': () => json(400, { error: 'not_repayable' }),
+    })
+    const dados = { date: '2026-12-16', name: 'Pizza', description: '', category_id: 'lazer', amount: 2000, responsible_user_id: 'userA', from_leftovers: true }
+    expect(await lancarSaque(dados)).toEqual({ ok: true, saque: pizza })
+    expect(corpo(fetchMock)).toEqual(dados)
+    expect(await lancarSaque(dados)).toEqual({ ok: false, erro: 'exceeds_leftovers' })
+    expect(await lancarSaque(dados)).toEqual({ ok: false, erro: 'conflito' })
+    expect(await restituir('pizza', 100)).toEqual({ ok: false, erro: 'not_repayable' })
+  })
+
+  it('lerSobras: o disponível (pode ser negativo), null na falha', async () => {
+    mockApi({ 'GET /api/leftovers': [() => json(200, { available: 3740 }), () => json(200, { available: -500 }), () => json(500, {})] })
+    expect(await lerSobras()).toBe(3740)
+    expect(await lerSobras()).toBe(-500)
+    expect(await lerSobras()).toBeNull()
   })
 })

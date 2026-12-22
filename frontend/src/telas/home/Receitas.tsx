@@ -1,11 +1,10 @@
-import { ArrowUpRight, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { User } from '../../api/auth'
 import type { Categoria } from '../../api/categorias'
 import type { Receita } from '../../api/receitas'
-import Avatar from '../../componentes/Avatar'
 import Folha from '../../componentes/Folha'
-import Ladrilho from '../../componentes/Ladrilho'
+import LinhaReceita from '../../componentes/LinhaReceita'
 import { formatarReais } from '../../dinheiro'
 import { nomeMes, rotuloMes } from '../../mes'
 import ExcluirLancamento from '../despesa/ExcluirLancamento'
@@ -25,12 +24,6 @@ type Props = {
   onFechar: () => void
 }
 
-const FREQUENCIA = { single: 'Única', fixed: 'Fixa', installment: 'Parcela' } as const
-
-function meta(r: Receita): string {
-  return `Receita · ${r.installment ? `Parcela ${r.installment.n}/${r.installment.of}` : FREQUENCIA[r.frequency]}`
-}
-
 // Folha "A receber" (04-telas.md, Receitas.png): o total da pessoa no mês, a
 // lista das receitas, a conta da sobra e "Nova receita". Tocar numa receita
 // abre "Editar receita" direto, com a lixeira (decisão do dono, feature 10).
@@ -40,7 +33,7 @@ export default function Receitas({ mes, pessoa, users, today, receitas, categori
   const [excluindo, setExcluindo] = useState(false)
   const total = receitas.reduce((s, r) => s + r.amount, 0)
   const categoria = (id: string) => categorias.find((c) => c.id === id)
-  const nome = (id: string) => users.find((u) => u.id === id)
+  const usuario = (id: string) => users.find((u) => u.id === id)
 
   return (
     <Folha titulo="A receber" subtitulo={`${rotuloMes(mes)} · ${pessoa.name}`} onFechar={onFechar}>
@@ -62,29 +55,11 @@ export default function Receitas({ mes, pessoa, users, today, receitas, categori
           <p className="receitas-vazio">Nenhuma receita em {nomeMes(mes)}.</p>
         ) : (
           <ul className="lista-contas" aria-label="Receitas">
-            {receitas.map((r) => {
-              const cat = categoria(r.category_id)
-              const dono = nome(r.responsible_user_id)
-              const valor = `+${formatarReais(r.amount)}`
-              return (
-                <li key={r.id}>
-                  <button type="button" className="linha-receita" aria-label={`${r.name}: ${meta(r)}, ${valor}`} onClick={() => setEditando(r)}>
-                    <span className="ladrilho-com-selo">
-                      <Ladrilho cor={cat?.color ?? '#8790AD'} icone={cat?.icon ?? 'ellipsis'} />
-                      {dono && <Avatar nome={dono.name} cor={dono.color} tamanho={20} rotulo={`Receita de ${dono.name}`} className="selo-avatar" />}
-                    </span>
-                    <span className="linha-despesa-texto">
-                      <strong className="linha-despesa-nome">{r.name}</strong>
-                      <span className="linha-despesa-meta">
-                        <ArrowUpRight size={16} className="seta-receita" aria-hidden="true" />
-                        {meta(r)}
-                      </span>
-                    </span>
-                    <span className="linha-receita-valor">{valor}</span>
-                  </button>
-                </li>
-              )
-            })}
+            {receitas.map((r) => (
+              <li key={r.id}>
+                <LinhaReceita receita={r} categoria={categoria(r.category_id)} pessoa={usuario(r.responsible_user_id)} onAbrir={() => setEditando(r)} />
+              </li>
+            ))}
           </ul>
         )}
 

@@ -14,11 +14,12 @@ type Props = {
   versao: number // sobe quando um lançamento é salvo pelo "+": tudo recarrega
   onNovo: () => void
   onMudou?: () => void // uma ação na lista mudou o saldo: a pílula (na Casca) recarrega
+  onSelecionando?: (ativo: boolean) => void // o modo seleção de Contas a pagar (feature 22): a Casca esconde o "+"
 }
 
 // Home (04-telas.md, Main): o card do topo e as contas a pagar. Separar,
 // pagar, desfazer, editar ou excluir na lista mudam o A pagar: o card recarrega.
-export default function Home({ mes, eu, users, today, versao, onNovo, onMudou }: Props) {
+export default function Home({ mes, eu, users, today, versao, onNovo, onMudou, onSelecionando }: Props) {
   const [mudancas, setMudancas] = useState(0)
   const [resumo, setResumo] = useState<ResumoHome | null>(null)
   // a home aberta (feature 12): sempre começa na de quem está logado
@@ -38,6 +39,7 @@ export default function Home({ mes, eu, users, today, versao, onNovo, onMudou }:
         rodape={resumo}
         versao={versao}
         onNovo={onNovo}
+        onSelecionando={onSelecionando}
         onMudou={() => {
           setMudancas((n) => n + 1)
           onMudou?.()

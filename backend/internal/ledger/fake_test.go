@@ -25,11 +25,13 @@ type fakeStore struct {
 	// beforeCommit, se definido, roda antes de o Commit conferir as versões
 	// (simula outra escrita entre a leitura e a gravação)
 	beforeCommit func()
-	wds          []store.Versioned[domain.Withdrawal]
-	txs          map[string]domain.Transaction
-	order        []string
-	balance      int64
-	commits      []store.Change
+	// calls registra a ordem das leituras de saldo e de transações (ADR 0007)
+	calls   []string
+	wds     []store.Versioned[domain.Withdrawal]
+	txs     map[string]domain.Transaction
+	order   []string
+	balance int64
+	commits []store.Change
 	// gate, se definido, segura cada Commit até todos chegarem: prova que as
 	// escritas partiram de leituras feitas antes de qualquer gravação
 	gate *sync.WaitGroup
@@ -116,6 +118,7 @@ func (f *fakeStore) Withdrawals(context.Context) ([]store.Versioned[domain.Withd
 func (f *fakeStore) Transactions(context.Context) ([]domain.Transaction, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.calls = append(f.calls, "transactions")
 	out := make([]domain.Transaction, 0, len(f.order))
 	for _, id := range f.order {
 		out = append(out, f.txs[id])
@@ -126,6 +129,7 @@ func (f *fakeStore) Transactions(context.Context) ([]domain.Transaction, error) 
 func (f *fakeStore) Balance(context.Context) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.calls = append(f.calls, "balance")
 	return f.balance, nil
 }
 
@@ -176,6 +180,10 @@ func (f *fakeStore) Commit(_ context.Context, c store.Change) error {
 		if _, ok := f.txs[t.ID]; ok {
 			return fmt.Errorf("%w: %s", store.ErrConflict, t.ID)
 		}
+	}
+	// a condição do saldo (feature 20): só passa se ainda for o lido
+	if c.ExpectBalance != nil && len(c.Transactions) > 0 && *c.ExpectBalance != f.balance {
+		return fmt.Errorf("%w: saldo %d, esperado %d", store.ErrConflict, f.balance, *c.ExpectBalance)
 	}
 	for _, w := range c.Entries {
 		f.entries[string(w.Kind)+"|"+w.Entry.ID] = store.Versioned[domain.Entry]{Value: w.Entry, Version: w.Version + 1}

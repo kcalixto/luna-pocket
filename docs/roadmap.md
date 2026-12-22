@@ -33,7 +33,7 @@ Ordem por complexidade, da mais simples para a mais complexa. Cada uma segue o m
 | 17 | Rodapé de totais na Gestão | O mesmo rodapé da Home (Separado · Esperando separação · Pago até agora) no fim da seção Despesas da Gestão, somando os dois | Só front: os números já vêm no `/api/month` | feita |
 | 18 | Histórico de transações | Botão "Histórico" na Gestão → tela própria com todas as transações, lista corrida agrupada por mês e dia, chips de Tipo e Pessoa; tocar abre o lançamento para editar | Rota nova de leitura paginada + tela nova; as transações já existem na partição `TX` | feita |
 | 19 | Período nos Gráficos | Chip "Período" (De/Até, dentro do mês do seletor) em todos os gráficos | Recorte por dia sobre o `/api/month` + folha de datas + todos os cartões dos Gráficos | feita |
-| 20 | Saque sem devolução | Opção no formulário de saque para sacar das "Sobras de contas pagas", limitado a elas, sem restituição | Mexe no modelo do saque, na composição do saldo, no limite (com corrida entre os dois), em Gestão, Gráficos, Histórico e formulário; **muda regras** do saque (CLAUDE.md) | — |
+| 20 | Saque sem devolução | Opção no formulário de saque para sacar das "Sobras de contas pagas", limitado a elas, sem restituição | Mexe no modelo do saque, na composição do saldo, no limite (com corrida entre os dois), em Gestão, Gráficos, Histórico e formulário; **muda regras** do saque (CLAUDE.md) | feita |
 
 Ajuste feito antes da rodada: a folha "Escolher categoria" cortava a lista e o dedo rolava o fundo (`583966a`).
 
@@ -78,6 +78,21 @@ As perguntas mantêm a numeração original (2 a 5 eram do Pagar direto, descart
 
 Escopo da rodada 2 fechado. Detalhes de tela e de texto que o handoff não cobre ficam na spec de cada feature, com recomendação, para o dono aprovar.
 
+## Rodada 3 (pedida em 2026-12-22)
+
+As duas são só front: os dados já vêm prontos do `/api/month` e do `/api/bills` ([ADR 0004](decisions/0004-regra-derivada-no-backend.md)). As specs foram aprovadas juntas; a implementação vai uma por vez.
+
+| # | Feature | Entrega | Por que nessa posição | Status |
+|---|---|---|---|---|
+| 21 | Lançamentos da categoria nos Gráficos | Tocar numa categoria da legenda abre uma folha com os lançamentos que formam o valor, com os filtros aplicados; tocar num item abre o lançamento | Filtro que já existe + folha nova, reaproveitando as linhas e as folhas da Home e do Histórico | feita |
+| 22 | Selecionar e somar contas a pagar | Segurar uma conta de "Contas a pagar" na Home entra no modo de seleção; tocar marca e desmarca; uma barra embaixo mostra quantas e a soma | Gesto novo (segurar), modo de seleção na lista e o voltar do Android ligado à pilha da `Folha` | feita |
+
+### Respostas da rodada 3 (2026-12-22)
+
+- **21 · toque no item**: abre o lançamento, como no Histórico (Detalhe da despesa, Editar receita, Editar saque; o saque da outra pessoa abre só leitura). Ao salvar, o gráfico recarrega.
+- **22 · saques**: entram na seleção e somam o que falta restituir.
+- **22 · soma**: numa barra fixa embaixo, acima das abas, com um x para sair; o voltar do Android também sai.
+
 ## Fora do roteiro (anotado durante o trabalho)
 
 Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no código.
@@ -87,3 +102,4 @@ Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no códig
 - **Formulários de receita e saque** (10 e 11): reaproveitar `Calculadora` e `EscolherCategoria` de `frontend/src/telas/despesa/`.
 - ~~**Desfazer a restituição final** (11)~~: resolvido na 13 (a linha "N restituídos este mês" da Gestão abre o Editar saque).
 - **Trocar senha pela interface** (Ajustes): hoje só pelo `aws ssm put-parameter` (vale em até 5 min; não derruba sessões abertas).
+- **Rótulo do responsável no saque sem devolução** (20): com o interruptor ligado, o campo continua "Responsável · quem devolve", mas não há devolução. Trocar o rótulo nesse caso (ex.: "Responsável") é um texto novo para o dono aprovar.

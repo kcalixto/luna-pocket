@@ -43,3 +43,21 @@ describe('SaqueSoLeitura (feature 18, resposta 22)', () => {
     expect(screen.getByRole('list', { name: 'Dados do saque' })).toHaveTextContent(/Falta\s*R\$\s300,00/)
   })
 })
+
+describe('SaqueSoLeitura: sem devolução (feature 20)', () => {
+  it('"Sem devolução" no lugar de Restituído e Falta, sem restituições', () => {
+    render(
+      <SaqueSoLeitura
+        saque={{ ...PRESENTE, repaid: 0, remaining: 0, repayments: [], from_leftovers: true }}
+        categoria={CATEGORIAS.find((c) => c.id === 'presentes')}
+        responsavel={userB}
+        onFechar={() => {}}
+      />,
+    )
+    const dados = screen.getByRole('list', { name: 'Dados do saque' })
+    expect(dados).toHaveTextContent(/Devolução\s*Sem devolução/)
+    expect(dados).not.toHaveTextContent('Restituído')
+    expect(dados).not.toHaveTextContent('Falta')
+    expect(screen.queryByRole('list', { name: 'Restituições' })).not.toBeInTheDocument()
+  })
+})
