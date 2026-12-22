@@ -46,7 +46,7 @@ O detalhe está em `docs/produto/luna.md`. Os invariantes que mais quebram:
 
 ## Metodologia
 
-- **Feature a feature, passo a passo.** O roteiro e o status de cada feature estão em [`docs/roadmap.md`](docs/roadmap.md). Cada feature tem uma spec em `docs/features/NN-nome.md` (modelo em `docs/features/_template.md`) **aprovada pelo dono antes de qualquer código**. O rito completo está na skill `feature` (`.claude/skills/feature/SKILL.md`). Uma feature por vez; nada fora do escopo da spec (anote no roadmap em vez de fazer).
+- **Feature a feature, passo a passo.** O roteiro e o status de cada feature estão em [`docs/roadmap.md`](docs/roadmap.md). Cada feature tem uma spec em `docs/features/NN-nome.md` (modelo em `docs/features/_template.md`) **aprovada pelo dono antes de qualquer código**. Pedido novo, que ainda não está no roteiro, começa pela skill `nova-feature` (`.claude/skills/nova-feature/SKILL.md`: ler o código, caçar contradições, perguntar em rodadas e escrever a spec). Daí em diante, o rito completo está na skill `feature` (`.claude/skills/feature/SKILL.md`). Uma feature por vez; nada fora do escopo da spec (anote no roadmap em vez de fazer).
 - **TDD estrito**: teste RED antes de qualquer código de produção. Go: `testing` + testify, table-driven para mais de um cenário, store testado com **mock do cliente DynamoDB** (como o `aws-sdk-client-mock` do Livraria), afirmando sobre a entrada do comando; nada de Docker nos testes. Front: vitest + Testing Library, `TZ=America/Sao_Paulo` fixado na config. Os números de `07-aceite.md` viram testes antes da interface.
 - **Antes de commit**: `make test` + `make lint` no backend e `npm test` + `npm run check` no frontend, todos verdes.
 - **Git**: trabalho direto na branch `development`, em commits pequenos por passo verde. Push na `development` (= deploy dev) ao fechar a feature, seguido de verificação no ambiente dev. **Push/merge na `main` é deploy prd: só com autorização explícita do dono**, a cada vez.
@@ -64,7 +64,7 @@ Os arquivos abaixo carregam o que este não tem: **mapa do código** (`file:line
 - **Roteiro de features**: [`docs/roadmap.md`](docs/roadmap.md) · specs em [`docs/features/`](docs/features/).
 - **Decisões datadas**: [`docs/decisions/`](docs/decisions/README.md).
 - **Por pacote** (carrega sozinho ao mexer na pasta): `backend/CLAUDE.md`, `frontend/CLAUDE.md`.
-- **Agentes**: `code-reviewer` (revisa o diff contra estas regras) e `explorer` (localiza onde algo mora). **Skill**: `feature`.
+- **Agentes**: `code-reviewer` (revisa o diff contra estas regras) e `explorer` (localiza onde algo mora). **Skills**: `nova-feature` (do pedido à spec) e `feature` (da spec aprovada ao deploy dev).
 
 ### Manter isso vivo (detalhe em `docs/self-improvement.md`)
 
