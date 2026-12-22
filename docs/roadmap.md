@@ -78,6 +78,21 @@ As perguntas mantêm a numeração original (2 a 5 eram do Pagar direto, descart
 
 Escopo da rodada 2 fechado. Detalhes de tela e de texto que o handoff não cobre ficam na spec de cada feature, com recomendação, para o dono aprovar.
 
+## Rodada 3 (pedida em 2026-12-22)
+
+As duas são só front: os dados já vêm prontos do `/api/month` e do `/api/bills` ([ADR 0004](decisions/0004-regra-derivada-no-backend.md)). As specs foram aprovadas juntas; a implementação vai uma por vez.
+
+| # | Feature | Entrega | Por que nessa posição | Status |
+|---|---|---|---|---|
+| 21 | Lançamentos da categoria nos Gráficos | Tocar numa categoria da legenda abre uma folha com os lançamentos que formam o valor, com os filtros aplicados; tocar num item abre o lançamento | Filtro que já existe + folha nova, reaproveitando as linhas e as folhas da Home e do Histórico | spec |
+| 22 | Selecionar e somar contas a pagar | Segurar uma conta de "Contas a pagar" na Home entra no modo de seleção; tocar marca e desmarca; uma barra embaixo mostra quantas e a soma | Gesto novo (segurar), modo de seleção na lista e o voltar do Android ligado à pilha da `Folha` | spec |
+
+### Respostas da rodada 3 (2026-12-22)
+
+- **21 · toque no item**: abre o lançamento, como no Histórico (Detalhe da despesa, Editar receita, Editar saque; o saque da outra pessoa abre só leitura). Ao salvar, o gráfico recarrega.
+- **22 · saques**: entram na seleção e somam o que falta restituir.
+- **22 · soma**: numa barra fixa embaixo, acima das abas, com um x para sair; o voltar do Android também sai.
+
 ## Fora do roteiro (anotado durante o trabalho)
 
 Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no código.
