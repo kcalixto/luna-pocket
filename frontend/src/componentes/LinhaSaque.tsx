@@ -31,7 +31,7 @@ type Props = {
 
 // Linha de saque das contas a pagar (Main.png): ladrilho tracejado com o
 // selo do responsável, a etiqueta SAQUE e a descrição, a barra do devolvido,
-// "R$ x de R$ y devolvidos", o que falta em verde-água e a pílula Restituir.
+// "R$ x de R$ y devolvidos", o que falta em verde-água (o restituído, o valor) e a pílula Restituir.
 // Saque nunca atrasa. O corpo e a pílula são botões irmãos. Só leitura, a
 // pílula vira "Só leitura" com o cadeado e o corpo só é botão com onVer.
 export default function LinhaSaque({
@@ -48,6 +48,9 @@ export default function LinhaSaque({
 }: Props) {
   // sem devolução (feature 20): saiu das sobras, sem barra nem Restituir
   const semDevolucao = s.from_leftovers === true
+  // restituído por inteiro (feature 23): mostra o valor do saque, não "Falta R$ 0,00"
+  const restituido = !semDevolucao && s.remaining === 0
+  const mostraValor = semDevolucao || restituido
   const devolvidos = `${formatarReais(s.repaid)} de ${formatarReais(s.amount)} devolvidos`
   const conteudo = (
     <>
@@ -66,10 +69,11 @@ export default function LinhaSaque({
     </>
   )
   const selecionando = marcada !== undefined
+  const situacao = semDevolucao ? 'sem devolução' : restituido ? 'restituído' : null
   const rotulo = soLeitura
-    ? `${s.name}: saque${pessoa ? ` de ${pessoa.name}` : ''}, só leitura, ${semDevolucao ? `sem devolução, ${formatarReais(s.amount)}` : `falta ${formatarReais(s.remaining)}`}`
-    : semDevolucao
-      ? `${s.name}: saque sem devolução, ${formatarReais(s.amount)}`
+    ? `${s.name}: saque${pessoa ? ` de ${pessoa.name}` : ''}, só leitura, ${situacao ? `${situacao}, ${formatarReais(s.amount)}` : `falta ${formatarReais(s.remaining)}`}`
+    : situacao
+      ? `${s.name}: saque ${situacao}, ${formatarReais(s.amount)}`
       : `${s.name}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`
   // o só leitura da Home não abre nada: o corpo só é botão para selecionar ou com onVer
   const clique = semToque ? undefined : selecionando ? onMarcar : soLeitura ? onVer : onAbrir
@@ -85,8 +89,8 @@ export default function LinhaSaque({
       )}
       <span className="linha-despesa-lado">
         <span className="linha-saque-falta">
-          <span className="linha-saque-falta-rotulo">{semDevolucao ? 'Valor' : 'Falta'}</span>
-          <span className="linha-saque-falta-valor">{formatarReais(semDevolucao ? s.amount : s.remaining)}</span>
+          <span className="linha-saque-falta-rotulo">{mostraValor ? 'Valor' : 'Falta'}</span>
+          <span className="linha-saque-falta-valor">{formatarReais(mostraValor ? s.amount : s.remaining)}</span>
         </span>
         {selecionando ? (
           <MarcadorSelecao marcada={marcada} />
@@ -100,7 +104,7 @@ export default function LinhaSaque({
             <PiggyBank size={18} aria-hidden="true" />
             Sem devolução
           </span>
-        ) : s.remaining === 0 ? (
+        ) : restituido ? (
           // quitado (os restituídos da Gestão, 13): nada a restituir; o corpo abre o Editar saque
           <span className="saque-quitado">
             <Check size={18} aria-hidden="true" />

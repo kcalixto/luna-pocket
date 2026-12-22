@@ -136,8 +136,12 @@ describe('Gestão (07-aceite)', () => {
     expect(within(lista).queryByRole('button', { name: /Táxi/ })).not.toBeInTheDocument()
     // quitado não tem Restituir: o selo "Restituído" (o do outro continua "Só leitura")
     expect(within(lista).queryByRole('button', { name: /^Restituir/ })).not.toBeInTheDocument()
-    expect(within(lista).getByText('Restituído')).toBeInTheDocument()
-    await user.click(within(lista).getByRole('button', { name: /^Cinema/ }))
+    expect(within(lista).getAllByText('Restituído')).toHaveLength(1)
+    // feature 23: o quitado mostra o valor do saque, não "Falta R$ 0,00"
+    const cinema = within(lista).getByRole('button', { name: 'Cinema: saque restituído, R$\u00a040,00' })
+    expect(cinema.closest('.linha-saque')).toHaveTextContent(/Valor\s*R\$\s40,00/)
+    expect(within(lista).queryByText('Falta')).not.toBeInTheDocument()
+    await user.click(cinema)
     expect(screen.getByRole('dialog', { name: 'Editar saque' })).toBeInTheDocument()
   })
 

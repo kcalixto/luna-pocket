@@ -51,4 +51,20 @@ describe('LinhaSaque', () => {
     expect(container.querySelector('.marcador-selecao')).toBeNull()
     expect(screen.getByText('Restituído')).toBeInTheDocument()
   })
+
+  it('restituído (feature 23): "Valor" com o valor do saque no lugar de "Falta R$ 0,00", e o check', () => {
+    const cinema = saque('cinema', 'Cinema', '2026-12-04', 'lazer', 4000, 'userA', 4000)
+    const { container } = render(<LinhaSaque saque={cinema} pessoa={userA} onAbrir={() => {}} onRestituir={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Cinema: saque restituído, R$\u00a040,00' })).toBeInTheDocument()
+    expect(container.querySelector('.linha-saque-falta')).toHaveTextContent(/^Valor\s*R\$\s40,00$/)
+    expect(screen.queryByText('Falta')).not.toBeInTheDocument()
+    expect(screen.getByText('Restituído')).toBeInTheDocument()
+  })
+
+  it('restituído da outra pessoa: só leitura, com o valor', () => {
+    const taxi = saque('taxi', 'Táxi', '2026-12-07', 'lazer', 3000, 'userB', 3000)
+    const { container } = render(<LinhaSaque saque={taxi} pessoa={userA} soLeitura onVer={() => {}} onAbrir={() => {}} onRestituir={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Táxi: saque de UserA, só leitura, restituído, R$\u00a030,00' })).toBeInTheDocument()
+    expect(container.querySelector('.linha-saque-falta')).toHaveTextContent(/^Valor\s*R\$\s30,00$/)
+  })
 })
