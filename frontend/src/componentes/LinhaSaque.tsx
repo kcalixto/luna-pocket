@@ -24,6 +24,9 @@ type Props = {
   // da pílula e do selo
   marcada?: boolean
   onMarcar?: () => void
+  // no modo seleção, a linha que não se marca (o restituído, na tela de
+  // Despesas, feature 23): sem marcador, e o corpo não abre nada
+  semToque?: boolean
 }
 
 // Linha de saque das contas a pagar (Main.png): ladrilho tracejado com o
@@ -31,7 +34,18 @@ type Props = {
 // "R$ x de R$ y devolvidos", o que falta em verde-água e a pílula Restituir.
 // Saque nunca atrasa. O corpo e a pílula são botões irmãos. Só leitura, a
 // pílula vira "Só leitura" com o cadeado e o corpo só é botão com onVer.
-export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRestituir, soLeitura = false, onVer, marcada, onMarcar }: Props) {
+export default function LinhaSaque({
+  saque: s,
+  categoria,
+  pessoa,
+  onAbrir,
+  onRestituir,
+  soLeitura = false,
+  onVer,
+  marcada,
+  onMarcar,
+  semToque = false,
+}: Props) {
   // sem devolução (feature 20): saiu das sobras, sem barra nem Restituir
   const semDevolucao = s.from_leftovers === true
   const devolvidos = `${formatarReais(s.repaid)} de ${formatarReais(s.amount)} devolvidos`
@@ -58,7 +72,7 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
       ? `${s.name}: saque sem devolução, ${formatarReais(s.amount)}`
       : `${s.name}: saque, ${devolvidos}, falta ${formatarReais(s.remaining)}`
   // o só leitura da Home não abre nada: o corpo só é botão para selecionar ou com onVer
-  const clique = selecionando ? onMarcar : soLeitura ? onVer : onAbrir
+  const clique = semToque ? undefined : selecionando ? onMarcar : soLeitura ? onVer : onAbrir
   const classes = ['linha-despesa', 'linha-saque', soLeitura && 'so-leitura', selecionando && 'selecionando', marcada && 'marcada'].filter(Boolean).join(' ')
   return (
     <div className={classes}>

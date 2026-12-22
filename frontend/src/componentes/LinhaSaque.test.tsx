@@ -43,4 +43,12 @@ describe('LinhaSaque', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Farmácia: saque de UserA, só leitura, falta R$\u00a050,00' }))
     expect(onVer).toHaveBeenCalledTimes(1)
   })
+
+  it('semToque (feature 23): no modo seleção, a linha que não se marca não tem marcador nem abre nada', () => {
+    const cinema = saque('cinema', 'Cinema', '2026-12-04', 'lazer', 4000, 'userA', 4000)
+    const { container } = render(<LinhaSaque saque={cinema} pessoa={userA} semToque onAbrir={() => {}} onRestituir={() => {}} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(container.querySelector('.marcador-selecao')).toBeNull()
+    expect(screen.getByText('Restituído')).toBeInTheDocument()
+  })
 })
