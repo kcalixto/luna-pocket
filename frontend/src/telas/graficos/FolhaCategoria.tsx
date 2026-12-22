@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { User } from '../../api/auth'
 import type { Categoria } from '../../api/categorias'
 import Folha from '../../componentes/Folha'
@@ -14,6 +15,7 @@ type Props = {
   lancamentos: Lancamento[] // os que somam a fatia, já por data
   eu: User
   usuario: (id: string) => User | undefined
+  aviso?: ReactNode // a recarga falhou: a lista é a de antes (o fundo está inerte, o aviso vem aqui)
   onAbrir: (l: Lancamento) => void // Detalhe, Editar saque (ou só leitura), Editar receita
   onAcao: (l: Lancamento) => void // a pílula: Separar, Pagar ou Restituir
   onFechar: () => void
@@ -23,7 +25,7 @@ type Props = {
 // valor da legenda, com os filtros da tela, nas mesmas linhas da Home. O
 // total é a soma do que entrou na fatia (no saque com estado, o que falta ou
 // o que voltou).
-export default function FolhaCategoria({ categoria, subtitulo, lancamentos, eu, usuario, onAbrir, onAcao, onFechar }: Props) {
+export default function FolhaCategoria({ categoria, subtitulo, lancamentos, eu, usuario, aviso, onAbrir, onAcao, onFechar }: Props) {
   const total = lancamentos.reduce((s, l) => s + l.valor, 0)
   const n = lancamentos.length
   return (
@@ -33,6 +35,7 @@ export default function FolhaCategoria({ categoria, subtitulo, lancamentos, eu, 
       icone={<Ladrilho cor={categoria?.color ?? '#8790AD'} icone={categoria?.icon ?? 'ellipsis'} />}
       onFechar={onFechar}
     >
+      {aviso}
       {n === 0 ? (
         <p className="graficos-vazio">Nada mais com esses filtros.</p>
       ) : (

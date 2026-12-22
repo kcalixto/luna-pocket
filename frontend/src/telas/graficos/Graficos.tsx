@@ -103,13 +103,18 @@ export default function Graficos({ mes, eu, users, today, versao, onMudou }: Pro
     setPeriodo(null)
   }
   const pedido = `${mes}|${versao}|${tentativa}`
-  const [lido, setLido] = useState<{ pedido: string; mes: string; valor: Lido } | null>(null)
-  const estado = lido?.pedido === pedido ? lido.valor : lido?.mes === mes && lido.valor.tipo === 'pronto' ? lido.valor : null
+  // a leitura guarda a última boa do mês: uma recarga que falha (depois de
+  // uma ação numa folha) mantém os gráficos e as folhas com os dados de antes
+  // e só avisa (feature 21); pedido novo de outro mês mostra o carregando
+  const [lido, setLido] = useState<{ pedido: string; mes: string; valor: Lido; bom: Pronto | null } | null>(null)
+  const atual = lido?.pedido === pedido ? lido.valor : null
+  const estado = lido?.mes === mes ? lido.bom : null
+  const falhou = atual?.tipo === 'erro'
 
   useEffect(() => {
     let ativo = true
     void buscar(mes).then((valor) => {
-      if (ativo) setLido({ pedido, mes, valor })
+      if (ativo) setLido((antes) => ({ pedido, mes, valor, bom: valor.tipo === 'pronto' ? valor : antes?.mes === mes ? antes.bom : null }))
     })
     return () => {
       ativo = false
@@ -129,7 +134,7 @@ export default function Graficos({ mes, eu, users, today, versao, onMudou }: Pro
     mudou()
   }
 
-  if (estado === null) {
+  if (estado === null && !falhou) {
     return (
       <output className="esqueletos" aria-label="Carregando">
         <span className="esqueleto esqueleto-cartao" />
@@ -137,7 +142,7 @@ export default function Graficos({ mes, eu, users, today, versao, onMudou }: Pro
       </output>
     )
   }
-  if (estado.tipo === 'erro') {
+  if (estado === null) {
     return (
       <div className="aviso-erro" role="alert">
         <p>Não deu para carregar os gráficos.</p>
@@ -229,8 +234,19 @@ export default function Graficos({ mes, eu, users, today, versao, onMudou }: Pro
     else if (l.tipo === 'saque') setItem({ tipo: 'restituir', saque: l.item, categoria: categoria(l.item.category_id) })
   }
 
+  const aviso = falhou && (
+    <div className="aviso-erro" role="alert">
+      <p>Não deu para carregar os gráficos.</p>
+      <button type="button" className="botao-contorno" onClick={tentarDeNovo}>
+        Tentar de novo
+      </button>
+    </div>
+  )
+
   return (
     <div className="graficos">
+      {/* com uma folha aberta o fundo fica inerte: o aviso vai dentro dela */}
+      {categoriaAberta === null && aviso}
       <fieldset className="segmentado">
         <legend className="visualmente-oculto">Gráfico de</legend>
         {ABAS.map((a) => (
@@ -280,6 +296,7 @@ export default function Graficos({ mes, eu, users, today, versao, onMudou }: Pro
           lancamentos={lancamentosDaCategoria(dados, recorte, categoriaAberta)}
           eu={eu}
           usuario={usuario}
+          aviso={aviso}
           onAbrir={abrir}
           onAcao={agir}
           onFechar={() => setCategoriaAberta(null)}

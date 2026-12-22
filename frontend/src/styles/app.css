@@ -1146,7 +1146,8 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 /* saque da outra pessoa: sem ação */
 .so-leitura-selo { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--luna-texto-2); white-space: nowrap; }
-.so-leitura .linha-despesa-corpo { cursor: default; }
+/* o corpo só leitura que abre (onVer, feature 21) é botão e mantém o cursor de toque */
+.so-leitura div.linha-despesa-corpo { cursor: default; }
 
 /* ── Feature 13: Gestão ── */
 .gestao { display: flex; flex-direction: column; gap: 16px; padding: 8px 16px; }
@@ -1333,7 +1334,8 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .historico-dia-titulo { margin: 0; font-size: 13px; font-weight: 700; color: var(--luna-texto-2); }
 .linha-historico .linha-despesa-valor s { color: var(--luna-texto-3); }
 .historico-mais { align-self: center; margin-top: 0; }
-.so-leitura { display: flex; flex-direction: column; gap: 16px; }
+/* a vista só leitura (feature 18); era .so-leitura, que também pegava a LinhaSaque só leitura e a virava em coluna */
+.saque-so-leitura { display: flex; flex-direction: column; gap: 16px; }
 .so-leitura-dados { margin: 0; padding: 0; list-style: none; border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-cartao); }
 .so-leitura-dados li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 16px; font-size: 15px; }
 .so-leitura-dados li + li { border-top: 1px solid var(--luna-linha); }

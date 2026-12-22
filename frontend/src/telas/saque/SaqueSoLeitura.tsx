@@ -15,7 +15,7 @@ type Props = { saque: SaqueConta; categoria?: Categoria; responsavel?: User; onF
 export default function SaqueSoLeitura({ saque: s, categoria, responsavel, onFechar }: Props) {
   return (
     <Folha titulo={s.name} icone={<Ladrilho cor={categoria?.color ?? '#8790AD'} icone={categoria?.icon ?? 'ellipsis'} />} onFechar={onFechar}>
-      <div className="so-leitura">
+      <div className="saque-so-leitura">
         <strong className="detalhe-valor" data-testid="saque-valor">
           {formatarReais(s.amount)}
         </strong>

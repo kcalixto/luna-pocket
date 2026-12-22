@@ -12,7 +12,8 @@ type Props = {
   pessoa?: User
   onAbrir: () => void // o "Editar saque"
   onRestituir: () => void
-  // saque da outra pessoa (HomeOutro.png): só leitura, sem abrir e sem Restituir
+  // saque da outra pessoa (HomeOutro.png): só leitura, sem Restituir (e sem
+  // abrir, salvo com onVer)
   soLeitura?: boolean
   // só leitura que abre a vista só leitura (a folha da categoria dos
   // Gráficos, feature 21); na Home o só leitura não abre nada
@@ -22,8 +23,8 @@ type Props = {
 // Linha de saque das contas a pagar (Main.png): ladrilho tracejado com o
 // selo do responsável, a etiqueta SAQUE e a descrição, a barra do devolvido,
 // "R$ x de R$ y devolvidos", o que falta em verde-água e a pílula Restituir.
-// Saque nunca atrasa. O corpo e a pílula são botões irmãos. Só leitura, o
-// corpo não é botão e a pílula vira "Só leitura" com o cadeado.
+// Saque nunca atrasa. O corpo e a pílula são botões irmãos. Só leitura, a
+// pílula vira "Só leitura" com o cadeado e o corpo só é botão com onVer.
 export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRestituir, soLeitura = false, onVer }: Props) {
   // sem devolução (feature 20): saiu das sobras, sem barra nem Restituir
   const semDevolucao = s.from_leftovers === true

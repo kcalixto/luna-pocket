@@ -454,4 +454,78 @@ describe('lançamentos da categoria (feature 21)', () => {
     await user.click(within(screen.getByRole('dialog', { name: 'Separar dinheiro' })).getByRole('button', { name: /^Separar R\$/ }))
     expect(await within(screen.getByRole('dialog', { name: 'Contas da casa' })).findByText('Nada mais com esses filtros.')).toBeInTheDocument()
   })
+
+  it('recarga que falha depois de uma ação: a folha fica com os dados de antes, avisa e tenta de novo', async () => {
+    const luz = MES_API.expenses.find((d) => d.id === 'luz')!
+    const separada = { ...luz, status: 'reserved' as const, reservation: { user_id: 'userA', amount: luz.amount, date: '2026-12-16' } }
+    const comLuz = { ...MES_API, expenses: MES_API.expenses.map((d) => (d.id === 'luz' ? separada : d)) }
+    const { user } = montar({
+      'GET /api/month?month=2026-12': [() => json(200, MES_API), () => json(500, {}), () => json(200, comLuz)],
+      'GET /api/balance': () => json(200, { balance: 83740 }),
+      'POST /api/expenses/reserve': () => json(200, { expense: separada }),
+    })
+    await screen.findByTestId('total')
+    await filtrar(user, /^Status/, 'Pendente')
+    await user.click(screen.getByRole('button', { name: 'Ver lançamentos de Contas da casa' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Contas da casa' })).getByRole('button', { name: 'Separar Luz' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Separar dinheiro' })).getByRole('button', { name: /^Separar R\$/ }))
+    const folha = screen.getByRole('dialog', { name: 'Contas da casa' })
+    const aviso = await within(folha).findByRole('alert')
+    expect(aviso).toHaveTextContent('Não deu para carregar os gráficos.')
+    expect(within(folha).getByTestId('total-categoria')).toHaveTextContent(/^2 lançamentos · R\$\s305,00$/)
+    await user.click(within(aviso).getByRole('button', { name: 'Tentar de novo' }))
+    await waitFor(() => expect(within(folha).getByTestId('total-categoria')).toHaveTextContent(/^1 lançamento · R\$\s95,00$/))
+    expect(within(folha).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('receita: salvar e excluir pela folha recarregam e a folha se refaz', async () => {
+    const rec1 = MES_API.incomes.find((r) => r.id === 'rec-1')!
+    const editada = { ...rec1, amount: 600000 }
+    const comEditada = { ...MES_API, incomes: MES_API.incomes.map((r) => (r.id === 'rec-1' ? editada : r)) }
+    const semRec1 = { ...MES_API, incomes: MES_API.incomes.filter((r) => r.id !== 'rec-1') }
+    const { user, onMudou, fetchMock } = montar({
+      'GET /api/month?month=2026-12': [() => json(200, MES_API), () => json(200, comEditada), () => json(200, semRec1)],
+      'PUT /api/incomes': () => json(200, { income: editada }),
+      'POST /api/incomes/delete': () => new Response(null, { status: 204 }),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Receitas' }))
+    await filtrar(user, /^Pessoa/, 'UserB')
+    await user.click(screen.getByRole('button', { name: 'Ver lançamentos de Salário' }))
+    const folha = screen.getByRole('dialog', { name: 'Salário' })
+    await user.click(within(folha).getAllByRole('button', { name: /^Salário:/ })[0]!)
+    let form = screen.getByRole('dialog', { name: 'Editar receita' })
+    await within(form).findByRole('button', { name: /Categoria.*Salário/ })
+    // o valor novo vem da resposta e da releitura do mês
+    await user.click(within(form).getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar receita' })).not.toBeInTheDocument())
+    await waitFor(() => expect(within(folha).getByTestId('total-categoria')).toHaveTextContent(/^2 lançamentos · R\$\s6\.800,00$/))
+    expect(onMudou).toHaveBeenCalledTimes(1)
+
+    await user.click(within(folha).getAllByRole('button', { name: /^Salário:/ })[0]!)
+    form = screen.getByRole('dialog', { name: 'Editar receita' })
+    await user.click(within(form).getByRole('button', { name: 'Excluir' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Excluir “Salário”?' })).getByRole('button', { name: 'Excluir' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar receita' })).not.toBeInTheDocument())
+    await waitFor(() => expect(within(folha).getByTestId('total-categoria')).toHaveTextContent(/^1 lançamento · R\$\s800,00$/))
+    expect(onMudou).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls.filter(([u]) => String(u) === '/api/incomes/delete')).toHaveLength(1)
+  })
+
+  it('Pessoa UserB pela tela; Moradia com as duas "Paga"; o véu fecha', async () => {
+    const { user } = montar()
+    await screen.findByTestId('total')
+    let folha = await abrirCategoria(user, 'Moradia')
+    expect(within(folha).getAllByText(/^Paga · /)).toHaveLength(2)
+    await user.click(screen.getByTestId('veu'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await filtrar(user, /^Pessoa/, 'UserB')
+    folha = await abrirCategoria(user, 'Contas da casa')
+    expect(total(folha)).toHaveTextContent(/^1 lançamento · R\$\s95,00$/)
+  })
+
+  it('a linha da legenda descreve o valor e o % para o leitor de tela', async () => {
+    montar()
+    const botao = await screen.findByRole('button', { name: 'Ver lançamentos de Contas da casa' })
+    expect(botao).toHaveAccessibleDescription(/^R\$\s555,00 10,8%$/)
+  })
 })
