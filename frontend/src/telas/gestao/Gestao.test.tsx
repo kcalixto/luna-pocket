@@ -79,6 +79,11 @@ describe('Gestão (07-aceite)', () => {
     expect(receitas).toHaveTextContent(/Receitas.*UserA R\$\s6\.500,00 · UserB R\$\s6\.000,00.*R\$\s12\.500,00/)
     expect(despesas).toHaveTextContent(/Despesas.*pagas R\$\s3\.080,00 · abertas R\$\s2\.049,90.*R\$\s5\.129,90/)
     expect(saques).toHaveTextContent(/Saques.*restituído R\$\s150,00 · falta R\$\s350,00.*R\$\s500,00/)
+
+    // feature 23: Despesas e Saques abrem a tela de Despesas; Receitas não
+    expect(within(despesas!).getByRole('link', { name: /^Despesas/ })).toHaveAttribute('href', '/gestao/despesas')
+    expect(within(saques!).getByRole('link', { name: /^Saques/ })).toHaveAttribute('href', '/gestao/despesas?tipo=saques')
+    expect(within(receitas!).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('despesas em aberto dos dois, na ordem da API, com as ações; as pagas recolhidas', async () => {

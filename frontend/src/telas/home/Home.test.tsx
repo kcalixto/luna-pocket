@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -35,7 +36,9 @@ describe('Home', () => {
       'POST /api/expenses/delete': () => new Response(null, { status: 204 }),
     })
     const onMudou = vi.fn<() => void>()
-    render(<Home mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onNovo={() => {}} onMudou={onMudou} />)
+    render(<Home mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onNovo={() => {}} onMudou={onMudou} />, {
+      wrapper: MemoryRouter,
+    })
     const user = userEvent.setup()
     const card = await screen.findByRole('region', { name: 'Resumo do mês' })
     expect(within(card).getByTestId('a-pagar')).toHaveTextContent('R$ 210,00')
@@ -52,14 +55,23 @@ describe('Home', () => {
   })
 
   it('o seletor abre a home de UserB: a faixa, os números e a lista dela; "Voltar para a minha home" volta', async () => {
-    const AGUA: DespesaConta = { ...LUZ, id: 'agua', name: 'Água', amount: 9500, effective_amount: 9500, responsible_user_id: 'userB', effective_user_id: 'userB', overdue: false }
+    const AGUA: DespesaConta = {
+      ...LUZ,
+      id: 'agua',
+      name: 'Água',
+      amount: 9500,
+      effective_amount: 9500,
+      responsible_user_id: 'userB',
+      effective_user_id: 'userB',
+      overdue: false,
+    }
     const fetchMock = mockApi({
       'GET /api/categories': () => json(200, []),
       'GET /api/bills?month=2026-12': () => json(200, [{ kind: 'expense', expense: LUZ }]),
       'GET /api/bills?month=2026-12&user=userB': () => json(200, [{ kind: 'expense', expense: AGUA }]),
       'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [LUZ, AGUA], incomes: [] }),
     })
-    render(<Home mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onNovo={() => {}} />)
+    render(<Home mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onNovo={() => {}} />, { wrapper: MemoryRouter })
     const user = userEvent.setup()
     const seletor = await screen.findByRole('group', { name: 'Home de' })
     expect(within(seletor).getByRole('button', { name: 'UserA · você' })).toHaveAttribute('aria-pressed', 'true')
