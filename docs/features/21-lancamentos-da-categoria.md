@@ -1,6 +1,6 @@
 # 21 · Lançamentos da categoria nos Gráficos
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 3)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 3)
 
 ## Objetivo
 Nos Gráficos, tocar numa categoria da legenda e ver os lançamentos que formam aquele valor, com os filtros da tela aplicados (período, pessoa, status ou estado). Tocar num lançamento o abre para ver ou editar.
@@ -51,22 +51,22 @@ Sem mudança.
 ## Critérios de aceite
 Fixtures de dezembro do seed (`telas/gestao/fixtures-teste.ts`, hoje 16/12/2026, logado como UserA).
 
-- [ ] **Despesas › Contas da casa**, mês inteiro:
+- [x] **Despesas › Contas da casa**, mês inteiro:
   - a folha tem o título "Contas da casa", o subtítulo "Despesas · dezembro" e "4 lançamentos · R$ 555,00";
   - em ordem: Luz (10), Gás (14), Internet (20) e Água (22).
-- [ ] **Com Período de 1 a 15 de dez. e Pessoa UserA**: "2 lançamentos · R$ 340,00" (Luz e Gás; Gás entra por UserA, que separou), igual à legenda. O subtítulo é "Despesas · 1 a 15 de dez.".
-- [ ] **Com Pessoa UserB**: "1 lançamento · R$ 95,00" (Água; Gás é de UserA, pela pessoa efetiva).
-- [ ] **Com Status Pendente**: "2 lançamentos · R$ 305,00" (Luz e Água).
-- [ ] **Moradia**: "2 lançamentos · R$ 3.080,00", com Aluguel (5) antes de Condomínio (8), as duas "Paga", sem pílula.
-- [ ] **Saques › Saúde**:
+- [x] **Com Período de 1 a 15 de dez. e Pessoa UserA**: "2 lançamentos · R$ 340,00" (Luz e Gás; Gás entra por UserA, que separou), igual à legenda. O subtítulo é "Despesas · 1 a 15 de dez.".
+- [x] **Com Pessoa UserB**: "1 lançamento · R$ 95,00" (Água; Gás é de UserA, pela pessoa efetiva).
+- [x] **Com Status Pendente**: "2 lançamentos · R$ 305,00" (Luz e Água).
+- [x] **Moradia**: "2 lançamentos · R$ 3.080,00", com Aluguel (5) antes de Condomínio (8), as duas "Paga", sem pílula.
+- [x] **Saques › Saúde**:
   - sem estado: "1 lançamento · R$ 200,00" (Farmácia);
   - com Estado Pendente: "1 lançamento · R$ 50,00";
   - com Estado Restituído: "1 lançamento · R$ 150,00".
-- [ ] **Saques › Presentes** (de UserB): a linha é só leitura, e tocar abre o saque só leitura.
-- [ ] **Receitas › Salário**: "3 lançamentos · R$ 12.500,00"; com Pessoa UserB, "2 lançamentos · R$ 6.000,00". Tocar abre o "Editar receita".
-- [ ] **Tocar em Luz** abre o Detalhe; a pílula Separar abre o Separar. Tocar em Farmácia abre o Editar saque.
-- [ ] **Depois de separar** a Luz com Status Pendente, os Gráficos recarregam e a folha fica com "1 lançamento · R$ 95,00" (Água). Separada também a Água, aparece "Nada mais com esses filtros.".
-- [ ] A linha da legenda é um botão de ≥ 44 px com "Ver lançamentos de {categoria}". Esc, véu e x fecham a folha, e o foco volta à linha.
+- [x] **Saques › Presentes** (de UserB): a linha é só leitura, e tocar abre o saque só leitura.
+- [x] **Receitas › Salário**: "3 lançamentos · R$ 12.500,00"; com Pessoa UserB, "2 lançamentos · R$ 6.000,00". Tocar abre o "Editar receita".
+- [x] **Tocar em Luz** abre o Detalhe; a pílula Separar abre o Separar. Tocar em Farmácia abre o Editar saque.
+- [x] **Depois de separar** a Luz com Status Pendente, os Gráficos recarregam e a folha fica com "1 lançamento · R$ 95,00" (Água). Separada também a Água, aparece "Nada mais com esses filtros.".
+- [x] A linha da legenda é um botão de ≥ 44 px com "Ver lançamentos de {categoria}". Esc, véu e x fecham a folha, e o foco volta à linha.
 
 ## Plano de testes (TDD)
 1. `src/telas/graficos/agrupar.test.ts`:
@@ -89,3 +89,11 @@ Nenhuma: as respostas da rodada 3 fecham o escopo. Decisões de tela para o dono
 - **Textos**: "Ver lançamentos de {categoria}" (leitor de tela), "N lançamentos · R$ X" / "1 lançamento · R$ X" e "Nada mais com esses filtros.".
 - **Linhas com ação**: a folha usa as mesmas linhas da Home, com Separar, Pagar e Restituir. Recomendação: manter, porque é o mesmo jeito de agir em todo o app.
 - **Ordem por data**, a mais antiga primeiro, como no "Cada saque, dividido".
+
+## Decisões na implementação
+- **Recarga que falha** depois de uma ação (achado da revisão): os Gráficos guardam a última leitura boa do mês. A folha da categoria continua aberta com a lista de antes e mostra "Não deu para carregar os gráficos." com "Tentar de novo" (o mesmo texto da tela); sem folha aberta, o aviso fica no topo. Antes da 21 não havia ação nos Gráficos, então isso não acontecia.
+- **Leitor de tela**: o botão da legenda se chama "Ver lançamentos de {categoria}" (o texto da spec) e descreve o valor e o % (`aria-describedby`), que de outro modo deixariam de ser lidos.
+- **Saque da outra pessoa na folha**: a linha só leitura ganhou `onVer`, que abre a vista só leitura. Na Home, o só leitura continua sem abrir.
+- **Ajuste de CSS da feature 18**: a classe da vista só leitura (`.so-leitura`) também pegava a linha de saque só leitura e a virava em coluna (na Home da outra pessoa e na folha). A vista virou `.saque-so-leitura`.
+- **Foco**: ao fechar a folha, o foco volta à linha da legenda. Se a linha sumiu (a categoria saiu do gráfico depois de uma ação), o foco fica no corpo da página, como já acontece na Home quando a conta paga sai da lista.
+

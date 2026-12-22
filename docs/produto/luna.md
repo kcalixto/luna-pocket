@@ -142,6 +142,7 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
     - Sem filtro, mostra o valor sacado.
     - Exemplo: um saque de R$ 200 com R$ 150 devolvidos aparece com R$ 50 em pendente e R$ 150 em restituído.
   - **Receitas:** pessoa e categoria.
+- **Lançamentos da categoria** (feature 21): tocar numa categoria da legenda mostra os lançamentos que formam aquele valor, com os mesmos filtros; tocar num lançamento o abre como na Home.
 - **% da renda:** quanto as despesas de cada pessoa consomem da receita dela no mês.
   - Uma despesa conta para a **pessoa efetiva**: quem separou ou, se ninguém separou, o responsável.
   - O responsável é a intenção de quem vai pagar. Quem separou é quem pagou de fato.
