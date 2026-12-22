@@ -1,6 +1,6 @@
 # 22 · Selecionar e somar contas a pagar
 
-> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 3)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 3)
 
 ## Objetivo
 Na Home, segurar uma conta de "Contas a pagar" para entrar no modo de seleção, marcar outras com um toque e ver numa barra quantas estão marcadas e quanto somam.
@@ -51,18 +51,18 @@ Sem mudança.
 ## Critérios de aceite
 Fixtures de dezembro do seed (`telas/gestao/fixtures-teste.ts`, hoje 16/12/2026), na home de UserA.
 
-- [ ] **Segurar a Luz** por 500 ms entra no modo:
+- [x] **Segurar a Luz** por 500 ms entra no modo:
   - a barra mostra "1 selecionada" e R$ 210,00;
   - as pílulas somem e cada linha mostra o marcador;
   - o Detalhe não abre.
-- [ ] **Tocar no Gás** marca: "2 selecionadas · R$ 340,00". Tocar na Farmácia (saque, falta R$ 50,00): "3 selecionadas · R$ 390,00".
-- [ ] **Tocar de novo no Gás** desmarca: "2 selecionadas · R$ 260,00". Desmarcar a última sai do modo e as pílulas voltam.
-- [ ] **Soltar antes de 500 ms** é um toque normal (abre o Detalhe). **Mexer o dedo mais de 10 px** segurando não entra no modo.
-- [ ] O **menu de contexto** numa linha entra no modo, sem o menu do navegador.
-- [ ] Sair pelo **x**, pelo **Esc** e pelo **voltar** do navegador. O voltar não sai da Home, e depois de sair pelo x o próximo voltar não fica "morto".
-- [ ] **Trocar de mês** com seleção aberta sai do modo.
-- [ ] **Uma recarga** que tira a Luz da lista deixa só as outras marcadas, com o total refeito.
-- [ ] O marcador e o x têm ≥ 44 px de toque; a linha tem `aria-pressed`; a barra é um `<output>`. Uma animação da barra, se houver, é desligada com `prefers-reduced-motion`.
+- [x] **Tocar no Gás** marca: "2 selecionadas · R$ 340,00". Tocar na Farmácia (saque, falta R$ 50,00): "3 selecionadas · R$ 390,00".
+- [x] **Tocar de novo no Gás** desmarca: "2 selecionadas · R$ 260,00". Desmarcar a última sai do modo e as pílulas voltam.
+- [x] **Soltar antes de 500 ms** é um toque normal (abre o Detalhe). **Mexer o dedo mais de 10 px** segurando não entra no modo.
+- [x] O **menu de contexto** numa linha entra no modo, sem o menu do navegador.
+- [x] Sair pelo **x**, pelo **Esc** e pelo **voltar** do navegador. O voltar não sai da Home, e depois de sair pelo x o próximo voltar não fica "morto".
+- [x] **Trocar de mês** com seleção aberta sai do modo.
+- [x] **Uma recarga** que tira a Luz da lista deixa só as outras marcadas, com o total refeito.
+- [x] O marcador e o x têm ≥ 44 px de toque; a linha tem `aria-pressed`; a barra é um `<output>`. Uma animação da barra, se houver, é desligada com `prefers-reduced-motion`.
 
 ## Plano de testes (TDD)
 1. `src/segurar.test.ts`, com timers falsos:
@@ -95,3 +95,12 @@ Nenhuma: as respostas da rodada 3 fecham o escopo. Decisões de tela para o dono
 - **Tempo do toque longo**: 500 ms, o padrão dos celulares.
 - **O "+" escondido** enquanto a barra está aberta, para os dois não se sobreporem.
 - **Desmarcar a última sai do modo**: assim não sobra uma barra com "0 selecionadas".
+
+## Decisões na implementação
+- **Navegar com a seleção aberta** (achado da revisão): tocar noutra aba ou na pílula do saldo sai do modo e fica na tela nova. A entrada que o modo pôs no histórico fica para trás: um voltar a mais na tela nova cai na Home de novo, sem efeito visível.
+- **Foco pelo teclado**: entrar pela pílula (que dá lugar ao marcador) e sair pelo x levam o foco ao corpo da linha segurada, ou da primeira marcada.
+- **Poda**: cada lista nova tira da seleção as contas que saíram dela, então uma conta que sai e volta não volta marcada. Uma recarga que falha zera a seleção.
+- **Anúncio**: o `<output>` da barra fica montado, vazio e escondido, com a barra fechada, para o leitor de tela anunciar a primeira seleção.
+- **Toque longo no Android**: o menu de contexto do sistema pode chegar antes dos 500 ms; ele também entra no modo, uma vez só.
+- **Com o modo aberto**, o app não procura versão nova (como com uma folha aberta).
+
