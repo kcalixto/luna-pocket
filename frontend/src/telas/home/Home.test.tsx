@@ -92,4 +92,19 @@ describe('Home', () => {
     expect(await screen.findByRole('button', { name: 'Separar Luz' })).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Resumo do mês' })).getByTestId('a-pagar')).toHaveTextContent('R$ 210,00')
   })
+
+  it('a home aberta pode vir de fora (a Casca a guarda, feature 23): pessoaId e onPessoa', async () => {
+    mockApi({
+      'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [], incomes: [] }),
+      'GET /api/bills?month=2026-12&user=userB': () => json(200, []),
+      'GET /api/categories': () => json(200, []),
+    })
+    const onPessoa = vi.fn<(id: string) => void>()
+    render(<Home mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} onNovo={() => {}} pessoaId="userB" onPessoa={onPessoa} />, {
+      wrapper: MemoryRouter,
+    })
+    expect(await screen.findByText(/Você está vendo a home de/)).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: /UserA/ }))
+    expect(onPessoa).toHaveBeenCalledWith('userA')
+  })
 })
