@@ -1,6 +1,6 @@
 # 22 · Selecionar e somar contas a pagar
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 3)
+> Status: aprovada · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 3)
 
 ## Objetivo
 Na Home, segurar uma conta de "Contas a pagar" para entrar no modo de seleção, marcar outras com um toque e ver numa barra quantas estão marcadas e quanto somam.

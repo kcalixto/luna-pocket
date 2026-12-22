@@ -1,6 +1,6 @@
 # 21 · Lançamentos da categoria nos Gráficos
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 3)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 3)
 
 ## Objetivo
 Nos Gráficos, tocar numa categoria da legenda e ver os lançamentos que formam aquele valor, com os filtros da tela aplicados (período, pessoa, status ou estado). Tocar num lançamento o abre para ver ou editar.

@@ -84,8 +84,8 @@ As duas são só front: os dados já vêm prontos do `/api/month` e do `/api/bil
 
 | # | Feature | Entrega | Por que nessa posição | Status |
 |---|---|---|---|---|
-| 21 | Lançamentos da categoria nos Gráficos | Tocar numa categoria da legenda abre uma folha com os lançamentos que formam o valor, com os filtros aplicados; tocar num item abre o lançamento | Filtro que já existe + folha nova, reaproveitando as linhas e as folhas da Home e do Histórico | spec |
-| 22 | Selecionar e somar contas a pagar | Segurar uma conta de "Contas a pagar" na Home entra no modo de seleção; tocar marca e desmarca; uma barra embaixo mostra quantas e a soma | Gesto novo (segurar), modo de seleção na lista e o voltar do Android ligado à pilha da `Folha` | spec |
+| 21 | Lançamentos da categoria nos Gráficos | Tocar numa categoria da legenda abre uma folha com os lançamentos que formam o valor, com os filtros aplicados; tocar num item abre o lançamento | Filtro que já existe + folha nova, reaproveitando as linhas e as folhas da Home e do Histórico | em andamento |
+| 22 | Selecionar e somar contas a pagar | Segurar uma conta de "Contas a pagar" na Home entra no modo de seleção; tocar marca e desmarca; uma barra embaixo mostra quantas e a soma | Gesto novo (segurar), modo de seleção na lista e o voltar do Android ligado à pilha da `Folha` | aprovada |
 
 ### Respostas da rodada 3 (2026-12-22)
 
