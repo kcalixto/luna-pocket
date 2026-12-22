@@ -1,18 +1,18 @@
 import { CircleAlert } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
 import { type Conta, contasAPagar } from '../../api/despesas'
 import BarraSelecao from '../../componentes/BarraSelecao'
 import EstadoVazio from '../../componentes/EstadoVazio'
-import { useVoltar } from '../../componentes/Folha'
+import ItemConta from '../../componentes/ItemConta'
 import LinhaDespesa from '../../componentes/LinhaDespesa'
 import LinhaSaque from '../../componentes/LinhaSaque'
 import FolhaConta, { type Aberta } from './FolhaConta'
 import RodapeContas from './RodapeContas'
 import type { ResumoHome } from './resumo'
-import { chaveConta, somaSelecao } from './selecao'
-import { useSegurar } from '../../segurar'
+import { chaveConta } from './selecao'
+import { useSelecao } from './useSelecao'
 
 type Props = {
   mes: string
@@ -69,57 +69,9 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
   const tentarDeNovo = useCallback(() => setTentativa((n) => n + 1), [])
 
   // Modo seleção (feature 22): segurar uma conta marca; no modo, tocar marca
-  // ou desmarca. A seleção é da lista (mês e home): trocar de lista ou uma
-  // recarga que falha a zeram, e cada lista nova poda as marcadas que saíram
-  // (uma conta que sai e volta não volta marcada).
-  const [selecao, setSelecao] = useState<{ lista: string; marcadas: ReadonlySet<string> } | null>(null)
-  if (selecao && (selecao.lista !== chaveLista || estado.tipo === 'erro')) setSelecao(null)
-  else if (selecao && estado.tipo === 'pronto') {
-    const naLista = new Set(estado.contas.map(chaveConta))
-    const ficam = [...selecao.marcadas].filter((k) => naLista.has(k))
-    if (ficam.length !== selecao.marcadas.size) setSelecao(ficam.length > 0 ? { lista: selecao.lista, marcadas: new Set(ficam) } : null)
-  }
-  const soma = selecao && estado.tipo === 'pronto' ? somaSelecao(estado.contas, selecao.marcadas) : null
-  const selecionando = soma !== null && soma.quantidade > 0
-  const marcar = (chave: string) => setSelecao((s) => ({ lista: chaveLista, marcadas: new Set(s?.lista === chaveLista ? [...s.marcadas, chave] : [chave]) }))
-  const alternar = (chave: string) =>
-    setSelecao((s) => {
-      const marcadas = new Set(s?.lista === chaveLista ? s.marcadas : [])
-      if (marcadas.has(chave)) marcadas.delete(chave)
-      else marcadas.add(chave)
-      return { lista: chaveLista, marcadas }
-    })
-  // o foco pelo teclado: entrar pela pílula (que sai do DOM) ou sair pelo x
-  // (a barra desmonta) não pode deixar o foco no nada; ele vai ao corpo da
-  // linha segurada, ou da primeira marcada
-  const focar = useRef<string | null>(null)
-  const listaRef = useRef<HTMLUListElement>(null)
-  const primeiraMarcada = selecionando && estado.tipo === 'pronto' ? (estado.contas.map(chaveConta).find((k) => selecao?.marcadas.has(k)) ?? null) : null
-  const sair = () => {
-    focar.current = primeiraMarcada
-    setSelecao(null)
-  }
-  const segurar = (chave: string) => {
-    focar.current = chave
-    marcar(chave)
-  }
-  // o voltar do Android e o Esc saem do modo (a mesma pilha das folhas)
-  useVoltar(selecionando, sair)
-  const avisar = useRef(onSelecionando)
-  useEffect(() => {
-    avisar.current = onSelecionando
-  }, [onSelecionando])
-  // o modo abriu ou fechou: avisa a Casca e, se o foco ficou no nada, o devolve
-  useEffect(() => {
-    avisar.current?.(selecionando)
-    const chave = focar.current
-    focar.current = null
-    const ativo = document.activeElement
-    if (!chave || (ativo && ativo !== document.body && ativo.isConnected)) return
-    const li = [...(listaRef.current?.children ?? [])].find((el) => (el as HTMLElement).dataset.chave === chave)
-    li?.querySelector<HTMLElement>('.linha-despesa-corpo')?.focus()
-  }, [selecionando])
-  useEffect(() => () => avisar.current?.(false), [])
+  // ou desmarca. A seleção é da lista (mês e home), em useSelecao.
+  const sel = useSelecao({ lista: chaveLista, contas: estado.tipo === 'pronto' ? estado.contas : null, erro: estado.tipo === 'erro', onSelecionando })
+  const selecionando = sel.selecionando
   // depois de uma ação (ou de um 409/404 dela): a lista e quem está em volta recarregam
   const mudou = () => {
     tentarDeNovo()
@@ -202,12 +154,12 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
           )}
         </header>
         <div className="cartao-contas">
-          <ul ref={listaRef} className="lista-contas" aria-label="Contas a pagar">
+          <ul ref={sel.listaRef} className="lista-contas" aria-label="Contas a pagar">
             {contas.map((c) => {
               const chave = chaveConta(c)
-              const marcada = selecionando ? (selecao?.marcadas.has(chave) ?? false) : undefined
+              const marcada = sel.marcada(c)
               return (
-                <ItemConta key={chave} chave={chave} onSegurar={() => segurar(chave)}>
+                <ItemConta key={chave} chave={chave} onSegurar={() => sel.segurar(c)}>
                   {c.kind === 'expense' ? (
                     <LinhaDespesa
                       despesa={c.expense}
@@ -221,7 +173,7 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
                         })
                       }
                       marcada={marcada}
-                      onMarcar={() => alternar(chave)}
+                      onMarcar={() => sel.alternar(c)}
                     />
                   ) : (
                     <LinhaSaque
@@ -232,7 +184,7 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
                       onAbrir={() => setAberta({ tipo: 'saque', saque: c.withdrawal })}
                       onRestituir={() => setAberta({ tipo: 'restituir', saque: c.withdrawal, categoria: categoria(c.withdrawal.category_id) })}
                       marcada={marcada}
-                      onMarcar={() => alternar(chave)}
+                      onMarcar={() => sel.alternar(c)}
                     />
                   )}
                 </ItemConta>
@@ -241,19 +193,8 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
           </ul>
           {rodape && rodape.aPagar > 0 && <RodapeContas resumo={rodape} />}
         </div>
-        <BarraSelecao quantidade={selecionando ? soma.quantidade : 0} total={soma?.total ?? 0} onSair={sair} />
+        <BarraSelecao quantidade={sel.quantidade} total={sel.total} onSair={sel.sair} />
       </section>
     )
   }
-}
-
-// o item da lista com o toque longo (feature 22): o gesto vale para a linha
-// inteira (corpo e pílula) e o menu de contexto chega pelo teclado também
-function ItemConta({ chave, onSegurar, children }: { chave: string; onSegurar: () => void; children: ReactNode }) {
-  const gestos = useSegurar(onSegurar)
-  return (
-    <li data-chave={chave} {...gestos}>
-      {children}
-    </li>
-  )
 }

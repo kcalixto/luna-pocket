@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -71,7 +72,7 @@ type Rotas = Parameters<typeof mockApi>[0]
 
 function montar(rotas: Rotas = {}, props: Partial<Parameters<typeof ResumoMes>[0]> = {}) {
   const fetchMock = mockApi({ 'GET /api/month?month=2026-12': mes(), 'GET /api/categories': () => json(200, CATEGORIAS), ...rotas })
-  const r = render(<ResumoMes mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} {...props} />)
+  const r = render(<ResumoMes mes="2026-12" eu={userA} users={[userA, userB]} today="2026-12-16" versao={0} {...props} />, { wrapper: MemoryRouter })
   return { ...r, fetchMock, user: userEvent.setup() }
 }
 
@@ -279,5 +280,12 @@ describe('ResumoMes', () => {
     })
     expect(screen.queryByRole('dialog', { name: 'Nova receita' })).not.toBeInTheDocument()
     expect(folha()).toBeInTheDocument()
+  })
+
+  it('"A pagar" abre a tela de Despesas (feature 23)', async () => {
+    montar()
+    const pagar = await within(await screen.findByRole('region', { name: 'Resumo do mês' })).findByRole('link', { name: /^A pagar/ })
+    expect(pagar).toHaveAttribute('href', '/despesas')
+    expect(within(pagar).getByTestId('a-pagar')).toBeInTheDocument()
   })
 })

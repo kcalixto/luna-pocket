@@ -125,6 +125,13 @@ describe('useSegurar (feature 22)', () => {
     expect(onSegurar).toHaveBeenCalledTimes(2)
   })
 
+  it('pelo teclado, a tecla de menu dispara toda vez na mesma linha (sem ponteiro no meio)', () => {
+    const { onSegurar, botao } = montar()
+    fireEvent.contextMenu(botao)
+    fireEvent.contextMenu(botao)
+    expect(onSegurar).toHaveBeenCalledTimes(2)
+  })
+
   it('botão direito: dispara, mas o próximo clique (pelo teclado) não é engolido', () => {
     const { onSegurar, onClick, botao } = montar()
     fireEvent.pointerDown(botao, { button: 2, clientX: 0, clientY: 0, pointerId: 1 })

@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
 import { type Mes, lerMes } from '../../api/mes'
@@ -27,7 +28,7 @@ async function buscar(mes: string): Promise<Lido> {
   return { tipo: 'pronto', dados, categorias: categorias ?? [] }
 }
 
-// Card do topo da Home (Main.png): A pagar, A receber (abre a folha
+// Card do topo da Home (Main.png): A pagar (abre a tela de Despesas, feature 23), A receber (abre a folha
 // Receitas), a Sobra do mês e "As contas usam X% da renda" (feature 12). As somas saem
 // da lista limpa do mês (ADR 0004: o front só soma): A pagar pela pessoa
 // efetiva, com o valor efetivo; A receber pelo responsável (02-dados.md).
@@ -104,12 +105,15 @@ export default function ResumoMes({ mes, eu, pessoa = eu, users, today, versao, 
     return (
       <section className="resumo-mes cartao-resumo" aria-label="Resumo do mês">
         <div className="resumo-colunas">
-          <div className="resumo-coluna">
-            <span className="resumo-rotulo">A pagar</span>
+          {/* abre a tela de Despesas da pessoa da home (feature 23), como o A receber abre as receitas */}
+          <Link to="/despesas" className="resumo-coluna resumo-pagar">
+            <span className="resumo-rotulo">
+              A pagar <ChevronRight size={16} aria-hidden="true" />
+            </span>
             <strong className="resumo-valor resumo-a-pagar" data-testid="a-pagar">
               {formatarReais(aPagar)}
             </strong>
-          </div>
+          </Link>
           <button type="button" className="resumo-coluna resumo-receber" onClick={() => setAberta(true)}>
             <span className="resumo-rotulo">
               A receber <ChevronRight size={16} aria-hidden="true" />

@@ -15,6 +15,7 @@ O projeto anda uma feature por vez. Este rito tem **duas paradas obrigatórias c
 
 ## 2. Spec (parada: aprovação do dono)
 
+- Feature que ainda não está no roteiro (um pedido novo do dono)? Comece pela skill `nova-feature`: ela faz o levantamento e escreve a spec. Volte para cá no passo 3, depois da aprovação.
 - Copie `docs/features/_template.md` para `docs/features/NN-nome.md` e preencha. Critérios de aceite verificáveis, com números do `seed.json` quando houver.
 - Tudo que for ambíguo vai em **Perguntas em aberto**, com a sua recomendação. Não invente regra.
 - Mude o status no roteiro para `spec` e **apresente a spec ao dono**. Só siga com a aprovação dele (status `aprovada`).

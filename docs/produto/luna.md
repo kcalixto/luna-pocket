@@ -100,6 +100,7 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
 - **Visão única de contas a pagar:** uma só lista com as despesas atrasadas, as pendentes, as com pagamento pendente e os **saques pendentes de restituição**. Cada situação tem sua cor de aviso.
   - **As despesas pagas somem da lista.** Continuam nos gráficos, no filtro de pagas.
   - **Selecionar e somar** (feature 22): segurar uma conta da lista entra no modo de seleção; tocar marca ou desmarca, e uma barra mostra quantas estão marcadas e a soma (a despesa pelo valor da linha, o saque pelo que falta). Só soma: não muda nada.
+  - **Tela de Despesas** (feature 23): tocar em "A pagar" abre as despesas do mês da pessoa da home em qualquer estado (pendente, separada ou paga) e os saques dela a restituir ou restituídos, com filtros (Tipo, Status, Categoria, Período), um total e o mesmo selecionar e somar. Pela Gestão (linhas Despesas e Saques dos Totais do mês) a tela mostra os dois, com o filtro Pessoa. O saque sem devolução não entra nessa tela: na prática ele é uma receita.
 - **O mês é sempre o da data da despesa**, não o da separação ou do pagamento. Uma conta de novembro separada em dezembro fica em novembro, e uma conta de dezembro separada em novembro fica em dezembro.
 - **Desfazer** é permitido: paga → pagamento pendente e pagamento pendente → pendente. O app lança uma transação de estorno.
 - **Editar** uma ocorrência recorrente pergunta o alcance, como no Mobills: "só esta" ou "esta e as próximas".

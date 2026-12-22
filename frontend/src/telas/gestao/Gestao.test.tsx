@@ -79,6 +79,11 @@ describe('Gestão (07-aceite)', () => {
     expect(receitas).toHaveTextContent(/Receitas.*UserA R\$\s6\.500,00 · UserB R\$\s6\.000,00.*R\$\s12\.500,00/)
     expect(despesas).toHaveTextContent(/Despesas.*pagas R\$\s3\.080,00 · abertas R\$\s2\.049,90.*R\$\s5\.129,90/)
     expect(saques).toHaveTextContent(/Saques.*restituído R\$\s150,00 · falta R\$\s350,00.*R\$\s500,00/)
+
+    // feature 23: Despesas e Saques abrem a tela de Despesas; Receitas não
+    expect(within(despesas!).getByRole('link', { name: /^Despesas/ })).toHaveAttribute('href', '/gestao/despesas')
+    expect(within(saques!).getByRole('link', { name: /^Saques/ })).toHaveAttribute('href', '/gestao/despesas?tipo=saques')
+    expect(within(receitas!).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('despesas em aberto dos dois, na ordem da API, com as ações; as pagas recolhidas', async () => {
@@ -136,8 +141,12 @@ describe('Gestão (07-aceite)', () => {
     expect(within(lista).queryByRole('button', { name: /Táxi/ })).not.toBeInTheDocument()
     // quitado não tem Restituir: o selo "Restituído" (o do outro continua "Só leitura")
     expect(within(lista).queryByRole('button', { name: /^Restituir/ })).not.toBeInTheDocument()
-    expect(within(lista).getByText('Restituído')).toBeInTheDocument()
-    await user.click(within(lista).getByRole('button', { name: /^Cinema/ }))
+    expect(within(lista).getAllByText('Restituído')).toHaveLength(1)
+    // feature 23: o quitado mostra o valor do saque, não "Falta R$ 0,00"
+    const cinema = within(lista).getByRole('button', { name: 'Cinema: saque restituído, R$\u00a040,00' })
+    expect(cinema.closest('.linha-saque')).toHaveTextContent(/Valor\s*R\$\s40,00/)
+    expect(within(lista).queryByText('Falta')).not.toBeInTheDocument()
+    await user.click(cinema)
     expect(screen.getByRole('dialog', { name: 'Editar saque' })).toBeInTheDocument()
   })
 

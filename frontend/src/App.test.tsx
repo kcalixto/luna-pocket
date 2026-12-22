@@ -249,6 +249,90 @@ describe('App: casca', () => {
     expect(within(abas()).getByRole('button', { name: 'Novo lançamento' })).toBeInTheDocument()
   })
 
+  it('Despesas (23) pela Home: "A pagar" abre /despesas com a aba Home acesa; o voltar volta', async () => {
+    mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
+    abrir()
+    const user = userEvent.setup()
+    await user.click(await within(await screen.findByRole('region', { name: 'Resumo do mês' })).findByRole('link', { name: /^A pagar/ }))
+    await waitFor(() => expect(caminho).toBe('/despesas'))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Luna · Despesas')
+    expect(within(abas()).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByText('Nada lançado em dezembro.')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Voltar para a Home' }))
+    await waitFor(() => expect(caminho).toBe('/'))
+  })
+
+  it('Despesas (23) da home da UserB: mostra a UserB, e voltar cai na home dela; trocar de aba ainda abre a minha', async () => {
+    const agua = {
+      id: 'agua',
+      name: 'Água',
+      description: '',
+      date: '2026-12-22',
+      frequency: 'single',
+      category_id: 'contas',
+      amount: 9500,
+      responsible_user_id: 'userB',
+      status: 'pending',
+      overdue: false,
+      effective_user_id: 'userB',
+      effective_amount: 9500,
+    }
+    mockApi({
+      ...HOME,
+      'GET /api/me': () => json(200, meA),
+      'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [agua], incomes: [] }),
+      'GET /api/bills?month=2026-12&user=userB': () => json(200, [{ kind: 'expense', expense: agua }]),
+    })
+    abrir()
+    const user = userEvent.setup()
+    await user.click(within(await screen.findByRole('group', { name: 'Home de' })).getByRole('button', { name: 'UserB' }))
+    await user.click(await within(screen.getByRole('region', { name: 'Resumo do mês' })).findByRole('link', { name: /^A pagar/ }))
+    await waitFor(() => expect(caminho).toBe('/despesas'))
+    expect(await screen.findByText(/^1 lançamento · R\$\s95,00$/)).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Voltar para a Home' }))
+    expect(await screen.findByRole('region', { name: 'Você está vendo a home de UserB' })).toBeInTheDocument()
+    await user.click(within(abas()).getByRole('link', { name: 'Gestão' }))
+    await user.click(within(abas()).getByRole('link', { name: 'Home' }))
+    expect(within(await screen.findByRole('group', { name: 'Home de' })).getByRole('button', { name: 'UserA · você' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('Despesas (23) pela Gestão: a linha Despesas abre /gestao/despesas com a aba Gestão acesa; a linha Saques, já em Saques', async () => {
+    mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
+    abrir('/gestao')
+    const user = userEvent.setup()
+    const totais = await screen.findByRole('list', { name: 'Totais do mês' })
+    await user.click(within(totais).getByRole('link', { name: /^Despesas/ }))
+    await waitFor(() => expect(caminho).toBe('/gestao/despesas'))
+    expect(within(abas()).getByRole('link', { name: 'Gestão' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: /^Tipo Tudo/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Pessoa Todos/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Voltar para a Gestão' }))
+    await user.click(within(await screen.findByRole('list', { name: 'Totais do mês' })).getByRole('link', { name: /^Saques/ }))
+    expect(await screen.findByRole('button', { name: /^Tipo Saques/ })).toBeInTheDocument()
+  })
+
+  it('o modo seleção da tela de Despesas (23) também esconde o "+"', async () => {
+    const farmacia = {
+      id: 'farmacia',
+      date: '2026-12-02',
+      name: 'Farmácia',
+      description: '',
+      category_id: 'saude',
+      amount: 20000,
+      responsible_user_id: 'userA',
+      repaid: 15000,
+      remaining: 5000,
+      repayments: [{ amount: 15000, date: '2026-12-09' }],
+    }
+    mockApi({ ...HOME, 'GET /api/me': () => json(200, meA), 'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [], incomes: [], withdrawals: [farmacia] }) })
+    abrir('/gestao/despesas')
+    const user = userEvent.setup()
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /^Farmácia:/ }))
+    expect(within(abas()).queryByRole('button', { name: 'Novo lançamento' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sair da seleção' }))
+    expect(within(abas()).getByRole('button', { name: 'Novo lançamento' })).toBeInTheDocument()
+  })
+
   it('sem conexão: a faixa avisa que é o último estado salvo; quando a conexão volta, a tela relê e a faixa some', async () => {
     const fetchMock = mockApi({ ...HOME, 'GET /api/me': () => json(200, meA) })
     abrir()

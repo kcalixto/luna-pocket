@@ -15,15 +15,21 @@ type Props = {
   onNovo: () => void
   onMudou?: () => void // uma ação na lista mudou o saldo: a pílula (na Casca) recarrega
   onSelecionando?: (ativo: boolean) => void // o modo seleção de Contas a pagar (feature 22): a Casca esconde o "+"
+  // a home aberta, guardada na Casca para a volta da tela de Despesas cair
+  // nela (feature 23); sem elas, a Home a guarda sozinha
+  pessoaId?: string
+  onPessoa?: (id: string) => void
 }
 
 // Home (04-telas.md, Main): o card do topo e as contas a pagar. Separar,
 // pagar, desfazer, editar ou excluir na lista mudam o A pagar: o card recarrega.
-export default function Home({ mes, eu, users, today, versao, onNovo, onMudou, onSelecionando }: Props) {
+export default function Home({ mes, eu, users, today, versao, onNovo, onMudou, onSelecionando, pessoaId: deFora, onPessoa }: Props) {
   const [mudancas, setMudancas] = useState(0)
   const [resumo, setResumo] = useState<ResumoHome | null>(null)
   // a home aberta (feature 12): sempre começa na de quem está logado
-  const [pessoaId, setPessoaId] = useState(eu.id)
+  const [interna, setInterna] = useState(eu.id)
+  const pessoaId = deFora ?? interna
+  const setPessoaId = onPessoa ?? setInterna
   const pessoa = users.find((u) => u.id === pessoaId) ?? eu
   return (
     <>
