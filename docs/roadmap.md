@@ -93,6 +93,26 @@ As duas são só front: os dados já vêm prontos do `/api/month` e do `/api/bil
 - **22 · saques**: entram na seleção e somam o que falta restituir.
 - **22 · soma**: numa barra fixa embaixo, acima das abas, com um x para sair; o voltar do Android também sai.
 
+## Rodada 4 (pedida em 2026-12-22)
+
+Levantada com a skill `nova-feature`. É só front: o `/api/month` já traz as despesas e os saques do mês com estado, pessoa e valor efetivos ([ADR 0004](decisions/0004-regra-derivada-no-backend.md)).
+
+| # | Feature | Entrega | Por que nessa posição | Status |
+|---|---|---|---|---|
+| 23 | Tela de Despesas | Uma tela com as despesas (pagas, separadas e pendentes) e os saques do mês, com filtros e um total. Pela Gestão mostra os dois; pela Home, a pessoa da home aberta | Junta as linhas, as folhas e os chips que já existem; a peça nova é a tela e o filtro de Tipo e Status | spec |
+
+### Respostas da rodada 4 (2026-12-22)
+
+- **Pedido**: "Nova tela para ver as despesas, tanto pagas, quanto pendente separação, pendente pagamento com filtros". Pela Gestão, "todas as despesas de ambos os usuários (pagas e pendentes) e saques"; pela Home, as despesas e os saques "do usuário". O saque pendente usa o card da Gestão (barra e "FALTA"); o restituído mostra o valor do saque com "VALOR" e o check de Restituído; o saque da outra pessoa é só leitura.
+- **Por onde, na Home**: tocar em "A pagar", no card do topo, como o "A receber" faz.
+- **De quem, na Home**: da home aberta. Na home da outra pessoa, a tela mostra a outra pessoa.
+- **Período**: o mês, com o seletor de mês na própria tela.
+- **Filtros**: os dos Gráficos (Status, Categoria, Período, e Pessoa só pela Gestão) mais um Tipo (Tudo, Despesas ou Saques).
+- **Por onde, na Gestão**: as linhas "Despesas" e "Saques" do card Totais do mês. "Saques" abre a tela já filtrada em Saques.
+- **"VALOR" no restituído**: em toda parte. A lista "N restituídos este mês" da Gestão também muda.
+- **Status com Tipo Tudo**: valem os estados da despesa. Pendente traz as despesas pendentes e os saques a restituir; Paga traz as pagas e os saques restituídos ou sem devolução; Separada só traz despesas.
+- **Total**: um só, "N lançamentos · R$ X", com os filtros aplicados.
+
 ## Fora do roteiro (anotado durante o trabalho)
 
 Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no código.
