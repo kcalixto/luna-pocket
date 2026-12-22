@@ -99,7 +99,7 @@ Levantada com a skill `nova-feature`. É só front: o `/api/month` já traz as d
 
 | # | Feature | Entrega | Por que nessa posição | Status |
 |---|---|---|---|---|
-| 23 | Tela de Despesas | Uma tela com as despesas (pagas, separadas e pendentes) e os saques do mês, com filtros e um total. Pela Gestão mostra os dois; pela Home, a pessoa da home aberta | Junta as linhas, as folhas e os chips que já existem; a peça nova é a tela e o filtro de Tipo e Status | spec |
+| 23 | Tela de Despesas | Uma tela com as despesas (pagas, separadas e pendentes) e os saques a restituir ou restituídos do mês, com filtros, um total e o selecionar e somar da Home. Pela Gestão mostra os dois; pela Home, a pessoa da home aberta | Junta as linhas, as folhas, os chips e a seleção que já existem; a peça nova é a tela e o filtro de Tipo e Status | spec |
 
 ### Respostas da rodada 4 (2026-12-22)
 
@@ -112,6 +112,9 @@ Levantada com a skill `nova-feature`. É só front: o `/api/month` já traz as d
 - **"VALOR" no restituído**: em toda parte. A lista "N restituídos este mês" da Gestão também muda.
 - **Status com Tipo Tudo**: valem os estados da despesa. Pendente traz as despesas pendentes e os saques a restituir; Paga traz as pagas e os saques restituídos ou sem devolução; Separada só traz despesas.
 - **Total**: um só, "N lançamentos · R$ X", com os filtros aplicados.
+- **Selecionar e somar** (pedido depois da spec): a tela tem o mesmo comportamento da Home (feature 22).
+- **Quanto soma o saque marcado**: "Igual à Home: o pendente soma o que falta (Farmácia R$ 50); o restituído não é selecionável e o sem devolução não aparece aqui (na prática ele é uma receita). Com um saque restituído só em parte, marcar retorna para a soma o valor pendente de restituição".
+- **Despesa paga na seleção**: pode ser marcada e soma o valor pago.
 
 ## Fora do roteiro (anotado durante o trabalho)
 
