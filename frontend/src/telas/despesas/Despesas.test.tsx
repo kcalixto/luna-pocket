@@ -280,4 +280,31 @@ describe('Despesas: vazio, carregando e erro (feature 23)', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
+
+  it('depois de uma recarga que falha, a lista fica e a seleção volta a funcionar; a falha com o modo aberto o fecha', async () => {
+    const { rerender } = montar({
+      rotas: { 'GET /api/month?month=2026-12': [() => json(200, MES_API), () => json(500, {}), () => json(500, {})] },
+    })
+    await waitFor(() => expect(total()).toHaveTextContent(/^12 lançamentos/))
+    fireEvent.contextMenu(corpo('Luz'))
+    expect(barra()).not.toBeNull()
+    rerender(1)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para carregar as despesas.')
+    expect(barra()).toBeNull()
+    fireEvent.contextMenu(corpo('Luz'))
+    expect(barra()).toHaveTextContent(/^1 selecionada R\$\s210,00$/)
+  })
+
+  it('o total é uma região viva que fica montada: o vazio dos filtros é anunciado nela, e a volta também', async () => {
+    const { user } = montar()
+    await waitFor(() => expect(total()).toHaveTextContent(/^12 lançamentos/))
+    const saida = total()
+    await filtrar(user, /^Tipo/, 'Saques')
+    await filtrar(user, /^Estado/, 'Restituído')
+    expect(saida).toHaveTextContent('Nada com esses filtros.')
+    expect(saida.isConnected).toBe(true)
+    await filtrar(user, /^Estado/, 'Todos')
+    expect(saida).toHaveTextContent(/^2 lançamentos · R\$\s500,00$/)
+    expect(total()).toBe(saida)
+  })
 })

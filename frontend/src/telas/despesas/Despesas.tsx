@@ -264,47 +264,54 @@ export default function Despesas({ origem, pessoa, mes, mesAtual, onMudarMes, eu
       )
     }
     if (estado === null) return aviso()
-    if (lista.length === 0) return <p className="lista-vazia">{algumFiltro ? 'Nada com esses filtros.' : `Nada lançado em ${nomeMes(mes)}.`}</p>
+    // o total é uma região viva sempre montada: o vazio dos filtros e a volta da lista são anunciados
+    const vazio = lista.length === 0
     return (
       <>
-        <output className="despesas-total" aria-live="polite">
-          {lista.length === 1 ? '1 lançamento' : `${lista.length} lançamentos`} · {formatarReais(totalLancamentos(lista))}
+        <output className={vazio ? 'despesas-total lista-vazia' : 'despesas-total'} aria-live="polite">
+          {vazio
+            ? algumFiltro
+              ? 'Nada com esses filtros.'
+              : `Nada lançado em ${nomeMes(mes)}.`
+            : `${lista.length === 1 ? '1 lançamento' : `${lista.length} lançamentos`} · ${formatarReais(totalLancamentos(lista))}`}
         </output>
-        <div className="cartao-contas">
-          <ul ref={sel.listaRef} className="lista-contas" aria-label="Lançamentos">
-            {lista.map((c) => {
-              const chave = chaveConta(c)
-              return (
-                <ItemConta key={chave} chave={chave} marcavel={podeMarcar(c)} onSegurar={() => sel.segurar(c)}>
-                  {c.kind === 'expense' ? (
-                    <LinhaDespesa
-                      despesa={c.expense}
-                      categoria={categoria(c.expense.category_id)}
-                      pessoa={usuario(c.expense.effective_user_id)}
-                      onAbrir={() => abrir(c)}
-                      onAcao={() => setItem({ tipo: c.expense.status === 'reserved' ? 'pagar' : 'separar', despesa: c.expense })}
-                      marcada={sel.marcada(c)}
-                      onMarcar={() => sel.alternar(c)}
-                    />
-                  ) : (
-                    <LinhaSaque
-                      saque={c.withdrawal}
-                      soLeitura={c.withdrawal.responsible_user_id !== eu.id}
-                      onVer={() => abrir(c)}
-                      categoria={categoria(c.withdrawal.category_id)}
-                      pessoa={usuario(c.withdrawal.responsible_user_id)}
-                      onAbrir={() => abrir(c)}
-                      onRestituir={() => setItem({ tipo: 'restituir', saque: c.withdrawal, categoria: categoria(c.withdrawal.category_id) })}
-                      marcada={sel.marcada(c)}
-                      onMarcar={() => sel.alternar(c)}
-                      semToque={sel.travada(c)}
-                    />
-                  )}
-                </ItemConta>
-              )
-            })}
-          </ul>
-        </div>
+        {!vazio && (
+          <div className="cartao-contas">
+            <ul ref={sel.listaRef} className="lista-contas" aria-label="Lançamentos">
+              {lista.map((c) => {
+                const chave = chaveConta(c)
+                return (
+                  <ItemConta key={chave} chave={chave} marcavel={podeMarcar(c)} onSegurar={() => sel.segurar(c)}>
+                    {c.kind === 'expense' ? (
+                      <LinhaDespesa
+                        despesa={c.expense}
+                        categoria={categoria(c.expense.category_id)}
+                        pessoa={usuario(c.expense.effective_user_id)}
+                        onAbrir={() => abrir(c)}
+                        onAcao={() => setItem({ tipo: c.expense.status === 'reserved' ? 'pagar' : 'separar', despesa: c.expense })}
+                        marcada={sel.marcada(c)}
+                        onMarcar={() => sel.alternar(c)}
+                      />
+                    ) : (
+                      <LinhaSaque
+                        saque={c.withdrawal}
+                        soLeitura={c.withdrawal.responsible_user_id !== eu.id}
+                        onVer={() => abrir(c)}
+                        categoria={categoria(c.withdrawal.category_id)}
+                        pessoa={usuario(c.withdrawal.responsible_user_id)}
+                        onAbrir={() => abrir(c)}
+                        onRestituir={() => setItem({ tipo: 'restituir', saque: c.withdrawal, categoria: categoria(c.withdrawal.category_id) })}
+                        marcada={sel.marcada(c)}
+                        onMarcar={() => sel.alternar(c)}
+                        semToque={sel.travada(c)}
+                      />
+                    )}
+                  </ItemConta>
+                )
+              })}
+            </ul>
+          </div>
+        )}
       </>
     )
   }

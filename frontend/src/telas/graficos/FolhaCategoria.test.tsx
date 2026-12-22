@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CATEGORIAS, DESPESAS, FARMACIA, PRESENTE, RECEITAS, userA, userB } from '../gestao/fixtures-teste'
+import { CATEGORIAS, DESPESAS, FARMACIA, PRESENTE, RECEITAS, saque, userA, userB } from '../gestao/fixtures-teste'
 import FolhaCategoria from './FolhaCategoria'
 import { type Lancamento, lancamentosDaCategoria } from './agrupar'
 
@@ -69,6 +69,15 @@ describe('FolhaCategoria (feature 21)', () => {
     expect(screen.getByText('Só leitura')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Presente da mãe:/ }))
     expect(onAbrir).toHaveBeenCalledWith(dela[0])
+  })
+
+  it('saque restituído: "Valor" com o valor inteiro, no lugar do "Falta" (feature 23)', () => {
+    const cinema = saque('cinema', 'Cinema', '2026-12-04', 'lazer', 4000, 'userB', 4000)
+    const lancamentos = lancamentosDaCategoria({ ...DADOS, saques: [cinema] }, { aba: 'saques', filtro: {} }, 'lazer')
+    montar(lancamentos, 'lazer')
+    expect(screen.getByRole('button', { name: 'Cinema: saque de UserB, só leitura, restituído, R$\u00a040,00' })).toBeInTheDocument()
+    expect(screen.getByText('Valor')).toBeInTheDocument()
+    expect(screen.queryByText('Falta')).not.toBeInTheDocument()
   })
 
   it('receitas: a linha de receita, que abre', async () => {

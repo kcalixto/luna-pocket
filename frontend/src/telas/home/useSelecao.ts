@@ -6,7 +6,7 @@ import { chaveConta, podeMarcar, somaSelecao } from './selecao'
 type Args = {
   lista: string // de que lista é a seleção: trocar de lista a zera (mês e home; na tela de Despesas, também os filtros)
   contas: Conta[] | null // a lista na tela (null: carregando ou com erro)
-  erro: boolean // a recarga falhou: a seleção zera
+  erro: boolean // a recarga falhou: a seleção zera quando a falha chega (a tela de Despesas mantém a lista e deixa selecionar de novo)
   onSelecionando?: (ativo: boolean) => void // o modo abriu ou fechou (a Casca esconde o "+")
 }
 
@@ -17,7 +17,14 @@ type Args = {
 // pílula ou sair pelo x.
 export function useSelecao({ lista, contas, erro, onSelecionando }: Args) {
   const [selecao, setSelecao] = useState<{ lista: string; marcadas: ReadonlySet<string> } | null>(null)
-  if (selecao && (selecao.lista !== lista || erro)) setSelecao(null)
+  // zera quando a falha chega, não enquanto ela dura: na tela de Despesas a
+  // última leitura boa fica na tela com o aviso, e segurar tem de voltar a funcionar
+  const [erroVisto, setErroVisto] = useState(erro)
+  if (erro !== erroVisto) {
+    setErroVisto(erro)
+    if (erro) setSelecao(null)
+  }
+  if (selecao && selecao.lista !== lista) setSelecao(null)
   else if (selecao && contas) {
     const naLista = new Set(contas.filter(podeMarcar).map(chaveConta))
     const ficam = [...selecao.marcadas].filter((k) => naLista.has(k))
