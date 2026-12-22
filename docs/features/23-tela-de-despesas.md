@@ -1,6 +1,6 @@
 # 23 · Tela de Despesas
 
-> Status: spec · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 4, respostas de 2026-12-22)
+> Status: em andamento · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 4, respostas de 2026-12-22)
 
 ## Objetivo
 Uma tela para ver as despesas do mês em qualquer estado (pendente, separada ou paga) e os saques que vão ou foram restituídos (a restituir ou restituído). Ela tem filtros, um total e o selecionar e somar da Home (feature 22). Pela Gestão mostra os dois; pela Home, a pessoa da home que está aberta.

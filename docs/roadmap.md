@@ -99,7 +99,7 @@ Levantada com a skill `nova-feature`. É só front: o `/api/month` já traz as d
 
 | # | Feature | Entrega | Por que nessa posição | Status |
 |---|---|---|---|---|
-| 23 | Tela de Despesas | Uma tela com as despesas (pagas, separadas e pendentes) e os saques a restituir ou restituídos do mês, com filtros, um total e o selecionar e somar da Home. Pela Gestão mostra os dois; pela Home, a pessoa da home aberta | Junta as linhas, as folhas, os chips e a seleção que já existem; a peça nova é a tela e o filtro de Tipo e Status | spec |
+| 23 | Tela de Despesas | Uma tela com as despesas (pagas, separadas e pendentes) e os saques a restituir ou restituídos do mês, com filtros, um total e o selecionar e somar da Home. Pela Gestão mostra os dois; pela Home, a pessoa da home aberta | Junta as linhas, as folhas, os chips e a seleção que já existem; a peça nova é a tela e o filtro de Tipo e Status | em andamento |
 
 ### Respostas da rodada 4 (2026-12-22)
 
