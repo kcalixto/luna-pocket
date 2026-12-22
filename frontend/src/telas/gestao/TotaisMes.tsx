@@ -46,7 +46,10 @@ export default function TotaisMes({ totais: t, users }: Props) {
               <Icone size={22} />
             </span>
             <span className="total-texto">
-              <strong className="total-titulo">{titulo}</strong>
+              <strong className="total-titulo">
+                {titulo}
+                {para && <ChevronRight size={16} aria-hidden="true" />}
+              </strong>
               <span className="total-detalhe">{detalhe}</span>
             </span>
             <span className="total-valor">{formatarReais(valor)}</span>
@@ -57,7 +60,6 @@ export default function TotaisMes({ totais: t, users }: Props) {
             {para ? (
               <Link to={para} className="total-link">
                 {conteudo}
-                <ChevronRight size={18} className="total-seta" aria-hidden="true" />
               </Link>
             ) : (
               conteudo
