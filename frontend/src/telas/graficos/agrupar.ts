@@ -26,42 +26,59 @@ function agrupar<T extends { category_id: string }>(xs: T[], valor: (x: T) => nu
 
 const daCategoria = (f: { categoria?: string }) => (x: { category_id: string }) => !f.categoria || x.category_id === f.categoria
 
-// pessoa = a efetiva (quem separou, senão o responsável)
-export function porCategoriaDespesas(despesas: DespesaConta[], f: FiltroDespesas): Fatia[] {
-  return agrupar(
-    despesas.filter((d) => (!f.pessoa || d.effective_user_id === f.pessoa) && (!f.status || d.status === f.status) && daCategoria(f)(d)),
-    (d) => d.effective_amount,
-  )
-}
+// os filtros de cada aba, os mesmos para o anel, a legenda e a folha da
+// categoria (feature 21). Pessoa = a efetiva (quem separou, senão o responsável)
+const passaDespesa = (f: FiltroDespesas) => (d: DespesaConta) =>
+  (!f.pessoa || d.effective_user_id === f.pessoa) && (!f.status || d.status === f.status) && daCategoria(f)(d)
+const passaSaque = (f: FiltroSaques) => (s: SaqueConta) =>
+  (!f.pessoa || s.responsible_user_id === f.pessoa) && daCategoria(f)(s) && (f.estado !== 'sem-devolucao' || s.from_leftovers === true)
+const passaReceita = (f: FiltroReceitas) => (r: Receita) => (!f.pessoa || r.responsible_user_id === f.pessoa) && daCategoria(f)(r)
 
 // Pendente soma o que falta; Restituído, o que já voltou; sem estado, o valor
+const valorSaque = (f: FiltroSaques) => (s: SaqueConta) => (f.estado === 'pendente' ? s.remaining : f.estado === 'restituido' ? s.repaid : s.amount)
+
+export function porCategoriaDespesas(despesas: DespesaConta[], f: FiltroDespesas): Fatia[] {
+  return agrupar(despesas.filter(passaDespesa(f)), (d) => d.effective_amount)
+}
+
 export function porCategoriaSaques(saques: SaqueConta[], f: FiltroSaques): Fatia[] {
-  const valor = (s: SaqueConta) => (f.estado === 'pendente' ? s.remaining : f.estado === 'restituido' ? s.repaid : s.amount)
-  return agrupar(
-    saques.filter((s) => (!f.pessoa || s.responsible_user_id === f.pessoa) && daCategoria(f)(s) && (f.estado !== 'sem-devolucao' || s.from_leftovers)),
-    valor,
-  )
+  return agrupar(saques.filter(passaSaque(f)), valorSaque(f))
 }
 
 // "Cada saque, dividido": os saques que passam nos filtros, por data
 export function saquesFiltrados(saques: SaqueConta[], f: FiltroSaques): SaqueConta[] {
   return saques
-    .filter(
-      (s) =>
-        (!f.pessoa || s.responsible_user_id === f.pessoa) &&
-        daCategoria(f)(s) &&
-        (f.estado !== 'pendente' || s.remaining > 0) &&
-        (f.estado !== 'restituido' || s.repaid > 0) &&
-        (f.estado !== 'sem-devolucao' || s.from_leftovers === true),
-    )
+    .filter((s) => passaSaque(f)(s) && (f.estado !== 'pendente' || s.remaining > 0) && (f.estado !== 'restituido' || s.repaid > 0))
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
 export function porCategoriaReceitas(receitas: Receita[], f: FiltroReceitas): Fatia[] {
-  return agrupar(
-    receitas.filter((r) => (!f.pessoa || r.responsible_user_id === f.pessoa) && daCategoria(f)(r)),
-    (r) => r.amount,
-  )
+  return agrupar(receitas.filter(passaReceita(f)), (r) => r.amount)
+}
+
+// A folha da categoria (feature 21): os lançamentos que somam a fatia, por
+// data, cada um com o valor que entrou na soma. Valor zero fica de fora, como
+// no anel.
+export type Lancamento =
+  | { tipo: 'despesa'; item: DespesaConta; valor: number }
+  | { tipo: 'saque'; item: SaqueConta; valor: number }
+  | { tipo: 'receita'; item: Receita; valor: number }
+export type Recorte = { aba: 'despesas'; filtro: FiltroDespesas } | { aba: 'saques'; filtro: FiltroSaques } | { aba: 'receitas'; filtro: FiltroReceitas }
+type Dados = { despesas: DespesaConta[]; saques: SaqueConta[]; receitas: Receita[] }
+
+export function lancamentosDaCategoria(dados: Dados, r: Recorte, categoriaId: string): Lancamento[] {
+  const daFatia = (x: { category_id: string }) => x.category_id === categoriaId
+  let xs: Lancamento[]
+  if (r.aba === 'despesas') {
+    xs = dados.despesas.filter((d) => daFatia(d) && passaDespesa(r.filtro)(d)).map((d) => ({ tipo: 'despesa', item: d, valor: d.effective_amount }))
+  } else if (r.aba === 'saques') {
+    const valor = valorSaque(r.filtro)
+    xs = dados.saques.filter((s) => daFatia(s) && passaSaque(r.filtro)(s)).map((s) => ({ tipo: 'saque', item: s, valor: valor(s) }))
+  } else {
+    xs = dados.receitas.filter((x) => daFatia(x) && passaReceita(r.filtro)(x)).map((x) => ({ tipo: 'receita', item: x, valor: x.amount }))
+  }
+  // sort é estável: no mesmo dia, a ordem da API
+  return xs.filter((x) => x.valor !== 0).sort((a, b) => a.item.date.localeCompare(b.item.date))
 }
 
 // as categorias com lançamento no mês (as opções do filtro Categoria)
