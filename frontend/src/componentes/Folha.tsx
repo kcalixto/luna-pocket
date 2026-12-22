@@ -45,9 +45,14 @@ export function haFolhaAberta(): boolean {
 function devolver() {
   devolucao = undefined
   if (orfas === 0) return
-  voltasIgnoradas++
-  history.go(-orfas)
+  const n = orfas
   orfas = 0
+  // a entrada de cima não é mais nossa: houve navegação por cima (com o modo
+  // seleção aberto, tocar noutra aba). Voltar levaria o roteador de volta à
+  // tela de antes; as entradas ficam para trás, "mortas" (feature 22)
+  if ((history.state as { lunaFolha?: number } | null)?.lunaFolha === undefined) return
+  voltasIgnoradas++
+  history.go(-n)
 }
 
 // a folha mais de cima (a entrada sem camada não conta)
