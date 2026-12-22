@@ -34,4 +34,13 @@ describe('LinhaSaque', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText('Só leitura')).toBeInTheDocument()
   })
+
+  it('só leitura com onVer (Gráficos, feature 21): o corpo abre a vista só leitura, sem Restituir', async () => {
+    const onVer = vi.fn<() => void>()
+    render(<LinhaSaque saque={FARMACIA} pessoa={userA} soLeitura onVer={onVer} onAbrir={() => {}} onRestituir={() => {}} />)
+    expect(screen.getByText('Só leitura')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Restituir/ })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Farmácia: saque de UserA, só leitura, falta R$\u00a050,00' }))
+    expect(onVer).toHaveBeenCalledTimes(1)
+  })
 })

@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { User } from '../../api/auth'
 import { type Categoria, listarCategorias } from '../../api/categorias'
+import type { SaqueConta } from '../../api/despesas'
 import { type Mes, lerMes } from '../../api/mes'
+import type { Receita } from '../../api/receitas'
 import { nomeMes } from '../../mes'
+import ExcluirLancamento from '../despesa/ExcluirLancamento'
+import FormDespesa from '../despesa/FormDespesa'
+import FolhaConta, { type Aberta } from '../home/FolhaConta'
+import SaqueSoLeitura from '../saque/SaqueSoLeitura'
 import Anel from './Anel'
 import CadaSaque from './CadaSaque'
 import ChipFiltro from './ChipFiltro'
+import FolhaCategoria from './FolhaCategoria'
 import FolhaFiltro, { type Opcao } from './FolhaFiltro'
 import FolhaPeriodo from './FolhaPeriodo'
 import Legenda from './Legenda'
@@ -16,8 +23,11 @@ import {
   type Fatia,
   type FiltroDespesas,
   type FiltroSaques,
+  type Lancamento,
+  type Recorte,
   type StatusDespesa,
   categoriasDoMes,
+  lancamentosDaCategoria,
   porCategoriaDespesas,
   porCategoriaReceitas,
   porCategoriaSaques,
@@ -26,9 +36,16 @@ import {
 
 type Props = {
   mes: string
+  eu: User
   users: User[]
+  today: string // AAAA-MM-DD do /api/me (o Editar saque e o Editar receita precisam)
   versao: number // sobe quando um lançamento é salvo: recarrega
+  onMudou?: () => void // uma ação numa folha mudou o saldo (a pílula relê)
 }
+
+// a folha de um lançamento aberto pela folha da categoria (feature 21): as
+// da Home, o saque só leitura do Histórico e o Editar receita
+type Item = Aberta | { tipo: 'so-leitura'; saque: SaqueConta } | { tipo: 'receita'; receita: Receita }
 
 type Aba = 'despesas' | 'saques' | 'receitas'
 type Campo = 'pessoa' | 'categoria' | 'status' | 'estado'
@@ -67,11 +84,16 @@ const TITULO: Record<Campo, string> = { pessoa: 'Pessoa', categoria: 'Categoria'
 // saques e receitas do mês por categoria, com filtros; o % da renda e cada
 // saque dividido. O /api/month traz tudo pronto: aqui só se filtra, agrupa e
 // soma (ADR 0004).
-export default function Graficos({ mes, users, versao }: Props) {
+export default function Graficos({ mes, eu, users, today, versao, onMudou }: Props) {
   const [tentativa, setTentativa] = useState(0)
   const [aba, setAba] = useState<Aba>('despesas')
   const [filtros, setFiltros] = useState<Filtros>({ despesas: {}, saques: {}, receitas: {} })
   const [folha, setFolha] = useState<Campo | 'periodo' | null>(null)
+  // a folha da categoria guarda só a categoria: a lista sai dos dados a cada
+  // recarga (feature 21)
+  const [categoriaAberta, setCategoriaAberta] = useState<string | null>(null)
+  const [item, setItem] = useState<Item | null>(null)
+  const [excluindoReceita, setExcluindoReceita] = useState(false)
   // o período (feature 19): um recorte de dias do mês do seletor, o mesmo nas
   // três abas; trocar de mês volta ao mês inteiro (null)
   const [periodo, setPeriodo] = useState<Periodo | null>(null)
@@ -95,6 +117,17 @@ export default function Graficos({ mes, users, versao }: Props) {
   }, [mes, pedido])
 
   const tentarDeNovo = useCallback(() => setTentativa((n) => n + 1), [])
+  // depois de uma ação numa folha: os gráficos e a pílula do saldo releem
+  const mudou = () => {
+    tentarDeNovo()
+    onMudou?.()
+  }
+  // a resposta só fecha a folha se ela ainda for a aberta
+  const concluir = (feito: Item) => {
+    setItem((i) => (i === feito ? null : i))
+    setExcluindoReceita(false)
+    mudou()
+  }
 
   if (estado === null) {
     return (
@@ -130,6 +163,7 @@ export default function Graficos({ mes, users, versao }: Props) {
   let fatias: Fatia[]
   let rotulo: string
   let campos: Campo[]
+  let recorte: Recorte
   const doMes: { category_id: string }[] = aba === 'despesas' ? dados.despesas : aba === 'saques' ? dados.saques : dados.receitas
   // uma categoria que não está no mês (trocou de mês com ela filtrada) vale
   // como Todas: o chip não fica ativo à toa nem o gráfico vazio
@@ -144,11 +178,13 @@ export default function Graficos({ mes, users, versao }: Props) {
   if (aba === 'despesas') {
     const filtro: FiltroDespesas = { pessoa, categoria: cat, status: (f.status || undefined) as StatusDespesa | undefined }
     fatias = porCategoriaDespesas(dados.despesas, filtro)
+    recorte = { aba, filtro }
     rotulo = `despesas · ${noAnel}`
     campos = ['pessoa', 'categoria', 'status']
   } else if (aba === 'saques') {
     const filtro: FiltroSaques = { pessoa, categoria: cat, estado: (f.estado || undefined) as EstadoSaque | undefined }
     fatias = porCategoriaSaques(dados.saques, filtro)
+    recorte = { aba, filtro }
     rotulo =
       filtro.estado === 'pendente'
         ? 'falta restituir'
@@ -159,7 +195,9 @@ export default function Graficos({ mes, users, versao }: Props) {
             : `saques · ${noAnel}`
     campos = ['pessoa', 'categoria', 'estado']
   } else {
-    fatias = porCategoriaReceitas(dados.receitas, { pessoa, categoria: cat })
+    const filtro = { pessoa, categoria: cat }
+    fatias = porCategoriaReceitas(dados.receitas, filtro)
+    recorte = { aba, filtro }
     rotulo = `receitas · ${noAnel}`
     campos = ['pessoa', 'categoria']
   }
@@ -178,6 +216,17 @@ export default function Graficos({ mes, users, versao }: Props) {
   const escolher = (campo: Campo, valor: string) => {
     setFiltros((antes) => ({ ...antes, [aba]: { ...antes[aba], [campo]: valor } }))
     setFolha(null)
+  }
+
+  const abrir = (l: Lancamento) => {
+    if (l.tipo === 'despesa') setItem({ tipo: 'detalhe', despesa: l.item, categoria: categoria(l.item.category_id) })
+    else if (l.tipo === 'receita') setItem({ tipo: 'receita', receita: l.item })
+    else setItem(l.item.responsible_user_id === eu.id ? { tipo: 'saque', saque: l.item } : { tipo: 'so-leitura', saque: l.item })
+  }
+  // a pílula: Separar ou Pagar (a paga não tem), Restituir
+  const agir = (l: Lancamento) => {
+    if (l.tipo === 'despesa') setItem({ tipo: l.item.status === 'reserved' ? 'pagar' : 'separar', despesa: l.item })
+    else if (l.tipo === 'saque') setItem({ tipo: 'restituir', saque: l.item, categoria: categoria(l.item.category_id) })
   }
 
   return (
@@ -210,7 +259,7 @@ export default function Graficos({ mes, users, versao }: Props) {
         ) : (
           <>
             <Anel fatias={fatias.map((x) => ({ cor: categoria(x.categoriaId)?.color ?? '#8790AD', valor: x.valor }))} rotulo={rotulo} />
-            <Legenda fatias={fatias} categoria={categoria} />
+            <Legenda fatias={fatias} categoria={categoria} onAbrir={setCategoriaAberta} />
           </>
         )}
       </section>
@@ -224,6 +273,52 @@ export default function Graficos({ mes, users, versao }: Props) {
         />
       )}
 
+      {categoriaAberta !== null && (
+        <FolhaCategoria
+          categoria={categoria(categoriaAberta)}
+          subtitulo={`${ABAS.find((a) => a.valor === aba)!.nome} · ${nome}`}
+          lancamentos={lancamentosDaCategoria(dados, recorte, categoriaAberta)}
+          eu={eu}
+          usuario={usuario}
+          onAbrir={abrir}
+          onAcao={agir}
+          onFechar={() => setCategoriaAberta(null)}
+        />
+      )}
+      {item?.tipo === 'so-leitura' && (
+        <SaqueSoLeitura
+          saque={item.saque}
+          categoria={categoria(item.saque.category_id)}
+          responsavel={usuario(item.saque.responsible_user_id)}
+          onFechar={() => setItem(null)}
+        />
+      )}
+      {item?.tipo === 'receita' && (
+        <FormDespesa
+          key={item.receita.id}
+          tipo="receita"
+          eu={eu}
+          users={users}
+          today={today}
+          despesa={item.receita}
+          onSalvo={() => concluir(item)}
+          onExcluir={() => setExcluindoReceita(true)}
+          onDesatualizada={mudou}
+          onFechar={() => setItem(null)}
+        />
+      )}
+      {item?.tipo === 'receita' && excluindoReceita && (
+        <ExcluirLancamento
+          tipo="receita"
+          lancamento={item.receita}
+          onExcluida={() => concluir(item)}
+          onDesatualizada={mudou}
+          onFechar={() => setExcluindoReceita(false)}
+        />
+      )}
+      {item && item.tipo !== 'so-leitura' && item.tipo !== 'receita' && (
+        <FolhaConta aberta={item} eu={eu} users={users} today={today} onFechar={() => setItem(null)} onConcluida={() => concluir(item)} onMudou={mudou} />
+      )}
       {folha === 'periodo' && (
         <FolhaPeriodo
           mes={mes}

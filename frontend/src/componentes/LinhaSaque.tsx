@@ -14,6 +14,9 @@ type Props = {
   onRestituir: () => void
   // saque da outra pessoa (HomeOutro.png): só leitura, sem abrir e sem Restituir
   soLeitura?: boolean
+  // só leitura que abre a vista só leitura (a folha da categoria dos
+  // Gráficos, feature 21); na Home o só leitura não abre nada
+  onVer?: () => void
 }
 
 // Linha de saque das contas a pagar (Main.png): ladrilho tracejado com o
@@ -21,7 +24,7 @@ type Props = {
 // "R$ x de R$ y devolvidos", o que falta em verde-água e a pílula Restituir.
 // Saque nunca atrasa. O corpo e a pílula são botões irmãos. Só leitura, o
 // corpo não é botão e a pílula vira "Só leitura" com o cadeado.
-export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRestituir, soLeitura = false }: Props) {
+export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRestituir, soLeitura = false, onVer }: Props) {
   // sem devolução (feature 20): saiu das sobras, sem barra nem Restituir
   const semDevolucao = s.from_leftovers === true
   const devolvidos = `${formatarReais(s.repaid)} de ${formatarReais(s.amount)} devolvidos`
@@ -43,7 +46,18 @@ export default function LinhaSaque({ saque: s, categoria, pessoa, onAbrir, onRes
   )
   return (
     <div className={soLeitura ? 'linha-despesa linha-saque so-leitura' : 'linha-despesa linha-saque'}>
-      {soLeitura ? (
+      {soLeitura && onVer ? (
+        <button
+          type="button"
+          className="linha-despesa-corpo"
+          aria-label={`${s.name}: saque${pessoa ? ` de ${pessoa.name}` : ''}, só leitura, ${
+            semDevolucao ? `sem devolução, ${formatarReais(s.amount)}` : `falta ${formatarReais(s.remaining)}`
+          }`}
+          onClick={onVer}
+        >
+          {conteudo}
+        </button>
+      ) : soLeitura ? (
         <div className="linha-despesa-corpo">{conteudo}</div>
       ) : (
         <button

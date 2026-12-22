@@ -84,7 +84,7 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
             path="/graficos"
             element={
               <Mensal {...propsMes} titulo="Gráficos">
-                <Graficos mes={mes} users={me.users} versao={versao} />
+                <Graficos mes={mes} eu={me.user} users={me.users} today={me.today} versao={versao} onMudou={() => setMudancas((n) => n + 1)} />
               </Mensal>
             }
           />

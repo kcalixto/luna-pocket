@@ -1261,8 +1261,15 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 /* legenda */
 .legenda { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.legenda-linha { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
-.legenda-linha + .legenda-linha { border-top: 1px solid var(--luna-linha); }
+.legenda-item + .legenda-item { border-top: 1px solid var(--luna-linha); }
+/* a linha é um botão (feature 21): abre os lançamentos da categoria */
+.legenda-linha {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 12px 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.legenda-linha:focus-visible { outline: 2px solid var(--luna-luar); outline-offset: 2px; border-radius: 8px; }
+/* folha da categoria (feature 21) */
+.folha-categoria-total { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--luna-texto-2); }
 .legenda-corpo { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .legenda-topo, .legenda-baixo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .legenda-nome { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
