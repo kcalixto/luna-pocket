@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import type { Me, User } from '../api/auth'
 import type { Tipo } from '../api/despesas'
 import { ouvirVolta } from '../conexao'
 import { mesDe } from '../mes'
 import Ajustes from '../telas/Ajustes'
+import Despesas from '../telas/despesas/Despesas'
 import FormDespesa from '../telas/despesa/FormDespesa'
 import FormSaque from '../telas/saque/FormSaque'
 import Gestao from '../telas/gestao/Gestao'
@@ -35,6 +36,22 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   // o modo seleção da Home (feature 22) está aberto: o "+" sai da barra de abas
   const [selecionando, setSelecionando] = useState(false)
   const propsMes = { mes, mesAtual, onMudarMes: setMes }
+  // a home aberta (feature 12) fica aqui para a volta da tela de Despesas
+  // cair nela (feature 23); fora da Home e da tela de Despesas dela, volta a
+  // ser a minha: trocar de aba e voltar abre a minha home (spec 12)
+  const [pessoaHome, setPessoaHome] = useState(me.user.id)
+  const { pathname } = useLocation()
+  if (pessoaHome !== me.user.id && pathname !== '/' && pathname !== '/despesas') setPessoaHome(me.user.id)
+  const pessoa = me.users.find((u) => u.id === pessoaHome) ?? me.user
+  const propsDespesas = {
+    ...propsMes,
+    eu: me.user,
+    users: me.users,
+    today: me.today,
+    versao,
+    onMudou: () => setMudancas((n) => n + 1),
+    onSelecionando: setSelecionando,
+  }
 
   // a conexão voltou: as telas abertas recarregam, como depois de um lançamento
   useEffect(() => ouvirVolta(() => setVersao((v) => v + 1)), [])
@@ -57,6 +74,8 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
                   onNovo={() => setNovo(true)}
                   onMudou={() => setMudancas((n) => n + 1)}
                   onSelecionando={setSelecionando}
+                  pessoaId={pessoa.id}
+                  onPessoa={setPessoaHome}
                 />
               </Mensal>
             }
@@ -79,6 +98,8 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
               </Mensal>
             }
           />
+          <Route path="/despesas" element={<Despesas origem="home" pessoa={pessoa} {...propsDespesas} />} />
+          <Route path="/gestao/despesas" element={<Despesas origem="gestao" {...propsDespesas} />} />
           <Route
             path="/gestao/historico"
             element={<Historico eu={me.user} users={me.users} today={me.today} versao={versao} onMudou={() => setMudancas((n) => n + 1)} />}

@@ -65,3 +65,41 @@ describe('modo seleção e navegação (feature 22)', () => {
     expect(history.length).toBe(antes)
   })
 })
+
+// a tela de Despesas (feature 23): os saques vêm do /api/month
+const COM_SAQUE = { ...ROTAS, 'GET /api/month?month=2026-12': () => json(200, { month: '2026-12', expenses: [], incomes: [], withdrawals: [farmacia] }) }
+
+async function abrirDespesas() {
+  vi.mocked(history.go).mockRestore()
+  mockApi(COM_SAQUE)
+  render(
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>,
+  )
+  fireEvent.click(await within(await screen.findByRole('region', { name: 'Resumo do mês' })).findByRole('link', { name: /^A pagar/ }))
+  await waitFor(() => expect(location.pathname).toBe('/despesas'))
+  return screen.findByRole('button', { name: /^Farmácia:/ })
+}
+
+describe('a tela de Despesas e o histórico (feature 23)', () => {
+  it('o voltar do Android fecha a seleção e fica na tela; o próximo volta para a Home', async () => {
+    fireEvent.contextMenu(await abrirDespesas())
+    expect(screen.getByRole('button', { name: 'Sair da seleção' })).toBeInTheDocument()
+    history.back()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair da seleção' })).not.toBeInTheDocument())
+    await espera(100)
+    expect(location.pathname).toBe('/despesas')
+    history.back()
+    await waitFor(() => expect(location.pathname).toBe('/'))
+    expect(await screen.findByRole('region', { name: 'Resumo do mês' })).toBeInTheDocument()
+  })
+
+  it('o voltar da barra com a seleção aberta fica na Home', async () => {
+    fireEvent.contextMenu(await abrirDespesas())
+    fireEvent.click(screen.getByRole('link', { name: 'Voltar para a Home' }))
+    await espera(200)
+    expect(location.pathname).toBe('/')
+    expect(within(abas()).getByRole('button', { name: 'Novo lançamento' })).toBeInTheDocument()
+  })
+})
