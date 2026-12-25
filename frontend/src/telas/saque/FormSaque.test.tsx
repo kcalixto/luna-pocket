@@ -20,6 +20,7 @@ function montar(rotas: Rotas = {}, saque?: Saque) {
   const onExcluido = vi.fn<() => void>()
   const onFechar = vi.fn<() => void>()
   const onDesatualizada = vi.fn<() => void>()
+  const onCategoriaNova = vi.fn<() => void>()
   render(
     <FormSaque
       eu={userA}
@@ -31,9 +32,10 @@ function montar(rotas: Rotas = {}, saque?: Saque) {
       onExcluido={onExcluido}
       onFechar={onFechar}
       onDesatualizada={onDesatualizada}
+      onCategoriaNova={onCategoriaNova}
     />,
   )
-  return { user: userEvent.setup(), fetchMock, onSalvo, onMudou, onExcluido, onFechar, onDesatualizada }
+  return { user: userEvent.setup(), fetchMock, onSalvo, onMudou, onExcluido, onFechar, onDesatualizada, onCategoriaNova }
 }
 
 const form = (nome: string) => screen.getByRole('dialog', { name: nome })
@@ -99,6 +101,28 @@ describe('Novo saque', () => {
     expect(within(f).getByText('Dê um nome para o saque.')).toBeInTheDocument()
     expect(within(f).getByText('Escolha a categoria.')).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  })
+
+  it('nova categoria (24): criada dali mesmo, já vem escolhida e o saque vai com ela', async () => {
+    const carro = { id: 'cat_x', name: 'Carro', color: '#7C9CFF', icon: 'house' }
+    const novo = { ...FARMACIA, id: 'novo', name: 'Pneu', category_id: 'cat_x', repaid: 0, remaining: 1000, repayments: [] }
+    const { user, fetchMock, onSalvo, onCategoriaNova } = montar({
+      'POST /api/categories': () => json(201, { category: carro }),
+      'POST /api/withdrawals': () => json(201, { withdrawal: novo }),
+    })
+    const f = form('Novo saque')
+    await valor(user, f, '10')
+    await user.type(within(f).getByLabelText('Nome'), 'Pneu')
+    await user.click(within(f).getByRole('button', { name: /Categoria/ }))
+    await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Nova categoria' }))
+    const nova = screen.getByRole('dialog', { name: 'Nova categoria' })
+    await user.type(within(nova).getByLabelText('Nome'), 'Carro')
+    await user.click(within(nova).getByRole('button', { name: 'Salvar' }))
+    expect(await within(f).findByRole('button', { name: /Categoria.*Carro/ })).toBeInTheDocument()
+    expect(onCategoriaNova).toHaveBeenCalledOnce()
+    await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalledWith(novo))
+    expect(corpoDe(fetchMock, 'POST', '/api/withdrawals')).toMatchObject({ name: 'Pneu', amount: 1000, category_id: 'cat_x' })
   })
 
   it('categoria excluída no meio: o campo pede outra', async () => {

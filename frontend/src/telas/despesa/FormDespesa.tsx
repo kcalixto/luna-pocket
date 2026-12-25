@@ -37,6 +37,7 @@ type Props = {
   onDesatualizada?: () => void // edição com 409/404: a lista de trás recarrega
   // a lixeira no cabeçalho (a receita é editada direto, sem Detalhe)
   onExcluir?: () => void
+  onCategoriaNova?: () => void // criou uma categoria daqui (feature 24)
 }
 
 const FREQUENCIAS: { valor: Frequencia; nome: string }[] = [
@@ -66,7 +67,7 @@ const TRAVADA = { single: 'Única', fixed: 'Fixa', installment: 'Parcelada' } as
 // `despesa`, é o "Editar despesa" (feature 09). Com tipo="receita", o mesmo
 // formulário serve à receita ("usa os mesmos campos e a mesma calculadora",
 // 04-telas.md), com os textos e as rotas dela (feature 10).
-export default function FormDespesa({ tipo = 'despesa', eu, users, today, despesa, onSalvo, onFechar, onDesatualizada, onExcluir }: Props) {
+export default function FormDespesa({ tipo = 'despesa', eu, users, today, despesa, onSalvo, onFechar, onDesatualizada, onExcluir, onCategoriaNova }: Props) {
   const editando = despesa !== undefined
   const receita = tipo === 'receita'
   const semNome = `Dê um nome para a ${tipo}.`
@@ -465,6 +466,10 @@ export default function FormDespesa({ tipo = 'despesa', eu, users, today, despes
             setCategoria(c)
             limpar('categoria')
             setEscolhendo(false)
+          }}
+          onCriada={(c) => {
+            setCategorias((l) => l && [...l, c])
+            onCategoriaNova?.()
           }}
           onTentarDeNovo={() => void carregar()}
           onFechar={() => setEscolhendo(false)}
