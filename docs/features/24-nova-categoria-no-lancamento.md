@@ -1,6 +1,6 @@
 # 24 · Nova categoria dentro de "Escolher categoria"
 
-> Status: aprovada (pelo dono em 2026-12-25, com o plano) · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 5)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 5)
 
 ## Objetivo
 Quem está lançando e não acha a categoria cria uma ali mesmo, na folha "Escolher categoria", sem perder o que já preencheu. Hoje é preciso abandonar o formulário, ir a Ajustes, criar e recomeçar.
@@ -76,6 +76,8 @@ No navegador, em 390 px:
 - Repetir em Nova receita, Novo saque e Editar despesa.
 - Em Ajustes, criar pelo "+" e cancelar: a lista atualiza.
 - Apagar no fim as categorias e os lançamentos de teste.
+
+Em 2026-12-25 o roteiro acima rodou no navegador com a API simulada, antes das correções da revisão (que têm só teste automatizado). Em dev foi conferido só o que não pede login (site publicado e API no ar); o dono mandou fechar e publicar em prd.
 
 ## Perguntas em aberto
 Nenhuma.

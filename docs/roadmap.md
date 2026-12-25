@@ -122,7 +122,7 @@ Levantada com a skill `nova-feature`. É só front: o `POST /api/categories` já
 
 | # | Feature | Entrega | Por que nessa posição | Status |
 |---|---|---|---|---|
-| 24 | Nova categoria no lançamento | Na folha "Escolher categoria", um botão cria a categoria e já a escolhe, sem perder o formulário | Junta duas folhas que já existem (05 e 07) | em andamento |
+| 24 | Nova categoria no lançamento | Na folha "Escolher categoria", um botão cria a categoria e já a escolhe, sem perder o formulário | Junta duas folhas que já existem (05 e 07) | feita |
 
 ### Respostas da rodada 5 (2026-12-25)
 
