@@ -114,6 +114,22 @@ describe('EscolherCategoria', () => {
     expect(onEscolher).not.toHaveBeenCalled()
   })
 
+  it('fechada e reaberta com o primeiro salvar em curso: a resposta não fecha a que está sendo digitada', async () => {
+    let responder: (r: Response) => void = () => {}
+    mockApi({ 'POST /api/categories': () => new Promise<Response>((r) => (responder = r)) })
+    const { user, onEscolher, onCriada } = await abrir([moradia, contas])
+    await user.click(within(lista()).getByRole('button', { name: 'Nova categoria' }))
+    await user.type(within(nova()).getByLabelText('Nome'), 'Carro')
+    await user.click(within(nova()).getByRole('button', { name: 'Salvar' }))
+    await user.keyboard('{Escape}')
+    await user.click(within(lista()).getByRole('button', { name: 'Nova categoria' }))
+    await user.type(within(nova()).getByLabelText('Nome'), 'Viagem')
+    responder(json(201, { category: carro }))
+    await waitFor(() => expect(onCriada).toHaveBeenCalledOnce())
+    expect(onEscolher).not.toHaveBeenCalled()
+    expect(within(nova()).getByLabelText('Nome')).toHaveValue('Viagem')
+  })
+
   it('nome repetido: o aviso aparece e as folhas ficam abertas', async () => {
     mockApi({ 'POST /api/categories': () => json(409, { error: 'name_taken' }) })
     const { user, onEscolher, onCriada } = await abrir([moradia, contas])

@@ -290,6 +290,20 @@ describe('FormDespesa: nova categoria', () => {
     expect(corpo(fetchMock, 'PUT', '/api/expenses')).toMatchObject({ id: 'luz', category_id: 'cat_x' })
     expect(onSalvo.mock.calls[0]![1]).toMatchObject({ id: 'cat_x', name: 'Carro' })
   })
+
+  it('ao editar a receita também', async () => {
+    const bico = { id: 'bico', name: 'Bico', description: '', date: '2026-12-10', frequency: 'single' as const, category_id: 'moradia', amount: 30000, responsible_user_id: 'userA' }
+    const fetchMock = mockApi({ 'GET /api/categories': () => json(200, CATEGORIAS), ...criar, 'PUT /api/incomes': () => json(200, { income: { ...bico, category_id: 'cat_x' } }) })
+    const onSalvo = vi.fn<() => void>()
+    render(<FormDespesa tipo="receita" eu={userA} users={[userA, userB]} today="2026-12-16" despesa={bico} onSalvo={onSalvo} onFechar={() => {}} />)
+    const user = userEvent.setup()
+    const f = screen.getByRole('dialog', { name: 'Editar receita' })
+    await within(f).findByRole('button', { name: /Categoria.*Moradia/ })
+    await criarCarro(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    expect(corpo(fetchMock, 'PUT', '/api/incomes')).toMatchObject({ id: 'bico', category_id: 'cat_x' })
+  })
 })
 
 describe('FormDespesa em modo edição', () => {

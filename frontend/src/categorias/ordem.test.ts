@@ -21,4 +21,8 @@ describe('ordenar categorias', () => {
     ])
     expect(lista[0]!.name).toBe('Moradia')
   })
+
+  it('acento e maiúscula não mudam a ordem', () => {
+    expect(ordenar(['Viagem', 'academia', 'Água', 'Bebê'].map(cat)).map((c) => c.name)).toEqual(['academia', 'Água', 'Bebê', 'Viagem'])
+  })
 })

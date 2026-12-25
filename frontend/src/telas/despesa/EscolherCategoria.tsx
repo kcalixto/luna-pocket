@@ -20,18 +20,15 @@ type Props = {
 // abre por cima o mesmo formulário de Ajustes; salvar já escolhe a nova
 // (feature 24).
 export default function EscolherCategoria({ categorias, atual, onEscolher, onCriada, onTentarDeNovo, onFechar }: Props) {
-  const [criando, setCriando] = useState(false)
-  // fechada com o salvar em curso, a resposta atrasada não pode trocar a
-  // categoria escolhida nesse meio-tempo: a nova só entra na lista
-  const novaAberta = useRef(false)
+  // cada abertura de "Nova categoria" tem a sua marca (null = fechada). Fechada
+  // (ou reaberta) com o salvar em curso, a resposta atrasada não troca a
+  // categoria escolhida nem fecha a que está sendo digitada: só entra na lista
+  const [nova, setNova] = useState<symbol | null>(null)
+  const novaAberta = useRef<symbol | null>(null)
 
-  function abrirNova() {
-    novaAberta.current = true
-    setCriando(true)
-  }
-  function fecharNova() {
-    novaAberta.current = false
-    setCriando(false)
+  function mudarNova(marca: symbol | null) {
+    novaAberta.current = marca
+    setNova(marca)
   }
 
   return (
@@ -66,18 +63,18 @@ export default function EscolherCategoria({ categorias, atual, onEscolher, onCri
         </ul>
       )}
       {categorias && (
-        <button type="button" className="botao-contorno" onClick={abrirNova}>
+        <button type="button" className="botao-contorno" onClick={() => mudarNova(Symbol('nova'))}>
           <Plus size={20} aria-hidden="true" />
           Nova categoria
         </button>
       )}
-      {criando && (
+      {nova && (
         <FormCategoria
           onSalvo={(c) => {
             onCriada(c)
-            if (novaAberta.current) onEscolher(c)
+            if (novaAberta.current === nova) onEscolher(c)
           }}
-          onFechar={fecharNova}
+          onFechar={() => mudarNova(null)}
         />
       )}
     </Folha>

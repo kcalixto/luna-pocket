@@ -57,6 +57,15 @@ async function escolherSaude(user: ReturnType<typeof userEvent.setup>, dialogo: 
   await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Saúde' }))
 }
 
+async function criarCarro(user: ReturnType<typeof userEvent.setup>, dialogo: HTMLElement) {
+  await user.click(within(dialogo).getByRole('button', { name: /Categoria/ }))
+  await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Nova categoria' }))
+  const nova = screen.getByRole('dialog', { name: 'Nova categoria' })
+  await user.type(within(nova).getByLabelText('Nome'), 'Carro')
+  await user.click(within(nova).getByRole('button', { name: 'Salvar' }))
+  await within(dialogo).findByRole('button', { name: /Categoria.*Carro/ })
+}
+
 describe('Novo saque', () => {
   it('os campos: valor, data de hoje, descrição, categoria e responsável (quem está logado)', async () => {
     montar()
@@ -113,13 +122,12 @@ describe('Novo saque', () => {
     const f = form('Novo saque')
     await valor(user, f, '10')
     await user.type(within(f).getByLabelText('Nome'), 'Pneu')
-    await user.click(within(f).getByRole('button', { name: /Categoria/ }))
-    await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Nova categoria' }))
-    const nova = screen.getByRole('dialog', { name: 'Nova categoria' })
-    await user.type(within(nova).getByLabelText('Nome'), 'Carro')
-    await user.click(within(nova).getByRole('button', { name: 'Salvar' }))
-    expect(await within(f).findByRole('button', { name: /Categoria.*Carro/ })).toBeInTheDocument()
+    await criarCarro(user, f)
     expect(onCategoriaNova).toHaveBeenCalledOnce()
+    // reabrir: a nova está na lista, marcada
+    await user.click(within(f).getByRole('button', { name: /Categoria.*Carro/ }))
+    expect(within(screen.getByRole('dialog', { name: 'Escolher categoria' })).getByRole('button', { name: 'Carro' })).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard('{Escape}')
     await user.click(within(f).getByRole('button', { name: 'Salvar saque' }))
     await waitFor(() => expect(onSalvo).toHaveBeenCalledWith(novo))
     expect(corpoDe(fetchMock, 'POST', '/api/withdrawals')).toMatchObject({ name: 'Pneu', amount: 1000, category_id: 'cat_x' })
@@ -147,6 +155,23 @@ describe('Novo saque', () => {
 })
 
 describe('Editar saque', () => {
+  it('nova categoria (24): também dá para criar ao editar', async () => {
+    const carro = { id: 'cat_x', name: 'Carro', color: '#7C9CFF', icon: 'house' }
+    const { user, fetchMock, onSalvo } = montar(
+      {
+        'POST /api/categories': () => json(201, { category: carro }),
+        'PUT /api/withdrawals': () => json(200, { withdrawal: { ...FARMACIA, category_id: 'cat_x' } }),
+      },
+      FARMACIA,
+    )
+    const f = form('Editar saque')
+    await within(f).findByText('Saúde')
+    await criarCarro(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    expect(corpoDe(fetchMock, 'PUT', '/api/withdrawals')).toMatchObject({ id: FARMACIA.id, category_id: 'cat_x' })
+  })
+
   it('preenchido; o responsável travado; x à esquerda e lixeira; sem prévia até o valor mudar', async () => {
     montar({}, FARMACIA)
     const f = form('Editar saque')
