@@ -753,6 +753,7 @@ describe('App: retomada e erros', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Sair' }))
     await screen.findByLabelText('Sua senha')
-    expect(caminho).toBe('/')
+    // o roteador anota a URL num efeito: sem esperar, falhava de vez em quando
+    await waitFor(() => expect(caminho).toBe('/'))
   })
 })
