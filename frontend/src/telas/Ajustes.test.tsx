@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -14,13 +14,12 @@ const userA = { id: 'userA', name: 'UserA', color: '#8E7CFF' }
 const userB = { id: 'userB', name: 'UserB', color: '#F28DB2' }
 const meA = { user: userA, users: [userA, userB], today: '2026-12-16' }
 
-function abrir() {
-  return render(
-    <MemoryRouter>
-      <Ajustes me={meA} onPerfilSalvo={() => {}} onSair={() => {}} />
-    </MemoryRouter>,
-  )
-}
+const tela = (versao: number) => (
+  <MemoryRouter>
+    <Ajustes me={meA} versao={versao} onPerfilSalvo={() => {}} onSair={() => {}} />
+  </MemoryRouter>
+)
+const abrir = () => render(tela(0))
 
 describe('Ajustes: ordem', () => {
   it('Meu perfil vem antes de Categorias', async () => {
@@ -55,6 +54,41 @@ describe('Ajustes: categorias', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para carregar as categorias.')
     await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(await within(secao()).findByRole('button', { name: /Moradia/ })).toBeInTheDocument()
+  })
+
+  // a versao sobe com o "+" e quando a conexão volta: a leitura dela concorre
+  // com a que a própria tela pediu, e as respostas podem chegar trocadas
+  describe('leituras fora de ordem (24)', () => {
+    function lerNaMao() {
+      const respostas: ((r: Response) => void)[] = []
+      mockApi({ 'GET /api/categories': () => new Promise<Response>((r) => respostas.push(r)) })
+      return async (i: number, r: Response) => {
+        await waitFor(() => expect(respostas.length).toBeGreaterThan(i))
+        await act(async () => respostas[i]!(r))
+      }
+    }
+
+    it('a lista velha que chega por último não apaga a nova', async () => {
+      const responder = lerNaMao()
+      const { rerender } = abrir()
+      await responder(0, json(500, {}))
+      await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+      rerender(tela(1))
+      await responder(2, json(200, [moradia, lazer]))
+      await responder(1, json(200, [moradia]))
+      expect(within(secao()).getByRole('heading', { name: 'Categorias · 2' })).toBeInTheDocument()
+    })
+
+    it('duas falhas, a velha por último: o "Tentar de novo" continua na tela', async () => {
+      const responder = lerNaMao()
+      const { rerender } = abrir()
+      await responder(0, json(500, {}))
+      await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+      rerender(tela(1))
+      await responder(2, json(500, {}))
+      await responder(1, json(500, {}))
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+    })
   })
 
   it('+ Nova cria e a lista recarrega', async () => {

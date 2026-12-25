@@ -26,6 +26,7 @@ type Props = {
   onExcluido?: () => void
   onFechar: () => void
   onDesatualizada?: () => void // 409/404: a lista de trás recarrega
+  onCategoriaNova?: () => void // criou uma categoria daqui (feature 24)
 }
 
 const SEM_VALOR = 'Digite o valor.'
@@ -42,7 +43,7 @@ type Erros = { valor?: string; nome?: string; categoria?: string; data?: string;
 // Novo e Editar saque (não desenhados; 04-telas.md: data, descrição,
 // categoria, valor e responsável), no padrão do FormDespesa. Mostra a prévia
 // do saldo (decisão do dono): lançar tira o valor; editar, a diferença.
-export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, onExcluido, onFechar, onDesatualizada }: Props) {
+export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, onExcluido, onFechar, onDesatualizada, onCategoriaNova }: Props) {
   // o saque como está agora (desfazer uma restituição troca)
   const [atualSaque, setAtualSaque] = useState(saque)
   const editando = atualSaque !== undefined
@@ -439,6 +440,10 @@ export default function FormSaque({ eu, users, today, saque, onSalvo, onMudou, o
             setCategoria(c)
             limpar('categoria')
             setEscolhendo(false)
+          }}
+          onCriada={(c) => {
+            setCategorias((l) => l && [...l, c])
+            onCategoriaNova?.()
           }}
           onTentarDeNovo={() => void carregar()}
           onFechar={() => setEscolhendo(false)}

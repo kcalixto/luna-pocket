@@ -128,6 +128,7 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
 
 ### Categoria
 - **Campos:** nome, cor e ícone (Lucide).
+- **Onde se cria:** em Ajustes ou, no meio de um lançamento, na folha "Escolher categoria" (feature 24): a nova já vem escolhida e fica criada mesmo se o lançamento for cancelado.
 - **Delete bloqueado** se houver qualquer receita, despesa ou saque usando a categoria.
 - **Mover para outra categoria:** transfere todos os lançamentos de uma categoria para outra. É o passo anterior ao delete.
 

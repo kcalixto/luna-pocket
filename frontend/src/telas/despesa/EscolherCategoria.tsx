@@ -1,19 +1,36 @@
-import { Check } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
+import { useRef, useState } from 'react'
 import type { Categoria } from '../../api/categorias'
+import { ordenar } from '../../categorias/ordem'
 import Folha from '../../componentes/Folha'
 import Ladrilho from '../../componentes/Ladrilho'
+import FormCategoria from '../ajustes/FormCategoria'
 
 type Props = {
   categorias: Categoria[] | null | undefined // undefined = carregando, null = falhou
   atual: string
   onEscolher: (c: Categoria) => void
+  onCriada: (c: Categoria) => void // quem guarda a lista acrescenta a nova
   onTentarDeNovo: () => void
   onFechar: () => void
 }
 
 // Seletor de categoria do formulário (não desenhado: segue a lista de
-// categorias de Ajustes). Folha empilhada sobre o formulário.
-export default function EscolherCategoria({ categorias, atual, onEscolher, onTentarDeNovo, onFechar }: Props) {
+// categorias de Ajustes). Folha empilhada sobre o formulário. "Nova categoria"
+// abre por cima o mesmo formulário de Ajustes; salvar já escolhe a nova
+// (feature 24).
+export default function EscolherCategoria({ categorias, atual, onEscolher, onCriada, onTentarDeNovo, onFechar }: Props) {
+  // cada abertura de "Nova categoria" tem a sua marca (null = fechada). Fechada
+  // (ou reaberta) com o salvar em curso, a resposta atrasada não troca a
+  // categoria escolhida nem fecha a que está sendo digitada: só entra na lista
+  const [nova, setNova] = useState<symbol | null>(null)
+  const novaAberta = useRef<symbol | null>(null)
+
+  function mudarNova(marca: symbol | null) {
+    novaAberta.current = marca
+    setNova(marca)
+  }
+
   return (
     <Folha titulo="Escolher categoria" onFechar={onFechar}>
       {categorias === undefined && (
@@ -29,10 +46,10 @@ export default function EscolherCategoria({ categorias, atual, onEscolher, onTen
           </button>
         </div>
       )}
-      {categorias?.length === 0 && <p className="campo-ajuda">Crie uma categoria em Ajustes.</p>}
+      {categorias?.length === 0 && <p className="campo-ajuda">Nenhuma categoria ainda.</p>}
       {categorias && categorias.length > 0 && (
         <ul className="lista-categorias">
-          {categorias.map((c) => (
+          {ordenar(categorias).map((c) => (
             <li key={c.id}>
               <button type="button" className="linha-categoria" aria-pressed={c.id === atual} onClick={() => onEscolher(c)}>
                 <Ladrilho cor={c.color} icone={c.icon} />
@@ -44,6 +61,21 @@ export default function EscolherCategoria({ categorias, atual, onEscolher, onTen
             </li>
           ))}
         </ul>
+      )}
+      {categorias && (
+        <button type="button" className="botao-contorno" onClick={() => mudarNova(Symbol('nova'))}>
+          <Plus size={20} aria-hidden="true" />
+          Nova categoria
+        </button>
+      )}
+      {nova && (
+        <FormCategoria
+          onSalvo={(c) => {
+            onCriada(c)
+            if (novaAberta.current === nova) onEscolher(c)
+          }}
+          onFechar={() => mudarNova(null)}
+        />
       )}
     </Folha>
   )

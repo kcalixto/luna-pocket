@@ -33,6 +33,9 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
   const [versao, setVersao] = useState(0)
   // sobe a cada ação nas listas da Home e da Gestão (separar, pagar, restituir...): a pílula relê o saldo
   const [mudancas, setMudancas] = useState(0)
+  // sobe a cada categoria criada dentro de um lançamento (feature 24): a lista
+  // de Ajustes relê, mesmo que o lançamento seja cancelado
+  const [categoriasNovas, setCategoriasNovas] = useState(0)
   // o modo seleção da Home (feature 22) está aberto: o "+" sai da barra de abas
   const [selecionando, setSelecionando] = useState(false)
   const propsMes = { mes, mesAtual, onMudarMes: setMes }
@@ -112,7 +115,7 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
               </Mensal>
             }
           />
-          <Route path="/ajustes" element={<Ajustes me={me} onPerfilSalvo={onPerfilSalvo} onSair={onSair} />} />
+          <Route path="/ajustes" element={<Ajustes me={me} versao={versao + categoriasNovas} onPerfilSalvo={onPerfilSalvo} onSair={onSair} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
@@ -136,6 +139,7 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
             setVersao((v) => v + 1)
           }}
           onFechar={() => setForm(null)}
+          onCategoriaNova={() => setCategoriasNovas((n) => n + 1)}
         />
       )}
       {form && form !== 'saque' && (
@@ -150,6 +154,7 @@ export default function Casca({ me, onPerfilSalvo, onSair }: Props) {
             setVersao((v) => v + 1)
           }}
           onFechar={() => setForm(null)}
+          onCategoriaNova={() => setCategoriasNovas((n) => n + 1)}
         />
       )}
     </div>

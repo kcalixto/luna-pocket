@@ -182,13 +182,15 @@ describe('FormDespesa', () => {
 })
 
 describe('EscolherCategoria sem categorias', () => {
-  it('manda criar em Ajustes', async () => {
+  it('avisa e deixa criar ali mesmo', async () => {
     mockApi({ 'GET /api/categories': () => json(200, []) })
     render(<FormDespesa eu={userA} users={[userA, userB]} today="2026-12-16" onSalvo={vi.fn<() => void>()} onFechar={vi.fn<() => void>()} />)
     const user = userEvent.setup()
     await waitFor(() => expect(within(form()).getByRole('button', { name: /Categoria/ })).toBeEnabled())
     await user.click(within(form()).getByRole('button', { name: /Categoria/ }))
-    expect(await screen.findByText('Crie uma categoria em Ajustes.')).toBeInTheDocument()
+    const folha = await screen.findByRole('dialog', { name: 'Escolher categoria' })
+    expect(within(folha).getByText('Nenhuma categoria ainda.')).toBeInTheDocument()
+    expect(within(folha).getByRole('button', { name: 'Nova categoria' })).toBeInTheDocument()
   })
 
   it('erro ao carregar: avisa e tenta de novo', async () => {
@@ -201,6 +203,106 @@ describe('EscolherCategoria sem categorias', () => {
     expect(within(folha).getByText('Não deu para carregar as categorias.')).toBeInTheDocument()
     await user.click(within(folha).getByRole('button', { name: 'Tentar de novo' }))
     expect(await within(folha).findByRole('button', { name: 'Móveis' })).toBeInTheDocument()
+  })
+})
+
+// feature 24: criar a categoria sem sair do lançamento
+describe('FormDespesa: nova categoria', () => {
+  const CARRO = { id: 'cat_x', name: 'Carro', color: '#7C9CFF', icon: 'house' }
+  const criar = { 'POST /api/categories': () => json(201, { category: CARRO }) }
+  const corpo = (fetchMock: ReturnType<typeof mockApi>, metodo: string, url: string) => {
+    const chamada = fetchMock.mock.calls.find(([u, init]) => init?.method === metodo && String(u) === url)
+    return chamada ? JSON.parse(String(chamada[1]!.body)) : undefined
+  }
+
+  async function criarCarro(user: ReturnType<typeof userEvent.setup>, dialogo: HTMLElement) {
+    await user.click(within(dialogo).getByRole('button', { name: /Categoria/ }))
+    await user.click(await within(await screen.findByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Nova categoria' }))
+    const nova = screen.getByRole('dialog', { name: 'Nova categoria' })
+    await user.type(within(nova).getByLabelText('Nome'), 'Carro')
+    await user.click(within(nova).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+  }
+
+  it.each([
+    ['despesa', '/api/expenses'],
+    ['receita', '/api/incomes'],
+  ] as const)('%s: a nova já vem escolhida, o que foi digitado fica e o lançamento vai com ela', async (tipo, url) => {
+    const fetchMock = mockApi({ 'GET /api/categories': () => json(200, CATEGORIAS), ...criar, [`POST ${url}`]: () => json(201, { count: 1 }) })
+    const onSalvo = vi.fn<() => void>()
+    const onCategoriaNova = vi.fn<() => void>()
+    render(<FormDespesa tipo={tipo} eu={userA} users={[userA, userB]} today="2026-12-16" onSalvo={onSalvo} onFechar={() => {}} onCategoriaNova={onCategoriaNova} />)
+    const user = userEvent.setup()
+    const f = screen.getByRole('dialog', { name: `Nova ${tipo}` })
+    await user.click(within(f).getByRole('button', { name: /Toque para calcular/ }))
+    const calc = screen.getByRole('dialog', { name: 'Calculadora' })
+    for (const t of ['4', '5', '0']) await user.click(within(calc).getByRole('button', { name: t }))
+    await user.click(within(calc).getByRole('button', { name: /^Usar R\$/ }))
+    await user.type(within(f).getByLabelText('Nome'), 'Revisão')
+    // com o erro na tela, escolher a nova também limpa
+    await user.click(within(f).getByRole('button', { name: `Salvar ${tipo}` }))
+    expect(within(f).getByText('Escolha a categoria.')).toBeInTheDocument()
+
+    await criarCarro(user, f)
+    expect(onCategoriaNova).toHaveBeenCalledOnce()
+    expect(within(f).queryByText('Escolha a categoria.')).not.toBeInTheDocument()
+    const campo = within(f).getByRole('button', { name: /Categoria.*Carro/ })
+    expect(campo).toHaveFocus()
+    expect(within(f).getByLabelText('Nome')).toHaveValue('Revisão')
+    expect(within(f).getByRole('button', { name: /Toque para calcular/ })).toHaveTextContent('R$ 450,00')
+
+    // reabrir: a nova está na lista, marcada, sem ler de novo
+    await user.click(campo)
+    const folha = screen.getByRole('dialog', { name: 'Escolher categoria' })
+    expect(within(folha).getByRole('button', { name: 'Carro' })).toHaveAttribute('aria-pressed', 'true')
+    expect(fetchMock.mock.calls.filter(([u, init]) => u === '/api/categories' && !init?.method)).toHaveLength(1)
+    await user.keyboard('{Escape}')
+
+    await user.click(within(f).getByRole('button', { name: `Salvar ${tipo}` }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    expect(corpo(fetchMock, 'POST', url)).toMatchObject({ name: 'Revisão', amount: 45000, category_id: 'cat_x' })
+  })
+
+  it('ao editar também dá para criar', async () => {
+    const luz: DespesaConta = {
+      id: 'luz',
+      name: 'Luz',
+      description: '',
+      date: '2026-12-10',
+      frequency: 'single',
+      category_id: 'moradia',
+      amount: 21000,
+      responsible_user_id: 'userB',
+      status: 'pending',
+      overdue: false,
+      effective_user_id: 'userB',
+      effective_amount: 21000,
+    }
+    const fetchMock = mockApi({ 'GET /api/categories': () => json(200, CATEGORIAS), ...criar, 'PUT /api/expenses': () => json(200, { expense: { ...luz, category_id: 'cat_x' } }) })
+    const onSalvo = vi.fn<(despesa?: DespesaConta, categoria?: { id: string }) => void>()
+    render(<FormDespesa eu={userA} users={[userA, userB]} today="2026-12-16" despesa={luz} onSalvo={onSalvo} onFechar={() => {}} />)
+    const user = userEvent.setup()
+    const f = screen.getByRole('dialog', { name: 'Editar despesa' })
+    await within(f).findByRole('button', { name: /Categoria.*Moradia/ })
+    await criarCarro(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    expect(corpo(fetchMock, 'PUT', '/api/expenses')).toMatchObject({ id: 'luz', category_id: 'cat_x' })
+    expect(onSalvo.mock.calls[0]![1]).toMatchObject({ id: 'cat_x', name: 'Carro' })
+  })
+
+  it('ao editar a receita também', async () => {
+    const bico = { id: 'bico', name: 'Bico', description: '', date: '2026-12-10', frequency: 'single' as const, category_id: 'moradia', amount: 30000, responsible_user_id: 'userA' }
+    const fetchMock = mockApi({ 'GET /api/categories': () => json(200, CATEGORIAS), ...criar, 'PUT /api/incomes': () => json(200, { income: { ...bico, category_id: 'cat_x' } }) })
+    const onSalvo = vi.fn<() => void>()
+    render(<FormDespesa tipo="receita" eu={userA} users={[userA, userB]} today="2026-12-16" despesa={bico} onSalvo={onSalvo} onFechar={() => {}} />)
+    const user = userEvent.setup()
+    const f = screen.getByRole('dialog', { name: 'Editar receita' })
+    await within(f).findByRole('button', { name: /Categoria.*Moradia/ })
+    await criarCarro(user, f)
+    await user.click(within(f).getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled())
+    expect(corpo(fetchMock, 'PUT', '/api/incomes')).toMatchObject({ id: 'bico', category_id: 'cat_x' })
   })
 })
 

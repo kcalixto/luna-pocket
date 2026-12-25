@@ -24,7 +24,8 @@ const FOCAVEIS = 'button:not([disabled]), [href], input:not([disabled]), select,
 // voltar do navegador; as de baixo ficam inertes. Uma entrada sem camada é
 // uma camada que não é folha (o modo de seleção da Home, feature 22, pelo
 // useVoltar): ela só ouve o voltar e o Esc, e nada fica inerte por ela.
-type Aberta = { camada?: HTMLElement; fechar: () => void; naHistoria: boolean }
+// origem é quem abriu a folha: o foco volta para lá quando ela fecha.
+type Aberta = { camada?: HTMLElement; origem?: HTMLElement | null; fechar: () => void; naHistoria: boolean }
 const pilha: Aberta[] = []
 // voltas que a própria Folha pediu (fechou pelo x/Esc/véu): o popstate delas
 // não fecha nada
@@ -113,7 +114,7 @@ export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone
   }, [onFechar])
 
   useEffect(() => {
-    const anterior = document.activeElement as HTMLElement | null
+    const origem = document.activeElement as HTMLElement | null
     const folha = ref.current
     const camada = camadaRef.current!
     // o resto do app fica inerte (nem toque, nem leitor de tela) enquanto a
@@ -121,7 +122,7 @@ export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone
     const raiz = document.getElementById('root')
     raiz?.setAttribute('inert', '')
     camadaDeCima()?.setAttribute('inert', '')
-    const eu: Aberta = { camada, fechar: () => fechar.current(), naHistoria: true }
+    const eu: Aberta = { camada, origem, fechar: () => fechar.current(), naHistoria: true }
     empilhar(eu)
     folha?.querySelector<HTMLElement>(FOCAVEIS)?.focus()
 
@@ -151,11 +152,17 @@ export default function Folha({ titulo, subtitulo, onFechar, alta = false, icone
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
+      // fechando junto com a folha aberta de dentro dela (Nova categoria sobre
+      // Escolher categoria): o React limpa esta primeiro, com a de baixo ainda
+      // inerte, e o botão que abriu a de cima já saiu da tela. A de cima, a
+      // última a sair, herda a origem e devolve o foco (feature 24)
+      const acima = pilha[pilha.indexOf(eu) + 1]
+      if (acima?.origem && folha?.contains(acima.origem)) acima.origem = eu.origem
       desempilhar(eu)
       const topo = camadaDeCima()
       if (topo) topo.removeAttribute('inert')
       else raiz?.removeAttribute('inert')
-      anterior?.focus()
+      eu.origem?.focus()
     }
   }, [])
 
