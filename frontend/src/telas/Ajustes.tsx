@@ -6,10 +6,10 @@ import BarraSuperior from '../componentes/BarraSuperior'
 import Categorias from './ajustes/Categorias'
 import Perfil from './ajustes/Perfil'
 
-type Props = { me: Me; onPerfilSalvo: (u: User) => void; onSair: () => void }
+type Props = { me: Me; versao: number; onPerfilSalvo: (u: User) => void; onSair: () => void }
 
 // Meu perfil, Categorias e Sair.
-export default function Ajustes({ me, onPerfilSalvo, onSair }: Props) {
+export default function Ajustes({ me, versao, onPerfilSalvo, onSair }: Props) {
   const [erro, setErro] = useState(false)
   const [saindo, setSaindo] = useState(false)
   const navigate = useNavigate()
@@ -36,7 +36,7 @@ export default function Ajustes({ me, onPerfilSalvo, onSair }: Props) {
       <BarraSuperior titulo="Ajustes" />
       <div className="ajustes">
         <Perfil eu={me.user} outro={me.users.find((u) => u.id !== me.user.id)} onSalvo={onPerfilSalvo} />
-        <Categorias />
+        <Categorias versao={versao} />
         <button type="button" className="botao-secundario botao-sair" onClick={sair} disabled={saindo}>
           <LogOut size={20} aria-hidden="true" />
           Sair

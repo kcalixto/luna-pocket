@@ -17,7 +17,7 @@ const meA = { user: userA, users: [userA, userB], today: '2026-12-16' }
 function abrir() {
   return render(
     <MemoryRouter>
-      <Ajustes me={meA} onPerfilSalvo={() => {}} onSair={() => {}} />
+      <Ajustes me={meA} versao={0} onPerfilSalvo={() => {}} onSair={() => {}} />
     </MemoryRouter>,
   )
 }

@@ -10,9 +10,12 @@ import FormCategoria from './FormCategoria'
 type Aberta = { tipo: 'nova' } | { tipo: 'editar'; id: string } | { tipo: 'excluir'; id: string } | null
 
 // Seção "Categorias · N" de Ajustes: lista, nova, edição e exclusão guiada.
-export default function Categorias() {
+// versao: sobe quando algo muda por fora (o "+" criou uma categoria ou lançou)
+export default function Categorias({ versao }: { versao: number }) {
   const [lista, setLista] = useState<Categoria[] | null>(null)
-  const [falhou, setFalhou] = useState(false)
+  // a versão cuja leitura falhou: uma versão nova relê e o aviso sai
+  const [falhouEm, setFalhouEm] = useState<number | null>(null)
+  const falhou = falhouEm === versao
   const [aberta, setAberta] = useState<Aberta>(null)
   const tituloId = useId()
   const novaRef = useRef<HTMLButtonElement>(null)
@@ -21,21 +24,21 @@ export default function Categorias() {
   const carregar = useCallback(async () => {
     const l = await listarCategorias()
     if (l) setLista(ordenar(l))
-    setFalhou(l === null)
+    setFalhouEm(l === null ? versao : null)
     return l !== null
-  }, [])
+  }, [versao])
 
   useEffect(() => {
     let viva = true
     listarCategorias().then((l) => {
       if (!viva) return
       if (l) setLista(ordenar(l))
-      setFalhou(l === null)
+      setFalhouEm(l === null ? versao : null)
     })
     return () => {
       viva = false
     }
-  }, [])
+  }, [versao])
 
   const atual = aberta && aberta.tipo !== 'nova' ? lista?.find((c) => c.id === aberta.id) : undefined
   const fechar = () => setAberta(null)

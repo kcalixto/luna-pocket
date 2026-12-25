@@ -581,6 +581,56 @@ describe('App: casca', () => {
     expect(JSON.parse(String(post[1]!.body))).toMatchObject({ amount: 21000, name: 'Luz', category_id: 'contas', responsible_user_id: 'userA' })
   })
 
+  it('em Ajustes, a categoria criada pelo "+" aparece na lista mesmo cancelando o lançamento; salvar atualiza a contagem (24)', async () => {
+    const contas = { id: 'contas', name: 'Contas da casa', color: '#4FC3D9', icon: 'lightbulb', count: 2 }
+    const carro = { id: 'cat_x', name: 'Carro', color: '#7C9CFF', icon: 'house' }
+    let lista = [contas]
+    mockApi({
+      ...HOME,
+      'GET /api/me': () => json(200, meA),
+      'GET /api/categories': () => json(200, lista),
+      'POST /api/categories': () => {
+        lista = [...lista, { ...carro, count: 0 }]
+        return json(201, { category: carro })
+      },
+      'POST /api/expenses': () => {
+        lista = lista.map((c) => (c.id === 'cat_x' ? { ...c, count: 1 } : c))
+        return json(201, { count: 1 })
+      },
+    })
+    abrir('/ajustes')
+    const user = userEvent.setup()
+    expect(await screen.findByRole('heading', { name: 'Categorias · 1' })).toBeInTheDocument()
+
+    async function novaDespesa() {
+      await user.click(within(abas()).getByRole('button', { name: 'Novo lançamento' }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Despesa/ }))
+      const form = await screen.findByRole('dialog', { name: 'Nova despesa' })
+      await user.click(within(form).getByRole('button', { name: /Categoria/ }))
+      return form
+    }
+
+    let form = await novaDespesa()
+    await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Nova categoria' }))
+    const nova = screen.getByRole('dialog', { name: 'Nova categoria' })
+    await user.type(within(nova).getByLabelText('Nome'), 'Carro')
+    await user.click(within(nova).getByRole('button', { name: 'Salvar' }))
+    await within(form).findByRole('button', { name: /Categoria.*Carro/ })
+    await user.click(within(form).getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Carro, Nenhum lançamento' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Categorias · 2' })).toBeInTheDocument()
+
+    form = await novaDespesa()
+    await user.click(await within(screen.getByRole('dialog', { name: 'Escolher categoria' })).findByRole('button', { name: 'Carro' }))
+    await user.click(within(form).getByRole('button', { name: /Toque para calcular/ }))
+    await user.keyboard('90')
+    await user.click(screen.getByRole('button', { name: /^Usar R\$/ }))
+    await user.type(within(form).getByLabelText('Nome'), 'Lavagem')
+    await user.click(within(form).getByRole('button', { name: 'Salvar despesa' }))
+    expect(await screen.findByRole('button', { name: 'Carro, 1 lançamento' })).toBeInTheDocument()
+  })
+
   it('Sair em Ajustes volta ao Login', async () => {
     const fetchMock = mockApi({
       ...HOME,
