@@ -8,7 +8,7 @@ let doCache = false
 const ouvintes = new Set<Ouvinte>()
 
 // a conexão voltou: a marca da última leitura do cache não vale mais, senão a
-// faixa ficaria presa numa tela que não relê (Ajustes); registrado antes dos
+// faixa ficaria presa até a próxima leitura da rede; registrado antes dos
 // ouvintes, roda antes deles
 window.addEventListener('online', () => {
   doCache = false

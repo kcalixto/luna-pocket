@@ -39,7 +39,7 @@ describe('estado da conexão', () => {
     parar()
   })
 
-  it('o evento online zera a leitura do cache: a faixa não fica presa numa tela que não relê', () => {
+  it('o evento online zera a leitura do cache: a faixa não fica presa até a próxima leitura', () => {
     leituraDoCache(true)
     window.dispatchEvent(new Event('online'))
     expect(estaOffline()).toBe(false)

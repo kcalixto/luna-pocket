@@ -10,35 +10,40 @@ import FormCategoria from './FormCategoria'
 type Aberta = { tipo: 'nova' } | { tipo: 'editar'; id: string } | { tipo: 'excluir'; id: string } | null
 
 // Seção "Categorias · N" de Ajustes: lista, nova, edição e exclusão guiada.
-// versao: sobe quando algo muda por fora (o "+" criou uma categoria ou lançou)
+// versao: sobe quando algo muda por fora (o "+" criou uma categoria ou lançou,
+// a conexão voltou)
 export default function Categorias({ versao }: { versao: number }) {
   const [lista, setLista] = useState<Categoria[] | null>(null)
-  // a versão cuja leitura falhou: uma versão nova relê e o aviso sai
+  // a versão da última leitura, se ela falhou
   const [falhouEm, setFalhouEm] = useState<number | null>(null)
-  const falhou = falhouEm === versao
+  const falhou = falhouEm !== null
   const [aberta, setAberta] = useState<Aberta>(null)
   const tituloId = useId()
   const novaRef = useRef<HTMLButtonElement>(null)
 
-  // true se recarregou (a folha de excluir depende da contagem nova)
-  const carregar = useCallback(async () => {
-    const l = await listarCategorias()
-    if (l) setLista(ordenar(l))
-    setFalhouEm(l === null ? versao : null)
-    return l !== null
+  // a leitura mais nova: só ela escreve na tela, mesmo que chegue antes de
+  // uma mais velha (a da versao concorre com a que a própria tela pede)
+  const leitura = useRef<Promise<boolean> | null>(null)
+
+  // true se recarregou (a folha de excluir depende da contagem nova);
+  // ultrapassada por outra leitura, responde o que a outra responder
+  const carregar = useCallback(() => {
+    const esta: Promise<boolean> = listarCategorias().then((l) => {
+      if (leitura.current !== esta) return leitura.current ?? false
+      if (l) setLista(ordenar(l))
+      setFalhouEm(l === null ? versao : null)
+      return l !== null
+    })
+    leitura.current = esta
+    return esta
   }, [versao])
 
   useEffect(() => {
-    let viva = true
-    listarCategorias().then((l) => {
-      if (!viva) return
-      if (l) setLista(ordenar(l))
-      setFalhouEm(l === null ? versao : null)
-    })
+    void carregar()
     return () => {
-      viva = false
+      leitura.current = null
     }
-  }, [versao])
+  }, [carregar])
 
   const atual = aberta && aberta.tipo !== 'nova' ? lista?.find((c) => c.id === aberta.id) : undefined
   const fechar = () => setAberta(null)
