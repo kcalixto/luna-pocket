@@ -197,4 +197,4 @@ Aceito: lançar sobe a versão da categoria, e um rename no mesmo instante leva 
   - "Não deu para carregar as contas." com "Tentar de novo".
 - Rótulo do bloco de valor fora da parcelada: "VALOR" (a captura só mostra "VALOR TOTAL", que é o da parcelada).
 - Teto do valor: R$ 10.000.000,00. Nome com até 60 caracteres e descrição com até 200.
-- Sem categoria cadastrada, a folha "Escolher categoria" mostra "Crie uma categoria em Ajustes." (caso raro: o stage começa com as 10).
+- Sem categoria cadastrada, a folha "Escolher categoria" mostra "Crie uma categoria em Ajustes." (caso raro: o stage começa com as 10). Trocado na [24](24-nova-categoria-no-lancamento.md): "Nenhuma categoria ainda.", com o botão "Nova categoria".
