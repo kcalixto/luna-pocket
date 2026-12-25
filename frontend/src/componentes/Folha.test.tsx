@@ -227,6 +227,61 @@ describe('Folha: empilhadas', () => {
   })
 })
 
+// Escolher categoria → Nova categoria (feature 24): salvar fecha as duas de uma vez
+function TresFolhas() {
+  const [lista, setLista] = useState(false)
+  const [nova, setNova] = useState(false)
+  return (
+    <Folha titulo="Nova despesa" onFechar={() => {}}>
+      <button type="button" onClick={() => setLista(true)}>
+        Categoria
+      </button>
+      {lista && (
+        <Folha titulo="Escolher categoria" onFechar={() => setLista(false)}>
+          <button type="button" onClick={() => setNova(true)}>
+            Nova
+          </button>
+          {nova && (
+            <Folha titulo="Nova categoria" onFechar={() => setNova(false)}>
+              <button type="button" onClick={() => setLista(false)}>
+                Salvar
+              </button>
+            </Folha>
+          )}
+        </Folha>
+      )}
+    </Folha>
+  )
+}
+
+describe('Folha: duas fecham no mesmo instante (feature 24)', () => {
+  // o jsdom deixa focar dentro de um inert; o navegador, não
+  function focoComoNoNavegador() {
+    const focar = HTMLElement.prototype.focus
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, opcoes?: FocusOptions) {
+      if (!this.closest('[inert]')) focar.call(this, opcoes)
+    })
+  }
+
+  it('o foco volta para quem abriu a de baixo, nada fica inerte e as duas entradas do histórico são devolvidas', async () => {
+    const go = vi.mocked(history.go)
+    await new Promise((r) => setTimeout(r, 10))
+    go.mockClear()
+    focoComoNoNavegador()
+    const user = userEvent.setup()
+    render(<TresFolhas />)
+    await user.click(screen.getByRole('button', { name: 'Categoria' }))
+    await user.click(screen.getByRole('button', { name: 'Nova' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(camadaDe('Nova despesa')).not.toHaveAttribute('inert')
+    expect(screen.getByRole('button', { name: 'Categoria' })).toHaveFocus()
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-2))
+    expect(go).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('dialog', { name: 'Nova despesa' })).toBeInTheDocument()
+  })
+})
+
 describe('Folha: voltar do navegador', () => {
   it('abrir põe uma entrada no histórico, e o voltar fecha só a de cima', async () => {
     const push = vi.spyOn(history, 'pushState')
