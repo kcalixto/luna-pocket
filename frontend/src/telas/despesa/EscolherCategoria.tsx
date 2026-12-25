@@ -66,7 +66,7 @@ export default function EscolherCategoria({ categorias, atual, onEscolher, onCri
         </ul>
       )}
       {categorias && (
-        <button type="button" className="botao-secundario botao-com-icone" onClick={abrirNova}>
+        <button type="button" className="botao-contorno" onClick={abrirNova}>
           <Plus size={20} aria-hidden="true" />
           Nova categoria
         </button>
