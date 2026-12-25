@@ -21,7 +21,9 @@ Quem está lançando e não acha a categoria cria uma ali mesmo, na folha "Escol
 - **A lista da folha vem por nome**, como em Ajustes. Antes vinha na ordem do `id` no banco, e uma categoria nova (`cat_…`) cairia num lugar sem lógica.
 - **Lista vazia**: o botão aparece logo abaixo do texto. **Carregando ou com erro**: sem botão.
 - **Fechar "Nova categoria" com o salvamento em curso**: se a criação der certo, a categoria entra na lista, mas não é escolhida. Sem isso, a resposta atrasada trocaria uma categoria escolhida nesse meio-tempo.
+  - Reabrir "Nova categoria" com o primeiro salvamento em curso é o mesmo caso: a resposta não fecha a folha nem apaga o que está sendo digitado (achado da revisão).
 - **Ajustes atrás do "+"**: a lista de Ajustes recarrega quando uma categoria é criada pelo "+" e quando um lançamento é salvo (a contagem também ficava velha).
+  - Ela usa a `versao` do app, que também sobe quando a conexão volta: Ajustes passou a reler aí também, como as outras telas. De duas leituras em curso, só a mais nova escreve na tela (achado da revisão).
 
 ### Pelas regras que já existem
 - A categoria criada **fica criada** mesmo se o lançamento for cancelado: é cadastro, não rascunho.
@@ -49,15 +51,15 @@ Nada novo. Usa o `POST /api/categories` da [05](05-categorias.md), que devolve `
 Nenhuma mudança.
 
 ## Critérios de aceite
-- [ ] A lista vem por nome. As 10 do seed mais "Carro": Carro, Contas da casa, Freela, Lazer, Mercado, Moradia, Móveis, Pets, Presentes, Salário, Saúde.
-- [ ] O botão "Nova categoria" vem depois da lista; com a lista vazia, vem depois de "Nenhuma categoria ainda."; carregando ou com erro, não aparece.
-- [ ] Criar "Carro" escolhe a categoria, mantém valor e nome digitados, e o lançamento vai com o `category_id` da nova (despesa, receita e saque; lançar e editar).
-- [ ] Reabrir a folha mostra "Carro" marcada, sem novo `GET`.
-- [ ] Fechar "Nova categoria" volta para a lista, sem criar.
-- [ ] Fechar com o `POST` em curso acrescenta a categoria sem escolher.
-- [ ] `409 name_taken` mantém a folha aberta com o aviso.
-- [ ] Depois de criar, o foco volta para o campo Categoria, nada fica `inert` e não sobra voltar "morto".
-- [ ] Em Ajustes, "+" → Despesa → criar categoria → cancelar o lançamento: a lista de Ajustes já mostra a nova.
+- [x] A lista vem por nome. As 10 do seed mais "Carro": Carro, Contas da casa, Freela, Lazer, Mercado, Moradia, Móveis, Pets, Presentes, Salário, Saúde.
+- [x] O botão "Nova categoria" vem depois da lista; com a lista vazia, vem depois de "Nenhuma categoria ainda."; carregando ou com erro, não aparece.
+- [x] Criar "Carro" escolhe a categoria, mantém valor e nome digitados, e o lançamento vai com o `category_id` da nova (despesa, receita e saque; lançar e editar).
+- [x] Reabrir a folha mostra "Carro" marcada, sem novo `GET`.
+- [x] Fechar "Nova categoria" volta para a lista, sem criar.
+- [x] Fechar com o `POST` em curso acrescenta a categoria sem escolher.
+- [x] `409 name_taken` mantém a folha aberta com o aviso.
+- [x] Depois de criar, o foco volta para o campo Categoria, nada fica `inert` e não sobra voltar "morto".
+- [x] Em Ajustes, "+" → Despesa → criar categoria → cancelar o lançamento: a lista de Ajustes já mostra a nova.
 
 ## Plano de testes (TDD)
 1. `src/categorias/ordem.test.ts`: a ordem por nome.
