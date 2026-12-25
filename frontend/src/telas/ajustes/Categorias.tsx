@@ -2,14 +2,12 @@ import { ChevronRight, Plus } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { type Categoria, listarCategorias } from '../../api/categorias'
 import { contagem } from '../../categorias/contagem'
+import { ordenar } from '../../categorias/ordem'
 import Ladrilho from '../../componentes/Ladrilho'
 import ExcluirCategoria from './ExcluirCategoria'
 import FormCategoria from './FormCategoria'
 
 type Aberta = { tipo: 'nova' } | { tipo: 'editar'; id: string } | { tipo: 'excluir'; id: string } | null
-
-const porNome = new Intl.Collator('pt-BR', { sensitivity: 'base' })
-const ordenar = (l: Categoria[]) => [...l].sort((a, b) => porNome.compare(a.name, b.name))
 
 // Seção "Categorias · N" de Ajustes: lista, nova, edição e exclusão guiada.
 export default function Categorias() {

@@ -7,7 +7,7 @@ import Ladrilho from '../../componentes/Ladrilho'
 
 type Props = {
   categoria?: Categoria // ausente = nova
-  onSalvo: () => void
+  onSalvo: (c: Categoria) => void // como a API gravou
   onExcluir?: () => void
   onFechar: () => void
 }
@@ -41,7 +41,7 @@ export default function FormCategoria({ categoria, onSalvo, onExcluir, onFechar 
     const r = categoria ? await editarCategoria(categoria.id, dados) : await criarCategoria(dados)
     setSalvando(false)
     if (r.ok) {
-      onSalvo()
+      onSalvo({ ...r.valor, count: categoria?.count ?? 0 })
       return
     }
     setNomeInvalido(r.erro === 'name_taken' || r.erro === 'invalid_name')

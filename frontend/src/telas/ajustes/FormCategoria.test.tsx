@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import type { Categoria } from '../../api/categorias'
 import { json, mockApi } from '../../test-api'
 import FormCategoria from './FormCategoria'
 
@@ -9,7 +10,7 @@ const moveis = { id: 'moveis', name: 'Móveis', color: '#C79BFF', icon: 'sofa', 
 describe('FormCategoria', () => {
   it('nova: começa vazia; a prévia acompanha nome, cor e ícone; salva e avisa', async () => {
     const fetchMock = mockApi({ 'POST /api/categories': () => json(201, { category: { id: 'cat_x', name: 'Carro', color: '#8FD3FF', icon: 'car' } }) })
-    const onSalvo = vi.fn<() => void>()
+    const onSalvo = vi.fn<(c: Categoria) => void>()
     render(<FormCategoria onSalvo={onSalvo} onFechar={() => {}} />)
     expect(screen.getByRole('dialog', { name: 'Nova categoria' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Excluir/ })).not.toBeInTheDocument()
@@ -23,12 +24,15 @@ describe('FormCategoria', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ name: 'Carro', color: '#8FD3FF', icon: 'car' })
     expect(onSalvo).toHaveBeenCalledOnce()
+    // a categoria como a API gravou; nova, ainda sem lançamentos
+    expect(onSalvo).toHaveBeenCalledWith({ id: 'cat_x', name: 'Carro', color: '#8FD3FF', icon: 'car', count: 0 })
   })
 
   it('editar: vem preenchida, manda PUT e oferece Excluir', async () => {
-    const fetchMock = mockApi({ 'PUT /api/categories/moveis': () => json(200, { category: { ...moveis, name: 'Casa' } }) })
+    const fetchMock = mockApi({ 'PUT /api/categories/moveis': () => json(200, { category: { id: 'moveis', name: 'Casa', color: '#C79BFF', icon: 'sofa' } }) })
     const onExcluir = vi.fn<() => void>()
-    render(<FormCategoria categoria={moveis} onSalvo={() => {}} onExcluir={onExcluir} onFechar={() => {}} />)
+    const onSalvo = vi.fn<(c: Categoria) => void>()
+    render(<FormCategoria categoria={moveis} onSalvo={onSalvo} onExcluir={onExcluir} onFechar={() => {}} />)
     expect(screen.getByRole('dialog', { name: 'Editar categoria' })).toBeInTheDocument()
     expect(screen.getByLabelText('Nome')).toHaveValue('Móveis')
     expect(screen.getByRole('radio', { name: 'Lilás' })).toBeChecked()
@@ -38,6 +42,7 @@ describe('FormCategoria', () => {
     await userEvent.type(screen.getByLabelText('Nome'), 'Casa')
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     expect(fetchMock).toHaveBeenCalledOnce()
+    expect(onSalvo).toHaveBeenCalledWith({ ...moveis, name: 'Casa' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Excluir categoria' }))
     expect(onExcluir).toHaveBeenCalledOnce()
