@@ -116,6 +116,21 @@ Levantada com a skill `nova-feature`. É só front: o `/api/month` já traz as d
 - **Quanto soma o saque marcado**: "Igual à Home: o pendente soma o que falta (Farmácia R$ 50); o restituído não é selecionável e o sem devolução não aparece aqui (na prática ele é uma receita). Com um saque restituído só em parte, marcar retorna para a soma o valor pendente de restituição".
 - **Despesa paga na seleção**: pode ser marcada e soma o valor pago.
 
+## Rodada 5 (pedida em 2026-12-25)
+
+Levantada com a skill `nova-feature`. É só front: o `POST /api/categories` já existe e devolve a categoria criada.
+
+| # | Feature | Entrega | Por que nessa posição | Status |
+|---|---|---|---|---|
+| 24 | Nova categoria no lançamento | Na folha "Escolher categoria", um botão cria a categoria e já a escolhe, sem perder o formulário | Junta duas folhas que já existem (05 e 07) | em andamento |
+
+### Respostas da rodada 5 (2026-12-25)
+
+- **Pedido**: "Fluxo para cadastrar uma categoria dentro do modal de escolher categoria aberto ao cadastrar uma nova receita ou despesa."
+- **Onde**: em todos os formulários que usam a folha: despesa, receita e saque, ao lançar e ao editar.
+- **Ao salvar**: já escolhe a categoria nova e volta para o formulário.
+- **Posição**: botão no fim da lista.
+
 ## Fora do roteiro (anotado durante o trabalho)
 
 Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no código.
