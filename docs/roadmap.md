@@ -137,7 +137,7 @@ Levantada com a skill `nova-feature`. Precisa de backend: três rotas de lote, c
 
 | # | Feature | Entrega | Por que nessa posição | Status |
 |---|---|---|---|---|
-| 25 | Separar, pagar e restituir em lote | No modo seleção, tocar na barra da soma mostra as ações possíveis com as contas marcadas e faz cada uma em lote, com confirmação | Dá uso à seleção da 22 e da 23 com as ações da 08 e da 11 | em andamento |
+| 25 | Separar, pagar e restituir em lote | No modo seleção, tocar na barra da soma mostra as ações possíveis com as contas marcadas e faz cada uma em lote, com confirmação | Dá uso à seleção da 22 e da 23 com as ações da 08 e da 11 | feita |
 
 ### Respostas da rodada 6 (2026-12-26)
 

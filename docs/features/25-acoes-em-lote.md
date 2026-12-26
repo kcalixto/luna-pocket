@@ -1,6 +1,6 @@
 # 25 · Separar, pagar e restituir em lote
 
-> Status: aprovada (pelo dono em 2026-12-26, com o plano) · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 6)
+> Status: feita · Roteiro: [`docs/roadmap.md`](../roadmap.md) (rodada 6)
 
 ## Objetivo
 No modo seleção, tocar na barra da soma mostra o que dá para fazer com as contas marcadas (separar, pagar, restituir) e faz tudo de uma vez, com uma confirmação. Hoje a seleção só soma: para separar cinco contas é preciso abrir e confirmar cinco folhas.
@@ -68,17 +68,17 @@ Nenhum atributo novo. Cada lote é uma `TransactWriteItems`: as contas (com a ve
 ## Critérios de aceite
 Números do seed em 16/12/2026, saldo R$ 837,40.
 
-- [ ] Na home de UserA com tudo marcado, a folha mostra: 3 · Separar R$ 715,90 (Luz, Sofá, Streaming); 2 · Pagar R$ 250,00 (Gás, Internet); 1 · Restituir R$ 50,00 (Farmácia).
-- [ ] Só pendentes marcadas: só Separar. Só paga e saque da outra pessoa: a barra não é botão.
-- [ ] Separar as três leva o saldo a R$ 1.553,30; pagar as duas, a R$ 587,40; restituir a Farmácia, a R$ 887,40. Cada lote é uma escrita só.
-- [ ] Uma conta do lote que já mudou: nada é gravado, o aviso aparece e a lista recarrega com o diálogo aberto.
-- [ ] Saque da outra pessoa no lote: a API recusa o lote inteiro.
-- [ ] A mesma conta duas vezes (inclusive pelo ID de fantasma e pelo gravado), lista vazia e 31 contas: `400 invalid_batch`.
-- [ ] Dois lotes simultâneos com uma conta em comum: um grava, o outro recebe conflito.
-- [ ] "Quem está separando" vem com quem está logado, e a escolha vale para todas.
-- [ ] Cancelar mantém as marcadas; dar certo sai da seleção e recarrega a lista, o card e a pílula.
-- [ ] O voltar fecha uma camada por vez: o diálogo ou a folha, e depois a seleção.
-- [ ] O `<output>` da barra é o mesmo nó com e sem ação; toques ≥ 44 px.
+- [x] Na home de UserA com tudo marcado, a folha mostra: 3 · Separar R$ 715,90 (Luz, Sofá, Streaming); 2 · Pagar R$ 250,00 (Gás, Internet); 1 · Restituir R$ 50,00 (Farmácia).
+- [x] Só pendentes marcadas: só Separar. Só paga e saque da outra pessoa: a barra não é botão.
+- [x] Separar as três leva o saldo a R$ 1.553,30; pagar as duas, a R$ 587,40; restituir a Farmácia, a R$ 887,40. Cada lote é uma escrita só.
+- [x] Uma conta do lote que já mudou: nada é gravado, o aviso aparece e a lista recarrega com o diálogo aberto.
+- [x] Saque da outra pessoa no lote: a API recusa o lote inteiro.
+- [x] A mesma conta duas vezes (inclusive pelo ID de fantasma e pelo gravado), lista vazia e 31 contas: `400 invalid_batch`.
+- [x] Dois lotes simultâneos com uma conta em comum: um grava, o outro recebe conflito.
+- [x] "Quem está separando" vem com quem está logado, e a escolha vale para todas.
+- [x] Cancelar mantém as marcadas; dar certo sai da seleção e recarrega a lista, o card e a pílula.
+- [x] O voltar fecha uma camada por vez: o diálogo ou a folha, e depois a seleção.
+- [x] O `<output>` da barra é o mesmo nó com e sem ação; toques ≥ 44 px.
 
 ## Plano de testes (TDD)
 1. Go `internal/ledger/batch_test.go`: os lotes, os erros sem gravar nada, o modelo travado uma vez só, a corrida.
@@ -93,6 +93,8 @@ Números do seed em 16/12/2026, saldo R$ 837,40.
 Com o dono logado (a senha é dele), em 390 px:
 - lançar duas contas de teste, marcar as duas, separar e depois pagar em lote; conferir o saldo e o Histórico;
 - desfazer uma a uma e apagar as contas de teste.
+
+Em 2026-12-26 foi conferido em dev só o que não pede login (site publicado com a versão nova, API no ar e as três rotas recusando sem sessão); o fluxo das ações rodou no navegador com a API simulada (ver as notas). O dono mandou fechar e publicar em prd.
 
 ## Perguntas em aberto
 Nenhuma.
