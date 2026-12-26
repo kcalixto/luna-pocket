@@ -15,3 +15,4 @@ O que **não** vira ADR: regra de negócio (vive no [`CLAUDE.md`](../../CLAUDE.m
 | [0005](0005-tabela-unica-por-tipo.md) | tabela única com partição por tipo |
 | [0006](0006-login-simples.md) | senha em texto no SSM, sem limite de tentativas |
 | [0007](0007-condicao-no-saldo.md) | limite do saque sem devolução: condição sobre o saldo materializado |
+| [0008](0008-lote-num-commit-so.md) | ações em lote: um Commit só, tudo ou nada, até 30 contas |

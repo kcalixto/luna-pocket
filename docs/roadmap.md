@@ -131,6 +131,22 @@ Levantada com a skill `nova-feature`. É só front: o `POST /api/categories` já
 - **Ao salvar**: já escolhe a categoria nova e volta para o formulário.
 - **Posição**: botão no fim da lista.
 
+## Rodada 6 (pedida em 2026-12-26)
+
+Levantada com a skill `nova-feature`. Precisa de backend: três rotas de lote, cada uma num `Commit` só ([ADR 0008](decisions/0008-lote-num-commit-so.md)). Nenhuma regra de separar, pagar ou restituir muda.
+
+| # | Feature | Entrega | Por que nessa posição | Status |
+|---|---|---|---|---|
+| 25 | Separar, pagar e restituir em lote | No modo seleção, tocar na barra da soma mostra as ações possíveis com as contas marcadas e faz cada uma em lote, com confirmação | Dá uso à seleção da 22 e da 23 com as ações da 08 e da 11 | em andamento |
+
+### Respostas da rodada 6 (2026-12-26)
+
+- **Pedido**: "Ao tocar e segurar, podemos selecionar uma despesa e depois selecionar várias, com uma informação no rodapé do valor total da soma do que foi selecionado. Quero que esse rodapé apresente um ícone indicando que podemos clicar nele e ao clicar abra as opções" (Separar, Pagar e Restituir, cada uma com quantas e quanto). "Cada linha vai indicar uma ação possível com base no que foi selecionado". "Ao clicar no botão, a ação deve ser realizada em lote, mas não sem antes um modal de confirmação da ação, indicando que ela não é reversível (por hora)".
+- **O aviso**: "Não dá para desfazer em lote, só uma conta de cada vez", porque o Desfazer de cada conta já existe e continua.
+- **Quem separa**: o modal pergunta uma vez, com quem está logado marcado; vale para o lote todo.
+- **Uma conta que mudou no meio**: tudo ou nada; o app avisa e atualiza a lista.
+- **Depois do lote**: sai da seleção.
+
 ## Fora do roteiro (anotado durante o trabalho)
 
 Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no código.
