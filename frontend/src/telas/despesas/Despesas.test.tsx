@@ -308,3 +308,53 @@ describe('Despesas: vazio, carregando e erro (feature 23)', () => {
     expect(total()).toBe(saida)
   })
 })
+
+describe('Ações em lote na tela de Despesas (feature 25)', () => {
+  const abrirAcoes = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Ações da seleção' }))
+    return screen.getByRole('dialog', { name: 'Ações da seleção' })
+  }
+
+  it('a paga sozinha não tem ação; com a Luz, a Farmácia e o Presente da mãe, separa e restitui, e 2 ficam de fora', async () => {
+    const { user, fetchMock, onMudou } = montar({
+      rotas: { 'GET /api/balance': () => json(200, { balance: 83740 }), 'POST /api/withdrawals/repay/batch': () => json(200, { count: 1 }) },
+    })
+    await waitFor(() => expect(total()).toHaveTextContent(/^12 lançamentos/))
+    fireEvent.contextMenu(corpo('Aluguel'))
+    expect(screen.queryByRole('button', { name: 'Ações da seleção' })).not.toBeInTheDocument()
+    for (const n of ['Luz', 'Farmácia', 'Presente da mãe']) await user.click(corpo(n))
+    const folha = await abrirAcoes(user)
+    expect([...folha.querySelectorAll('.acao-lote')].map((l) => l.textContent?.replace(/\s/g, ' '))).toEqual([
+      '1 selecionada Separar R$ 210,00',
+      '1 selecionada Restituir R$ 50,00',
+    ])
+    expect(folha).toHaveTextContent('2 ficam de fora: conta paga ou saque da outra pessoa.')
+    await user.click(within(folha).getByRole('button', { name: /Restituir/ }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Restituir 1 saque?' })).getByRole('button', { name: /^Restituir R\$/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(barra()).toBeNull()
+    expect(onMudou).toHaveBeenCalledTimes(1)
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ items: [{ id: 'farmacia', amount: 5000 }] })
+    expect(fetchMock.mock.calls.filter(([r]) => String(r).startsWith('/api/month'))).toHaveLength(2)
+  })
+
+  it('409 com a recarga falhando: a seleção zera, a lista fica, e o aviso continua no diálogo', async () => {
+    const { user } = montar({
+      rotas: {
+        'GET /api/balance': () => json(200, { balance: 83740 }),
+        'GET /api/month?month=2026-12': [() => json(200, MES_API), () => json(500, {})],
+        'POST /api/expenses/reserve/batch': () => json(409, { error: 'conflict' }),
+      },
+    })
+    await waitFor(() => expect(total()).toHaveTextContent(/^12 lançamentos/))
+    fireEvent.contextMenu(corpo('Luz'))
+    await user.click(within(await abrirAcoes(user)).getByRole('button', { name: /Separar/ }))
+    const dialogo = screen.getByRole('dialog', { name: 'Separar 1 conta?' })
+    await user.click(within(dialogo).getByRole('button', { name: /^Separar R\$/ }))
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Alguma dessas contas mudou')
+    await waitFor(() => expect(barra()).toBeNull())
+    expect(dialogo).toBeInTheDocument()
+    expect(total()).toHaveTextContent(/^12 lançamentos/)
+  })
+})

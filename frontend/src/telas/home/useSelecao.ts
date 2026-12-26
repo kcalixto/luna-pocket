@@ -10,6 +10,8 @@ type Args = {
   onSelecionando?: (ativo: boolean) => void // o modo abriu ou fechou (a Casca esconde o "+")
 }
 
+const NENHUMA: ReadonlySet<string> = new Set()
+
 // O modo seleção (features 22 e 23): segurar uma conta marca; no modo, tocar
 // marca ou desmarca. Cada lista nova poda as marcadas que saíram (uma conta
 // que sai e volta não volta marcada). O voltar do Android e o Esc saem do modo
@@ -67,6 +69,7 @@ export function useSelecao({ lista, contas, erro, onSelecionando }: Args) {
 
   return {
     selecionando,
+    marcadas: selecionando && selecao ? selecao.marcadas : NENHUMA,
     quantidade: selecionando ? soma.quantidade : 0,
     total: soma?.total ?? 0,
     listaRef,

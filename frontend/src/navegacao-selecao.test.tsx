@@ -103,3 +103,34 @@ describe('a tela de Despesas e o histórico (feature 23)', () => {
     expect(within(abas()).getByRole('button', { name: 'Novo lançamento' })).toBeInTheDocument()
   })
 })
+
+describe('as ações em lote e o histórico (feature 25)', () => {
+  const abrir = (nome: string | RegExp) => fireEvent.click(screen.getByRole('button', { name: nome }))
+
+  it('o voltar fecha a folha das ações, depois a seleção, e fica na Home', async () => {
+    fireEvent.contextMenu(await montar())
+    abrir('Ações da seleção')
+    expect(screen.getByRole('dialog', { name: 'Ações da seleção' })).toBeInTheDocument()
+    history.back()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Sair da seleção' })).toBeInTheDocument()
+    history.back()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair da seleção' })).not.toBeInTheDocument())
+    await espera(100)
+    expect(location.pathname).toBe('/')
+    expect(history.state?.lunaFolha).toBeUndefined()
+  })
+
+  it('concluir devolve as duas entradas (a do diálogo e a da seleção)', async () => {
+    const linha = await montar()
+    mockApi({ ...ROTAS, 'POST /api/withdrawals/repay/batch': () => json(200, { count: 1 }) })
+    fireEvent.contextMenu(linha)
+    abrir('Ações da seleção')
+    abrir(/Restituir R\$/)
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Restituir 1 saque?' })).getByRole('button', { name: /^Restituir R\$/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(history.state?.lunaFolha).toBeUndefined())
+    expect(location.pathname).toBe('/')
+    expect(screen.queryByRole('button', { name: 'Sair da seleção' })).not.toBeInTheDocument()
+  })
+})

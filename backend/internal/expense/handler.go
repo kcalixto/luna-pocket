@@ -40,6 +40,9 @@ type Service interface {
 	DeleteWithdrawal(ctx context.Context, userID, withdrawalID string) error
 	History(ctx context.Context, f ledger.HistoryFilter, cursor string, limit int) (ledger.HistoryPage, error)
 	Leftovers(ctx context.Context) (int64, error)
+	ReserveMany(ctx context.Context, userID string, items []ledger.BatchItem) (int, error)
+	PayMany(ctx context.Context, items []ledger.BatchItem) (int, error)
+	RepayMany(ctx context.Context, userID string, items []ledger.BatchItem) (int, error)
 }
 
 // Handler expõe as rotas de despesa (atrás da sessão).
@@ -396,6 +399,7 @@ var badRequests = []struct {
 	{ledger.ErrInvalidResponsible, "invalid_responsible"},
 	{ledger.ErrInvalidCategory, "invalid_category"},
 	{ledger.ErrInvalidUser, "invalid_user"},
+	{ledger.ErrInvalidBatch, "invalid_batch"},
 }
 
 var conflicts = []struct {

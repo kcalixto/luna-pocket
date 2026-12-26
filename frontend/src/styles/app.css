@@ -348,6 +348,11 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 .barra-selecao-texto { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .barra-selecao-contagem { font-size: 15px; font-weight: 700; }
 .barra-selecao-total { font-size: 17px; font-weight: 800; white-space: nowrap; }
+/* a área da contagem e do total também abre as ações (feature 25): o ::before
+   do botão cobre a barra toda, e o x fica por cima dele */
+.barra-selecao-acoes { flex: none; color: var(--luna-luar); }
+.barra-selecao-acoes::before { content: ''; position: absolute; inset: 0; }
+.barra-selecao-acoes + .botao-icone { position: relative; flex: none; }
 
 /* ── Folha (bottom sheet) ── */
 .folha-camada { position: fixed; inset: 0; z-index: 20; }
@@ -403,6 +408,9 @@ html, body, #root { margin: 0; min-height: 100dvh; }
 .opcao-despesa .opcao-lancamento-icone { color: var(--luna-despesa); background: #FF8FA31F; }
 .opcao-receita .opcao-lancamento-icone { color: var(--luna-receita); background: #8BE0A41F; }
 .opcao-saque .opcao-lancamento-icone { color: var(--luna-saque); background: #5FD4C41F; }
+.acao-separar .opcao-lancamento-icone { color: var(--luna-luar); background: color-mix(in srgb, var(--luna-luar) 12%, transparent); }
+.acao-pagar .opcao-lancamento-icone { color: var(--luna-separada); background: color-mix(in srgb, var(--luna-separada) 12%, transparent); }
+.acao-restituir .opcao-lancamento-icone { color: var(--luna-saque); background: #5FD4C41F; }
 .opcao-lancamento-texto { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .opcao-lancamento-texto strong { font-size: 16px; font-weight: 800; }
 .opcao-lancamento-texto span { font-size: 14px; color: var(--luna-texto-2); }
@@ -1005,6 +1013,13 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .dialogo-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
 .dialogo-botoes .botao-secundario { margin-top: 0; max-width: none; }
 .dialogo-botoes .botao-perigo:disabled { opacity: 0.55; cursor: default; }
+/* a confirmação do lote (feature 25): o cartão é mais estreito que a folha, e
+   nele cabem a prévia, "· você" e o valor no botão */
+.dialogo-lote .previa-saldo { flex-wrap: wrap; column-gap: 8px; padding: 8px 14px; }
+.dialogo-lote .previa-saldo-lua { display: none; }
+.dialogo-lote .opcao-pessoa { gap: 8px; padding-right: 10px; }
+.dialogo-lote .dialogo-botoes { grid-template-columns: 1fr 1.6fr; }
+.dialogo-lote .dialogo-botoes button { padding: 0 12px; }
 .frequencia-travada { margin: 6px 0 0; padding: 14px 16px; border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-campo); color: var(--luna-texto-2); font-weight: 700; }
 
 /* ── Feature 10: card do topo da Home e folha A receber ── */

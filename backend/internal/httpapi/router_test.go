@@ -140,6 +140,12 @@ func (stubExpenses) Leftovers(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"route": "leftovers"})
 }
 
+func (stubExpenses) ReserveMany(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"route": "reserve-many"})
+}
+func (stubExpenses) PayMany(c *gin.Context)   { c.JSON(http.StatusOK, gin.H{"route": "pay-many"}) }
+func (stubExpenses) RepayMany(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"route": "repay-many"}) }
+
 func TestRouterWithAuth(t *testing.T) {
 	r := httpapi.NewRouter(httpapi.Config{Stage: "dev", Auth: stubAuth{}, Categories: stubCategories{}, Expenses: stubExpenses{}})
 	tests := []struct {
@@ -199,6 +205,12 @@ func TestRouterWithAuth(t *testing.T) {
 		{"histórico com sessão", http.MethodGet, "/api/history", true, http.StatusOK},
 		{"sobras exigem sessão", http.MethodGet, "/api/leftovers", false, http.StatusUnauthorized},
 		{"sobras com sessão", http.MethodGet, "/api/leftovers", true, http.StatusOK},
+		{"separar em lote exige sessão", http.MethodPost, "/api/expenses/reserve/batch", false, http.StatusUnauthorized},
+		{"separar em lote com sessão", http.MethodPost, "/api/expenses/reserve/batch", true, http.StatusOK},
+		{"pagar em lote exige sessão", http.MethodPost, "/api/expenses/pay/batch", false, http.StatusUnauthorized},
+		{"pagar em lote com sessão", http.MethodPost, "/api/expenses/pay/batch", true, http.StatusOK},
+		{"restituir em lote exige sessão", http.MethodPost, "/api/withdrawals/repay/batch", false, http.StatusUnauthorized},
+		{"restituir em lote com sessão", http.MethodPost, "/api/withdrawals/repay/batch", true, http.StatusOK},
 		{"rota desconhecida sem sessão é 401", http.MethodGet, "/api/nao-existe", false, http.StatusUnauthorized},
 		{"rota desconhecida com sessão é 404", http.MethodGet, "/api/nao-existe", true, http.StatusNotFound},
 	}

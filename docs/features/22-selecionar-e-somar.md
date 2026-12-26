@@ -31,7 +31,7 @@ Na Home, segurar uma conta de "Contas a pagar" para entrar no modo de seleção,
 - **Recarga da lista** (outra ação, volta do app): ficam marcadas só as contas que continuam na lista.
 
 ## Fora do escopo
-- Seleção na Gestão ou nos Gráficos; "selecionar tudo"; ações em lote (separar ou pagar várias de uma vez).
+- Seleção na Gestão ou nos Gráficos; "selecionar tudo"; ações em lote (separar ou pagar várias de uma vez; vieram na [25](25-acoes-em-lote.md)).
 - Backend: nada muda. Somar é do front ([ADR 0004](../decisions/0004-regra-derivada-no-backend.md)).
 
 ## Referências

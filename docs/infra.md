@@ -20,7 +20,7 @@
 | HTTP API | [`serverless.yml:53`](../backend/serverless.yml) | `httpApi: '*'`, payload 2.0 → `ginadapter.NewV2` |
 | Lambda ou servidor local | [`cmd/api/main.go:66`](../backend/cmd/api/main.go) | decide por `AWS_LAMBDA_FUNCTION_NAME` |
 | Tabela | [`MainTable` (`serverless.yml:60`)](../backend/serverless.yml) | PITR só em prd pela `Condition` `IsPrd` (`serverless.yml:57`); TTL `ttl` para sessões vencidas |
-| Segredo de origem | [`OriginCustomHeaders` (`serverless.yml:198`)](../backend/serverless.yml) + [`requireOrigin` (`router.go:91`)](../backend/internal/httpapi/router.go) | ver seção abaixo |
+| Segredo de origem | [`OriginCustomHeaders` (`serverless.yml:198`)](../backend/serverless.yml) + [`requireOrigin` (`router.go:143`)](../backend/internal/httpapi/router.go) | ver seção abaixo |
 | Cargas de uso único | [`backend/scripts/`](../backend/scripts) | `seed-users.sh` (dev e prd), `seed-data.sh` (só dev) |
 | Bucket do site | `SiteBucket` + [`SiteBucketPolicy` (`serverless.yml:114`)](../backend/serverless.yml) | privado; só a distribuição lê (OAC + `AWS:SourceArn`) |
 | Fallback de SPA | [`SiteRouter` (`serverless.yml:152`)](../backend/serverless.yml) | CloudFront Function só no comportamento do site |
@@ -46,7 +46,7 @@
 2. No deploy, o Serverless lê o valor (`${ssm:...}`) e o grava em dois lugares:
    - no `OriginCustomHeaders` da origem da API no CloudFront ([`serverless.yml:198`](../backend/serverless.yml));
    - na variável `ORIGIN_SECRET` da Lambda ([`serverless.yml:21`](../backend/serverless.yml)).
-3. O `requireOrigin` ([`router.go:91`](../backend/internal/httpapi/router.go)) compara os dois em tempo constante. Variável vazia (rodando local) desliga a checagem.
+3. O `requireOrigin` ([`router.go:143`](../backend/internal/httpapi/router.go)) compara os dois em tempo constante. Variável vazia (rodando local) desliga a checagem.
 
 **Criar (uma vez por stage, antes do primeiro deploy dele).** O de dev já existe. Para prd:
 

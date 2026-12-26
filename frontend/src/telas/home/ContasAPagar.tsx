@@ -9,9 +9,11 @@ import ItemConta from '../../componentes/ItemConta'
 import LinhaDespesa from '../../componentes/LinhaDespesa'
 import LinhaSaque from '../../componentes/LinhaSaque'
 import FolhaConta, { type Aberta } from './FolhaConta'
+import FolhasLote from './FolhasLote'
 import RodapeContas from './RodapeContas'
 import type { ResumoHome } from './resumo'
 import { chaveConta } from './selecao'
+import { useLote } from './useLote'
 import { useSelecao } from './useSelecao'
 
 type Props = {
@@ -70,7 +72,10 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
 
   // Modo seleção (feature 22): segurar uma conta marca; no modo, tocar marca
   // ou desmarca. A seleção é da lista (mês e home), em useSelecao.
-  const sel = useSelecao({ lista: chaveLista, contas: estado.tipo === 'pronto' ? estado.contas : null, erro: estado.tipo === 'erro', onSelecionando })
+  const contasNaTela = estado.tipo === 'pronto' ? estado.contas : null
+  const sel = useSelecao({ lista: chaveLista, contas: contasNaTela, erro: estado.tipo === 'erro', onSelecionando })
+  // as ações em lote com as marcadas (feature 25)
+  const lote = useLote(contasNaTela, sel.marcadas, eu.id)
   const selecionando = sel.selecionando
   // depois de uma ação (ou de um 409/404 dela): a lista e quem está em volta recarregam
   const mudou = () => {
@@ -97,6 +102,16 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
     <>
       {conteudo()}
       {folha}
+      <FolhasLote
+        lote={lote}
+        eu={eu}
+        users={users}
+        onFeito={() => {
+          sel.sair()
+          mudou()
+        }}
+        onMudou={mudou}
+      />
     </>
   )
 
@@ -193,7 +208,7 @@ export default function ContasAPagar({ mes, eu, users, today = '', pessoa = eu, 
           </ul>
           {rodape && rodape.aPagar > 0 && <RodapeContas resumo={rodape} />}
         </div>
-        <BarraSelecao quantidade={sel.quantidade} total={sel.total} onSair={sel.sair} />
+        <BarraSelecao quantidade={sel.quantidade} total={sel.total} onSair={sel.sair} onAcoes={lote.abrir} />
       </section>
     )
   }
