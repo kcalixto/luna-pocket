@@ -17,7 +17,8 @@ async function agirEmLote(caminho: string, corpo: Record<string, unknown>): Prom
     if (res.ok) return { ok: true }
     const body = (await res.json().catch(() => ({}))) as { error?: string }
     if (res.status === 409 || res.status === 404 || (body.error && MUDOU.includes(body.error))) return { ok: false, erro: 'mudou' }
-    return { ok: false, erro: body.error === 'invalid_batch' ? 'muitas' : 'falha' }
+    // invalid_body: o lote passou tanto do limite que nem coube no corpo (4 KiB)
+    return { ok: false, erro: body.error === 'invalid_batch' || body.error === 'invalid_body' ? 'muitas' : 'falha' }
   } catch {
     return { ok: false, erro: 'falha' }
   }

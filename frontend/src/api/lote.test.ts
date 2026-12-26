@@ -30,6 +30,8 @@ describe('ações em lote (feature 25)', () => {
     [400, 'exceeds_remaining', 'mudou'],
     [400, 'not_repayable', 'mudou'],
     [400, 'invalid_batch', 'muitas'],
+    // o corpo tem 4 KiB: um lote muito acima do limite nem chega a ser lido
+    [400, 'invalid_body', 'muitas'],
     [400, 'invalid_amount', 'falha'],
     [401, 'unauthorized', 'falha'],
     [500, 'internal', 'falha'],

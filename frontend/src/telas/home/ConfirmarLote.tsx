@@ -82,19 +82,17 @@ export default function ConfirmarLote({ acao, eu, users, onFeito, onMudou, onFec
     setEnviando(true)
     setErro(null)
     const r = await enviar()
+    // recarrega também na falha: a resposta pode ter se perdido depois de gravar
+    if (!r.ok && r.erro !== 'muitas') onMudou()
     if (!montado.current) {
       // o Esc ou o voltar fecharam com o pedido em curso: a pessoa pode já
       // estar em outra seleção, então só a lista se atualiza
-      if (r.ok || r.erro === 'mudou') onMudou()
+      if (r.ok) onMudou()
       return
     }
     setEnviando(false)
-    if (r.ok) {
-      onFeito()
-      return
-    }
-    setErro(mensagem(r.erro, t))
-    if (r.erro === 'mudou') onMudou()
+    if (r.ok) onFeito()
+    else setErro(mensagem(r.erro, t))
   }
 
   const n = acao.itens.length

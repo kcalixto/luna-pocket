@@ -3,6 +3,7 @@ package ledger_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 
@@ -217,4 +218,47 @@ func TestBatchesInParallelConflict(t *testing.T) {
 	assert.Equal(t, 1, failed)
 	require.Len(t, f.commits, 1)
 	assert.Len(t, f.commits[0].Transactions, 2)
+}
+
+// O saque sem devolução não se restitui (feature 20): no lote, derruba os outros.
+func TestRepayManyRejectsFromLeftovers(t *testing.T) {
+	svc, f := setup(t)
+	ctx := context.Background()
+	pizza, err := svc.CreateWithdrawal(ctx, domain.NewWithdrawal{
+		Date: domain.MustDate("2026-12-16"), Name: "Pizza", CategoryID: "saude", Amount: 2000, ResponsibleUserID: "userA", FromLeftovers: true,
+	})
+	require.NoError(t, err)
+	_, err = svc.RepayMany(ctx, "userA", []ledger.BatchItem{item("farmacia", 5000), item(pizza.ID, 100)})
+	assert.ErrorIs(t, err, domain.ErrNotRepayable)
+	assert.Len(t, f.commits, 1, "só o saque de antes")
+}
+
+// O pior lote: MaxBatch fantasmas, cada uma com o seu modelo a travar. Tem de
+// caber nos 100 itens da TransactWriteItems, com o saldo.
+func TestFullBatchFitsInOneTransaction(t *testing.T) {
+	svc, f := setup(t)
+	ctx := context.Background()
+	for i := range ledger.MaxBatch {
+		_, err := svc.CreateExpense(ctx, domain.NewExpense{
+			Date: domain.MustDate("2026-12-20"), Name: fmt.Sprintf("Fixa %d", i), CategoryID: "contas", Amount: 100,
+			ResponsibleUserID: "userA", Frequency: domain.FrequencyFixed,
+		})
+		require.NoError(t, err)
+	}
+	m, err := svc.Month(ctx, dec)
+	require.NoError(t, err)
+	var items []ledger.BatchItem
+	for _, v := range m.Expenses {
+		if strings.HasPrefix(v.Name, "Fixa ") {
+			items = append(items, item(v.ID, 100))
+		}
+	}
+	require.Len(t, items, ledger.MaxBatch)
+
+	n, err := svc.ReserveMany(ctx, "userA", items)
+	require.NoError(t, err)
+	assert.Equal(t, ledger.MaxBatch, n)
+	c := f.commits[len(f.commits)-1]
+	assert.Len(t, c.Recurring, ledger.MaxBatch)
+	assert.LessOrEqual(t, len(c.Entries)+len(c.Recurring)+len(c.Transactions)+1, 100)
 }

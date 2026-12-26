@@ -102,7 +102,7 @@ Existe **uma única lista** de categorias, compartilhada por receitas, despesas 
   - **Selecionar e somar** (feature 22): segurar uma conta da lista entra no modo de seleção; tocar marca ou desmarca, e uma barra mostra quantas estão marcadas e a soma (a despesa pelo valor da linha, o saque pelo que falta).
   - **Ações em lote** (feature 25): tocar na barra da soma mostra o que dá para fazer com as marcadas (separar as pendentes, pagar as separadas, restituir os meus saques), com quantas e quanto em cada uma. Uma confirmação antes, com o saldo depois da ação; ao separar, ela pergunta uma vez quem está separando.
     - Vale o valor da linha (previsto, separado ou o que falta). Para outro valor, a ação é conta por conta.
-    - É **tudo ou nada**: se alguma conta mudou, nada é feito e o app avisa.
+    - É **tudo ou nada**: se alguma conta não aceita mais a ação (já foi separada, paga, restituída ou excluída), nada é feito e o app avisa. Se só o valor dela mudou no meio, vale o que a pessoa confirmou, como na ação de uma conta.
     - Não se desfaz em lote: o desfazer continua conta por conta.
     - A conta paga e o saque da outra pessoa entram na soma, mas não têm ação.
   - **Tela de Despesas** (feature 23): tocar em "A pagar" abre as despesas do mês da pessoa da home em qualquer estado (pendente, separada ou paga) e os saques dela a restituir ou restituídos, com filtros (Tipo, Status, Categoria, Período), um total e o mesmo selecionar e somar. Pela Gestão (linhas Despesas e Saques dos Totais do mês) a tela mostra os dois, com o filtro Pessoa. O saque sem devolução não entra nessa tela: na prática ele é uma receita.

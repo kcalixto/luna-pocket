@@ -127,9 +127,9 @@ describe('a confirmação do lote (feature 25)', () => {
     [PAGAR, 'POST /api/expenses/pay/batch', 409, 'not_reserved', 'Alguma dessas contas mudou, e nada foi feito. Feche e marque de novo.', true],
     [RESTITUIR, 'POST /api/withdrawals/repay/batch', 400, 'exceeds_remaining', 'Algum desses saques mudou, e nada foi feito. Feche e marque de novo.', true],
     [PAGAR, 'POST /api/expenses/pay/batch', 400, 'invalid_batch', 'Escolha até 30 de cada vez.', false],
-    [PAGAR, 'POST /api/expenses/pay/batch', 500, 'internal', 'Não deu para pagar. Tente de novo.', false],
-    [RESTITUIR, 'POST /api/withdrawals/repay/batch', 500, 'internal', 'Não deu para restituir. Tente de novo.', false],
-  ])('erro %# avisa no diálogo e só recarrega por trás se mudou', async (acao, rota, status, error, texto, recarrega) => {
+    [PAGAR, 'POST /api/expenses/pay/batch', 500, 'internal', 'Não deu para pagar. Tente de novo.', true],
+    [RESTITUIR, 'POST /api/withdrawals/repay/batch', 500, 'internal', 'Não deu para restituir. Tente de novo.', true],
+  ])('erro %# avisa no diálogo e recarrega por trás (menos no limite: na falha, a resposta pode ter se perdido depois de gravar)', async (acao, rota, status, error, texto, recarrega) => {
     const { user, dialogo, onFeito, onMudou } = montar(acao, { [rota]: () => json(status, { error }) })
     await user.click(within(dialogo).getByRole('button', { name: /R\$/ }))
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent(texto)

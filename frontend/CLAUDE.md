@@ -17,6 +17,7 @@ React + TypeScript + Vite + vite-plugin-pwa, servido do S3 atrás do CloudFront,
 - **Acessibilidade**: toques ≥ 44 px, `aria-label` em ícone sem texto, contraste ≥ 4,5:1, estado por forma + cor, sem animação com `prefers-reduced-motion`.
 - **Rotas**: tela nova é uma `<Route>` na `Casca`; teste com `MemoryRouter` em volta do `App` (ver `App.test.tsx`).
 - **Mês e hoje**: o mês atual sai do `today` do `/api/me` (`mesDe`); nunca `new Date()` para decidir "hoje" (ADR 0004).
+- **Seleção e lote**: a Home e a tela de Despesas compartilham `useSelecao` (marcar e somar) e `useLote` + `FolhasLote` (as ações em lote, pedidos em `src/api/lote.ts`), em `src/telas/home/`. Mudou numa, muda nas duas.
 - **Folha** (`Folha.tsx`) é o único bottom sheet: modal com foco preso, Esc/véu/`x` fecham e o foco volta a quem abriu. Empilha (só a de cima responde) e entra no histórico: o voltar do Android fecha a de cima (detalhe em `docs/ui.md`).
 - **Testes**: vitest + Testing Library (jsdom), `TZ=America/Sao_Paulo` fixado na config. API simulada por rota com `mockApi` (`src/test-api.ts`): rota não declarada falha o teste, então tela nova que busca dados exige a rota nos testes que a abrem (ex.: Ajustes → `GET /api/categories`). `restoreAllMocks` no `afterEach`, nunca no fim do corpo do teste (no Livraria um mock de `matchMedia` vazou assim).
 
