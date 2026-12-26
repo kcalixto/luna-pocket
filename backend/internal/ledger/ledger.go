@@ -216,33 +216,15 @@ func (s *Service) Undo(ctx context.Context, expenseID string) (domain.ExpenseVie
 	})
 }
 
-// act acha a despesa, aplica a ação do domínio e grava a despesa (trava de
-// versão, ou criação se for a materialização) junto com a transação.
+// act aplica a ação do domínio a uma despesa: o lote de uma (actMany).
 func (s *Service) act(ctx context.Context, expenseID string, do func(domain.ExpenseView, domain.Date) (domain.Transaction, error)) (domain.ExpenseView, error) {
-	st, err := s.load(ctx)
+	views, err := s.actMany(ctx, []BatchItem{{ID: expenseID}}, func(v domain.ExpenseView, _ int64, today domain.Date) (domain.Transaction, error) {
+		return do(v, today)
+	})
 	if err != nil {
-		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
+		return domain.ExpenseView{}, err
 	}
-	entry, version, err := st.find(store.KindExpense, expenseID)
-	if err != nil {
-		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
-	}
-	var c store.Change
-	st.lockTemplate(store.KindExpense, &c, entry)
-	if entry.IsGhost() {
-		entry = domain.Materialize(entry)
-	}
-	tx, err := do(domain.ViewExpense(entry, st.ledger, st.today), st.today)
-	if err != nil {
-		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
-	}
-	c.Entries = []store.EntryWrite{{Kind: store.KindExpense, Entry: entry, Version: version}}
-	c.Transactions = []domain.Transaction{tx}
-	err = s.commit(ctx, c)
-	if err != nil {
-		return domain.ExpenseView{}, fmt.Errorf("despesa %s: %w", expenseID, err)
-	}
-	return domain.ViewExpense(entry, domain.NewLedger(append(st.txs, tx)), st.today), nil
+	return views[0], nil
 }
 
 // EditExpense edita a despesa com o alcance pedido, num Commit só e sem

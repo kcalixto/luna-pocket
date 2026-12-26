@@ -118,13 +118,9 @@ func (s *Service) withdrawalAct(ctx context.Context, userID, id string, do func(
 	if err != nil {
 		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, err)
 	}
-	i := slices.IndexFunc(st.withdrawals, func(w domain.Withdrawal) bool { return w.ID == id && !w.Deleted })
-	if i < 0 {
-		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, ErrNotFound)
-	}
-	v := domain.ViewWithdrawal(st.withdrawals[i], st.ledger)
-	if v.ResponsibleUserID != userID {
-		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, ErrNotResponsible)
+	v, err := st.withdrawal(userID, id)
+	if err != nil {
+		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, err)
 	}
 	p, err := do(v, st.today, st.leftovers())
 	if err != nil {
@@ -144,6 +140,19 @@ func (s *Service) withdrawalAct(ctx context.Context, userID, id string, do func(
 		return domain.WithdrawalView{}, fmt.Errorf("saque %s: %w", id, err)
 	}
 	return domain.ViewWithdrawal(p.w, domain.NewLedger(append(st.txs, p.txs...))), nil
+}
+
+// withdrawal acha o saque (não excluído) e confere que é de quem está logado.
+func (st *state) withdrawal(userID, id string) (domain.WithdrawalView, error) {
+	i := slices.IndexFunc(st.withdrawals, func(w domain.Withdrawal) bool { return w.ID == id && !w.Deleted })
+	if i < 0 {
+		return domain.WithdrawalView{}, ErrNotFound
+	}
+	v := domain.ViewWithdrawal(st.withdrawals[i], st.ledger)
+	if v.ResponsibleUserID != userID {
+		return domain.WithdrawalView{}, ErrNotResponsible
+	}
+	return v, nil
 }
 
 // balanceThenLoad lê o saldo materializado e depois carrega tudo. Nessa
