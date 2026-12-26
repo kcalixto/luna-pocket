@@ -13,8 +13,8 @@ Login só por senha; a senha diz quem está entrando. Regras no `CLAUDE.md` da r
 | Sessões na tabela | [`store.go:118`](../backend/internal/auth/store.go) | `pk=SESSION`, `sk=sha256(token)`; criar nunca sobrescreve |
 | Middleware | [`handler.go:126`](../backend/internal/auth/handler.go) | 401 em JSON; usuário no contexto (`CurrentUser`) |
 | Cookie | [`handler.go:148`](../backend/internal/auth/handler.go) | `luna_session`, `HttpOnly; Secure; SameSite=Strict; Path=/api`, 1 ano |
-| Rotas | [`router.go:71`](../backend/internal/httpapi/router.go) | só `/api/health` e `/api/login` abertas; o 404 também exige sessão ([`router.go:85`](../backend/internal/httpapi/router.go)) |
-| Segredo de origem | [`router.go:91`](../backend/internal/httpapi/router.go) | `X-Luna-Origin`; detalhe em [`infra.md`](infra.md#segredo-de-origem-x-luna-origin) |
+| Rotas | [`router.go:72`](../backend/internal/httpapi/router.go) | só `/api/health` e `/api/login` abertas; o 404 também exige sessão ([`router.go:137`](../backend/internal/httpapi/router.go)) |
+| Segredo de origem | [`router.go:143`](../backend/internal/httpapi/router.go) | `X-Luna-Origin`; detalhe em [`infra.md`](infra.md#segredo-de-origem-x-luna-origin) |
 | Usuários | [`backend/scripts/seed-users.sh`](../backend/scripts/seed-users.sh) | cria nome e cor; pula quem já existe e recusa cor fora de `colors.json` |
 | Perfil (`PUT /api/me`) | [`profile.go:57`](../backend/internal/auth/profile.go) | só o próprio (sem id na rota); nome 1–40 e diferente do da outra pessoa; cor ∈ [`colors.json`](../backend/internal/auth/colors.json); grava em [`store.go:95`](../backend/internal/auth/store.go) com `attribute_exists(pk)` |
 | Tela | [`Login.tsx:17`](../frontend/src/telas/Login.tsx) | textos de erro em [`Login.tsx:7`](../frontend/src/telas/Login.tsx) |

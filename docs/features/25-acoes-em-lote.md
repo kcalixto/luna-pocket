@@ -96,3 +96,9 @@ Com o dono logado (a senha é dele), em 390 px:
 
 ## Perguntas em aberto
 Nenhuma.
+
+## Notas da implementação
+- **Pedidos num arquivo só** (`src/api/lote.ts`), e não divididos entre `despesas.ts` e `saques.ts`: o mapa de erros é um.
+- **Ícones das linhas**: a lua do saldo (separar), o check (pagar) e a mão com moedas do saque (restituir), nas cores das pílulas.
+- **Diálogo fechado com o pedido em curso** (Esc ou voltar): a resposta só recarrega a lista. A seleção fica como estiver, porque já pode ser outra.
+- **Verificado no navegador** (2026-12-26, API simulada com o seed, 390 e 360 px): as três ações e os saldos dos critérios, cancelar, o voltar camada por camada, o 409 com a lista recarregando por trás, o 500, o voltar com o pedido em curso, a home de UserB e a tela de Despesas com a paga e o saque da outra pessoa.

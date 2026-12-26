@@ -158,3 +158,4 @@ Ideias e pedidos que surgirem no meio de uma feature entram aqui, não no códig
 - **Trocar senha pela interface** (Ajustes): hoje só pelo `aws ssm put-parameter` (vale em até 5 min; não derruba sessões abertas).
 - **Leitura do mês repetida** (revisão da 23): o `buscar` e o par `pedido`/`lido` da tela de Despesas são os mesmos dos Gráficos, e o filtro da despesa repete o `passaDespesa` de `graficos/agrupar.ts`. Dá para extrair um hook (`useMesLido`) e exportar o predicado.
 - **Rótulo do responsável no saque sem devolução** (20): com o interruptor ligado, o campo continua "Responsável · quem devolve", mas não há devolução. Trocar o rótulo nesse caso (ex.: "Responsável") é um texto novo para o dono aprovar.
+- **Recarregar a página com uma folha aberta** (achado da 25, vale para qualquer folha desde a 08): as entradas que ela pôs no histórico ficam, e o voltar gasta um toque sem efeito para cada uma. Limpar o `lunaFolha` do `history.state` ao abrir o app resolveria.

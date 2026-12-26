@@ -1013,6 +1013,13 @@ fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 .dialogo-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
 .dialogo-botoes .botao-secundario { margin-top: 0; max-width: none; }
 .dialogo-botoes .botao-perigo:disabled { opacity: 0.55; cursor: default; }
+/* a confirmação do lote (feature 25): o cartão é mais estreito que a folha, e
+   nele cabem a prévia, "· você" e o valor no botão */
+.dialogo-lote .previa-saldo { flex-wrap: wrap; column-gap: 8px; padding: 8px 14px; }
+.dialogo-lote .previa-saldo-lua { display: none; }
+.dialogo-lote .opcao-pessoa { gap: 8px; padding-right: 10px; }
+.dialogo-lote .dialogo-botoes { grid-template-columns: 1fr 1.6fr; }
+.dialogo-lote .dialogo-botoes button { padding: 0 12px; }
 .frequencia-travada { margin: 6px 0 0; padding: 14px 16px; border: 1px solid var(--luna-linha); border-radius: var(--luna-raio-campo); color: var(--luna-texto-2); font-weight: 700; }
 
 /* ── Feature 10: card do topo da Home e folha A receber ── */

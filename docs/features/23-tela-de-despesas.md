@@ -93,7 +93,7 @@ São os chips dos Gráficos (`ChipFiltro`, `FolhaFiltro`, `FolhaPeriodo`), mais 
 ## Fora do escopo
 - **Mais de um mês ou um período livre entre meses**: precisaria de uma rota nova no backend. Você escolheu o mês.
 - **O saque sem devolução nesta tela** (decisão do dono).
-- **Ações em lote com a seleção** (separar ou pagar várias de uma vez) e **"selecionar tudo"**: como na 22, a seleção só soma.
+- **Ações em lote com a seleção** (separar ou pagar várias de uma vez) e **"selecionar tudo"**: como na 22, a seleção só soma (as ações vieram na [25](25-acoes-em-lote.md)).
 - **A linha "Receitas" da Gestão abrir alguma coisa**: não foi pedido; as receitas da pessoa já abrem pelo "A receber" da Home.
 - **Busca por texto e outra ordem** (por valor ou por estado).
 - **Mudar as listas "Despesas em aberto" e "Saques a restituir" da Gestão**: ficam como estão, salvo o "VALOR" acima.

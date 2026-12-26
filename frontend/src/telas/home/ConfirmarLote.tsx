@@ -100,7 +100,7 @@ export default function ConfirmarLote({ acao, eu, users, onFeito, onMudou, onFec
   const n = acao.itens.length
   return (
     <Folha titulo={`${t.nome} ${n} ${t.conta[n === 1 ? 0 : 1]}?`} subtitulo={t.valor} centro onFechar={onFechar}>
-      <div className="dialogo-alcance">
+      <div className="dialogo-alcance dialogo-lote">
         {acao.tipo === 'separar' && (
           <div className="folha-valor-pessoa">
             <span className="campo-valor-rotulo" aria-hidden="true">
