@@ -570,3 +570,143 @@ describe('selecionar e somar (feature 22)', () => {
     await waitFor(() => expect(corpo('Luz')).toHaveFocus())
   })
 })
+
+describe('ações em lote na Home (feature 25)', () => {
+  const SALDO = { 'GET /api/balance': () => json(200, { balance: 83740 }) }
+  const corpo = (nome: string) => screen.getByRole('button', { name: new RegExp(`^${nome}:`) })
+  const barra = () => screen.queryAllByRole('status').find((e) => e.parentElement?.classList.contains('barra-selecao')) ?? null
+  const linhasDe = (folha: HTMLElement) => [...folha.querySelectorAll('.acao-lote')].map((l) => l.textContent?.replace(/\s/g, ' '))
+  const voltar = () =>
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+  const enviados = (fetchMock: ReturnType<typeof mockApi>) =>
+    fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').map(([rota, init]) => [String(rota), JSON.parse(String(init!.body))])
+
+  async function selecionar(nomes: string[], rotas: Parameters<typeof mockApi>[0] = {}, props: Partial<Parameters<typeof ContasAPagar>[0]> = {}) {
+    const m = montar({ 'GET /api/bills?month=2026-12': () => json(200, DEZEMBRO), ...SALDO, ...rotas }, props)
+    await waitFor(() => expect(linhas()).toHaveLength(6))
+    fireEvent.contextMenu(corpo(nomes[0]!))
+    for (const n of nomes.slice(1)) await m.user.click(corpo(n))
+    return m
+  }
+  const abrirAcoes = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Ações da seleção' }))
+    return screen.getByRole('dialog', { name: 'Ações da seleção' })
+  }
+
+  it('tudo marcado: as três ações, cada uma com as suas; separar grava o lote, sai da seleção e recarrega', async () => {
+    const onSelecionando = vi.fn<(ativo: boolean) => void>()
+    const { user, fetchMock, onMudou } = await selecionar(
+      ['Luz', 'Gás', 'Sofá · 3/10', 'Streaming', 'Internet', 'Farmácia'],
+      { 'POST /api/expenses/reserve/batch': () => json(200, { count: 3 }) },
+      { onSelecionando },
+    )
+    const folha = await abrirAcoes(user)
+    expect(linhasDe(folha)).toEqual(['3 selecionadas Separar R$ 715,90', '2 selecionadas Pagar R$ 250,00', '1 selecionada Restituir R$ 50,00'])
+    await user.click(within(folha).getByRole('button', { name: /Separar/ }))
+    // a confirmação fica no lugar da folha
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    const dialogo = screen.getByRole('dialog', { name: 'Separar 3 contas?' })
+    await user.click(within(dialogo).getByRole('button', { name: /^Separar R\$/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(barra()).not.toBeInTheDocument()
+    expect(onSelecionando).toHaveBeenLastCalledWith(false)
+    expect(onMudou).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls.filter(([r]) => String(r).startsWith('/api/bills'))).toHaveLength(2)
+    expect(enviados(fetchMock)).toEqual([
+      [
+        '/api/expenses/reserve/batch',
+        {
+          user_id: 'userA',
+          items: [
+            { id: 'luz', amount: 21000 },
+            { id: 'sofa', amount: 45000 },
+            { id: 'streaming@2026-12-18', amount: 5590 },
+          ],
+        },
+      ],
+    ])
+  })
+
+  it('só pendentes: só Separar; cancelar volta à seleção, ainda marcada', async () => {
+    const { user, fetchMock } = await selecionar(['Luz', 'Sofá · 3/10'])
+    expect(linhasDe(await abrirAcoes(user))).toEqual(['2 selecionadas Separar R$ 660,00'])
+    await user.click(screen.getByRole('button', { name: /Separar R\$/ }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(barra()).toHaveTextContent(/^2 selecionadas R\$\s660,00$/)
+    expect(enviados(fetchMock)).toEqual([])
+  })
+
+  it('o voltar fecha uma camada por vez: a confirmação, depois a seleção', async () => {
+    const { user } = await selecionar(['Gás'])
+    await user.click(within(await abrirAcoes(user)).getByRole('button', { name: /Pagar/ }))
+    expect(screen.getByRole('dialog', { name: 'Pagar 1 conta?' })).toBeInTheDocument()
+    voltar()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(barra()).toHaveTextContent(/^1 selecionada/)
+    voltar()
+    expect(barra()).not.toBeInTheDocument()
+  })
+
+  it('409: o aviso fica no diálogo enquanto a lista recarrega por trás, mesmo que a seleção zere', async () => {
+    const semGas = DEZEMBRO.filter((c) => c.kind !== 'expense' || c.expense.id !== 'gas')
+    const { user, onMudou } = await selecionar(['Gás'], {
+      'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, semGas)],
+      'POST /api/expenses/pay/batch': () => json(409, { error: 'not_reserved' }),
+    })
+    await user.click(within(await abrirAcoes(user)).getByRole('button', { name: /Pagar/ }))
+    const dialogo = screen.getByRole('dialog')
+    await user.click(within(dialogo).getByRole('button', { name: /^Pagar R\$/ }))
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Alguma dessas contas mudou, e nada foi feito. Feche e marque de novo.')
+    expect(onMudou).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(document.querySelectorAll('.lista-contas > li')).toHaveLength(5))
+    expect(barra()).not.toBeInTheDocument()
+    expect(dialogo).toBeInTheDocument()
+    expect(dialogo).toHaveAccessibleName('Pagar 1 conta?')
+    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(linhas()).toHaveLength(5)
+  })
+
+  it('a seleção que zera com a folha de ações aberta a fecha, e ela não reabre sozinha', async () => {
+    const semLuz = DEZEMBRO.slice(1)
+    const { user, rerender } = await selecionar(['Luz'], { 'GET /api/bills?month=2026-12': [() => json(200, DEZEMBRO), () => json(200, semLuz)] })
+    await abrirAcoes(user)
+    rerender(<ContasAPagar mes="2026-12" eu={userA} users={[userA, userB]} versao={1} onNovo={() => {}} />)
+    await waitFor(() => expect(linhas()).toHaveLength(5))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.contextMenu(corpo('Gás'))
+    expect(barra()).toHaveTextContent(/^1 selecionada/)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('na home da outra pessoa: o saque dela não tem ação (sem botão); com uma despesa, a folha explica', async () => {
+    const presente: Conta = {
+      kind: 'withdrawal',
+      withdrawal: { ...FARMACIA_CONTA.withdrawal, id: 'presente', name: 'Presente da mãe', responsible_user_id: 'userB', repaid: 0, remaining: 30000, amount: 30000 },
+    }
+    const agua = despesa({ id: 'agua', name: 'Água', date: '2026-12-22', amount: 9500, effective_amount: 9500, responsible_user_id: 'userB', effective_user_id: 'userB' })
+    const { user } = montar({ 'GET /api/bills?month=2026-12&user=userB': () => json(200, [agua, presente]), ...SALDO }, { pessoa: userB })
+    await waitFor(() => expect(linhas()).toHaveLength(2))
+    fireEvent.contextMenu(within(linhas()[1]!).getByText('Presente da mãe'))
+    expect(barra()).toHaveTextContent(/^1 selecionada R\$\s300,00$/)
+    expect(screen.queryByRole('button', { name: 'Ações da seleção' })).not.toBeInTheDocument()
+    await user.click(corpo('Água'))
+    const folha = await abrirAcoes(user)
+    expect(linhasDe(folha)).toEqual(['1 selecionada Separar R$ 95,00'])
+    expect(folha).toHaveTextContent('1 fica de fora: conta paga ou saque da outra pessoa.')
+  })
+
+  it('o foco volta para o botão das ações ao cancelar, e para a linha ao concluir', async () => {
+    const { user } = await selecionar(['Luz'], { 'POST /api/expenses/reserve/batch': () => json(200, { count: 1 }) })
+    await user.click(within(await abrirAcoes(user)).getByRole('button', { name: /Separar/ }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Ações da seleção' })).toHaveFocus()
+    await user.click(within(await abrirAcoes(user)).getByRole('button', { name: /Separar/ }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Separar R\$/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(corpo('Luz')).toHaveFocus()
+  })
+})

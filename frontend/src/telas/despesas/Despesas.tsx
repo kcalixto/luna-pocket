@@ -20,7 +20,9 @@ import FolhaPeriodo from '../graficos/FolhaPeriodo'
 import { categoriasDoMes } from '../graficos/agrupar'
 import { type Periodo, rotuloPeriodo } from '../graficos/periodo'
 import FolhaConta, { type Aberta } from '../home/FolhaConta'
+import FolhasLote from '../home/FolhasLote'
 import { chaveConta, podeMarcar } from '../home/selecao'
+import { useLote } from '../home/useLote'
 import { useSelecao } from '../home/useSelecao'
 import SaqueSoLeitura from '../saque/SaqueSoLeitura'
 import { type EstadoSaqueLista, type Recorte, type TipoLista, lancamentosDoMes, totalLancamentos } from './filtro'
@@ -150,6 +152,8 @@ export default function Despesas({ origem, pessoa, mes, mesAtual, onMudarMes, eu
     periodo?.ate ?? '',
   ].join('|')
   const sel = useSelecao({ lista: chaveLista, contas: estado ? lista : null, erro: falhou, onSelecionando })
+  // as ações em lote com as marcadas (feature 25)
+  const lote = useLote(estado ? lista : null, sel.marcadas, eu.id)
 
   const campos: Campo[] = ['tipo', tipo === 'saques' ? 'estado' : 'status', ...(origem === 'gestao' ? (['pessoa'] as const) : []), 'categoria']
   const opcoes = (campo: Campo): Opcao[] => {
@@ -207,7 +211,7 @@ export default function Despesas({ origem, pessoa, mes, mesAtual, onMudarMes, eu
         </div>
         {estado !== null && falhou && aviso()}
         {conteudo()}
-        <BarraSelecao quantidade={sel.quantidade} total={sel.total} onSair={sel.sair} />
+        <BarraSelecao quantidade={sel.quantidade} total={sel.total} onSair={sel.sair} onAcoes={lote.abrir} />
       </section>
 
       {item?.tipo === 'so-leitura' && (
@@ -221,6 +225,16 @@ export default function Despesas({ origem, pessoa, mes, mesAtual, onMudarMes, eu
       {item && item.tipo !== 'so-leitura' && (
         <FolhaConta aberta={item} eu={eu} users={users} today={today} onFechar={() => setItem(null)} onConcluida={() => concluir(item)} onMudou={mudou} />
       )}
+      <FolhasLote
+        lote={lote}
+        eu={eu}
+        users={users}
+        onFeito={() => {
+          sel.sair()
+          mudou()
+        }}
+        onMudou={mudou}
+      />
       {folha === 'periodo' && (
         <FolhaPeriodo
           mes={mes}
