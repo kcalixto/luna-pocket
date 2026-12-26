@@ -50,6 +50,8 @@ type stubService struct {
 	// sobras (feature 20)
 	leftovers    int64
 	leftoversErr error
+	// lotes (feature 25): "reserve:<user> <id>=<amount> ...", "pay ...", "repay:<user> ..."
+	batches []string
 }
 
 type editCall struct {
@@ -190,6 +192,9 @@ func setup(t *testing.T) (*gin.Engine, *stubService) {
 	r.POST("/api/withdrawals/undo", h.UndoRepayment)
 	r.GET("/api/history", h.History)
 	r.GET("/api/leftovers", h.Leftovers)
+	r.POST("/api/expenses/reserve/batch", h.ReserveMany)
+	r.POST("/api/expenses/pay/batch", h.PayMany)
+	r.POST("/api/withdrawals/repay/batch", h.RepayMany)
 	return r, svc
 }
 
